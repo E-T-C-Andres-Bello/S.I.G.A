@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
-import { callNeonRpcScalar, withUserDb } from "@/lib/db/neon";
+import { callNeonRpcScalar, withServiceDb, withUserDb } from "@/lib/db/neon";
 import { devWarn } from "@/lib/dev-logger";
 import {
+  PORTFOLIO_TEMPLATE_IDS,
   portfolioAiCoachRequestSchema,
   scrubPortfolioTextForLlm,
 } from "@/lib/validators/portfolio";
@@ -10,6 +12,121 @@ import {
 export const runtime = "nodejs";
 
 const MAX_REQUEST_BYTES = 40 * 1024;
+
+const coachUpstreamResponseSchema = z.object({
+  ok: z.literal(true),
+  mode: z.literal("coach"),
+  reply: z.string().trim().min(1).max(3000),
+  whyItMatters: z.string().trim().max(800).nullable().optional().default(null),
+  guidingQuestions: z.array(z.string().trim().max(300)).max(6).optional().default([]),
+  suggestedText: z.string().trim().max(2500).nullable().optional().default(null),
+  suggestedSkills: z.array(z.string().trim().max(80)).max(12).optional().default([]),
+});
+
+const importPdfUpstreamResponseSchema = z.object({
+  ok: z.literal(true),
+  mode: z.literal("import_pdf"),
+  summary: z.string().trim().max(800).default(""),
+  suggestedTemplateId: z.enum(PORTFOLIO_TEMPLATE_IDS).default("tecnico-moderno"),
+  detectedFieldsCount: z.number().int().min(0).max(200).optional().default(0),
+  extracted: z
+    .object({
+      headline: z.string().max(180).optional(),
+      aboutSummary: z.string().max(1500).optional(),
+      city: z.string().max(100).optional(),
+      skills: z
+        .array(
+          z.object({
+            name: z.string().max(80),
+            category: z.enum(["tecnica", "herramienta", "blanda"]).default("tecnica"),
+            level: z.enum(["basico", "intermedio", "avanzado"]).default("intermedio"),
+          })
+        )
+        .max(24)
+        .optional(),
+      languages: z
+        .array(
+          z.object({
+            name: z.string().max(60),
+            level: z.enum(["A1", "A2", "B1", "B2", "C1", "C2", "Nativo"]).default("B1"),
+          })
+        )
+        .max(8)
+        .optional(),
+      projects: z
+        .array(
+          z.object({
+            title: z.string().max(120),
+            role: z.string().max(80).default(""),
+            period: z.string().max(60).default(""),
+            summary: z.string().max(600).default(""),
+            tools: z.array(z.string().max(50)).max(10).default([]),
+            impact: z.string().max(300).default(""),
+          })
+        )
+        .max(10)
+        .optional(),
+      experience: z
+        .array(
+          z.object({
+            organization: z.string().max(120),
+            role: z.string().max(100).default(""),
+            period: z.string().max(60).default(""),
+            summary: z.string().max(600).default(""),
+            achievements: z.array(z.string().max(260)).max(8).default([]),
+          })
+        )
+        .max(10)
+        .optional(),
+      certifications: z
+        .array(
+          z.object({
+            name: z.string().max(140),
+            issuer: z.string().max(120).default(""),
+            year: z.string().max(20).default(""),
+          })
+        )
+        .max(12)
+        .optional(),
+      customSections: z
+        .array(
+          z.object({
+            title: z.string().max(80),
+            items: z
+              .array(
+                z.object({
+                  heading: z.string().max(120),
+                  subtitle: z.string().max(100).default(""),
+                  period: z.string().max(60).default(""),
+                  description: z.string().max(400).default(""),
+                })
+              )
+              .max(8)
+              .default([]),
+          })
+        )
+        .max(6)
+        .optional(),
+    })
+    .default({}),
+});
+
+async function closePortfolioTicketOnError(
+  usageLogId: string,
+  status: "failed" | "timeout"
+): Promise<void> {
+  try {
+    await withServiceDb((client) =>
+      callNeonRpcScalar(client, "siga_finish_portfolio_ai_usage", {
+        p_usage_log_id: usageLogId,
+        p_status: status,
+        p_duration_ms: 0,
+      })
+    );
+  } catch {
+    // Best-effort cleanup of abandoned ticket
+  }
+}
 
 function resolvePortfolioCoachFunctionUrl(): string | null {
   const override = process.env.NEON_FUNCTION_PORTFOLIOCOACH_URL?.trim();
@@ -135,7 +252,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
     if (msg.includes("cuenta institucional") || msg.includes("Solo estudiantes")) {
-      return NextResponse.json({ ok: false, message: msg }, { status: 403 });
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            "Necesitas una cuenta institucional verificada de estudiante para usar el Coach de Portafolio.",
+        },
+        { status: 403 }
+      );
     }
     devWarn("portfolio-ai", "Error verificando cuota", {
       detail: err instanceof Error ? err.message : String(err),
@@ -175,7 +299,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       ? {
           usage_log_id: quota.usage_log_id,
           mode: "import_pdf",
-          mencion_name: parsed.data.mencionName,
+          mencion_name: scrubPortfolioTextForLlm(parsed.data.mencionName),
           grade_year: parsed.data.gradeYear,
           extracted_text: scrubPortfolioTextForLlm(parsed.data.extractedText),
         }
@@ -183,8 +307,8 @@ export async function POST(request: Request): Promise<NextResponse> {
           usage_log_id: quota.usage_log_id,
           mode: "coach",
           section_key: parsed.data.sectionKey,
-          focus_item_title: parsed.data.focusItemTitle,
-          mencion_name: parsed.data.mencionName,
+          focus_item_title: scrubPortfolioTextForLlm(parsed.data.focusItemTitle),
+          mencion_name: scrubPortfolioTextForLlm(parsed.data.mencionName),
           grade_year: parsed.data.gradeYear,
           current_block_text: scrubPortfolioTextForLlm(
             parsed.data.currentBlockText
@@ -202,9 +326,11 @@ export async function POST(request: Request): Promise<NextResponse> {
       method: "POST",
       headers,
       body: JSON.stringify(payload),
+      redirect: "error",
       signal: AbortSignal.timeout(48_000),
     });
   } catch (err) {
+    await closePortfolioTicketOnError(quota.usage_log_id, "timeout");
     devWarn("portfolio-ai", "Timeout o error de red hacia Neon Function", {
       detail: err instanceof Error ? err.message : String(err),
     });
@@ -218,14 +344,15 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  let data: Record<string, unknown> | null = null;
+  let data: unknown = null;
   try {
-    data = (await fnRes.json()) as Record<string, unknown>;
+    data = await fnRes.json();
   } catch {
     data = null;
   }
 
-  if (!fnRes.ok || !data || data.ok === false) {
+  if (!fnRes.ok || !data || (typeof data === "object" && (data as { ok?: unknown }).ok === false)) {
+    await closePortfolioTicketOnError(quota.usage_log_id, "failed");
     return NextResponse.json(
       {
         ok: false,
@@ -236,8 +363,25 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
+  const validated =
+    parsed.data.mode === "import_pdf"
+      ? importPdfUpstreamResponseSchema.safeParse(data)
+      : coachUpstreamResponseSchema.safeParse(data);
+
+  if (!validated.success) {
+    await closePortfolioTicketOnError(quota.usage_log_id, "failed");
+    return NextResponse.json(
+      {
+        ok: false,
+        message:
+          "La respuesta del Coach IA no tuvo el formato esperado. Intenta nuevamente.",
+      },
+      { status: 502 }
+    );
+  }
+
   return NextResponse.json({
-    ...data,
+    ...validated.data,
     remainingQuota: quota.remaining ?? 0,
   });
 }

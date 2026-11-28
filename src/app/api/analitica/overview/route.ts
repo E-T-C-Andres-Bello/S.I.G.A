@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
 import { analyticsFilterSchema } from "@/features/analitica/schemas";
 import { getInstitutionalAnalyticsData } from "@/features/analitica/server";
-import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
 
 export async function GET(request: Request) {
-  const profile = await getAuthenticatedDashboardContext();
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
+    return NextResponse.json(
+      { error: "Sesión institucional requerida." },
+      { status: resolved.reason === "no_session" ? 401 : 403 }
+    );
+  }
+  const { profile } = resolved;
   const { searchParams } = new URL(request.url);
 
   const rawSchoolYearId = searchParams.get("schoolYearId");

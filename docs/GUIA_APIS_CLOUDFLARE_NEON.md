@@ -86,7 +86,7 @@ Aunque la página esté montada en Cloudflare, **los Server Components, Server A
 | `/api/verificar` | Verificación pública anti-forjamiento de PDFs/QR llamando a `siga_public_verificar_documento` con rate limit. | `DATABASE_URL` |
 | `/api/estudiante/avatar` *(y futuros adjuntos ligeros `.webp`)* | Validación de sesión, compresión/verificación y carga hacia **Neon Object Storage**. | `NEON_STORAGE_ENDPOINT`, `NEON_STORAGE_REGION`, `NEON_STORAGE_BUCKET`, `NEON_STORAGE_ACCESS_KEY_ID`, `NEON_STORAGE_SECRET_ACCESS_KEY`, `NEON_STORAGE_PUBLIC_BASE_URL` |
 | `/api/ai/tutor`, `/api/ai/docente/planificacion` *(y futuro OCR rápido)* | Streaming en tiempo real con **Vercel AI SDK + Gemini 2.5 Flash** y RAG `pgvector`. Necesita latencia baja y *streaming* directo al cliente. | `GEMINI_API_KEY`, `DATABASE_URL` |
-| `/api/search` *(nuevo con Algolia)* | Búsqueda autenticada en **Biblioteca (`1.6`)**, **Cartelera (`1.8`)**, **Empresas (`1.13`)** y `Ctrl+K`, aplicando filtros de rol/mención en servidor (o emitiendo *Secured Search Keys* temporales). | `ALGOLIA_APP_ID`, `ALGOLIA_SEARCH_KEY` |
+| `/api/search` *(nuevo con Algolia)* | Búsqueda autenticada en **Cartelera (`1.8`)**, **Empresas (`1.13`)** y `Ctrl+K`, aplicando filtros de rol/mención en servidor (o emitiendo *Secured Search Keys* temporales). | `ALGOLIA_APP_ID`, `ALGOLIA_SEARCH_KEY` |
 | **Disparo hacia Neon Functions** | Cuando un Server Action crea un trámite o actualiza un catálogo y avisa de forma firmada a una Neon Function. | `WORKFLOW_WEBHOOK_SECRET` *(y URL de la Neon Function)* |
 | **Monitoreo de errores (Sentry)** | Captura de excepciones del servidor en runtime. | `SENTRY_DSN` |
 
@@ -103,8 +103,8 @@ Las **Neon Functions** corren en **Node.js 24** dentro del ecosistema de Neon, r
 | Neon Function (activa o planificada) | Propósito | Secretos que vive solo en Neon Functions |
 | :--- | :--- | :--- |
 | **`studentreqmail`** *(Activa)* | Workflow de trámites estudiantiles: registra notificación in-app, actualiza `workflows.workflow_runs` y dispara correos vía **n8n → Mailtrap**. | `WORKFLOW_WEBHOOK_SECRET`, `N8N_WEBHOOK_URL_STUDENT_REQUEST`, `N8N_WEBHOOK_SECRET`, `CONTROL_ESTUDIOS_NOTIFY_EMAIL`, `SIGA_PORTAL_BASE_URL` |
-| **Sincronización e indexación Algolia** *(Planificada)* | Indexar/actualizar/eliminar registros de `library_items`, `school_announcements`, `internship_companies` y `curriculum_subjects` en Algolia de forma asíncrona o masiva sin frenar al usuario ni exponer la llave Admin en Cloudflare. | `ALGOLIA_APP_ID`, `ALGOLIA_ADMIN_API_KEY`, `WORKFLOW_WEBHOOK_SECRET` |
-| **Correos transaccionales y resúmenes programados** *(Planificada)* | Alertas de préstamos de biblioteca por vencer, avisos de justificativos resueltos y resúmenes semanales vía Mailtrap / Resend. | `MAILTRAP_API_TOKEN`, `RESEND_API_KEY`, `N8N_*` |
+| **Sincronización e indexación Algolia** *(Planificada)* | Indexar/actualizar/eliminar registros de `school_announcements`, `internship_companies` y `curriculum_subjects` en Algolia de forma asíncrona o masiva sin frenar al usuario ni exponer la llave Admin en Cloudflare. | `ALGOLIA_APP_ID`, `ALGOLIA_ADMIN_API_KEY`, `WORKFLOW_WEBHOOK_SECRET` |
+| **Correos transaccionales y resúmenes programados** *(Planificada)* | Avisos de trámites/justificativos resueltos y resúmenes semanales vía Mailtrap / Resend. | `MAILTRAP_API_TOKEN`, `RESEND_API_KEY`, `N8N_*` |
 | **Enrutamiento de Informes Finales de Pasantía (PDF ≤ 25 MB)** *(Planificada)* | Subida pesada hacia **Google Drive API** institucional usando SDK de Node.js (evita límites de memoria/tiempo en Cloudflare Workers). | `GOOGLE_DRIVE_CLIENT_EMAIL`, `GOOGLE_DRIVE_PRIVATE_KEY` |
 | **Sandbox SQL de Telemática y Snapshots por Lapso** *(Planificada)* | Crear *branches* efímeros en `siga-telematica-labs`, ejecutar SQL sintético con `statement_timeout = 3s`, limpiar ramas vencidas y congelar ramas por cierre de momento vía Neon REST API. | `NEON_LABS_API_KEY`, `NEON_LABS_PROJECT_ID`, `NEON_VAULT_API_KEY` |
 
@@ -124,8 +124,8 @@ Las **Neon Functions** corren en **Node.js 24** dentro del ecosistema de Neon, r
 Con el nuevo patrocinio de **Algolia for Open-Source**, la división más limpia y segura es:
 
 1. **En el navegador (Landing público):** opcionalmente `NEXT_PUBLIC_ALGOLIA_APP_ID` + `NEXT_PUBLIC_ALGOLIA_SEARCH_KEY` apuntando **solo** al índice público `siga_pensum` (sin PII) junto al badge obligatorio **"Search by Algolia"** (`https://www.algolia.com/?utm_medium=AOS-referral`).
-2. **En Cloudflare (`src/app/api/search/route.ts`):** búsquedas autenticadas de estudiantes/docentes sobre `siga_biblioteca`, `siga_cartelera`, `siga_empresas` y `siga_aranceles`, validando la sesión Better Auth y aplicando los filtros de mención/año del usuario en servidor.
-3. **En Neon Functions (`neon/functions/`):** la escritura/indexación con `ALGOLIA_ADMIN_API_KEY` (al crear o editar libros, anuncios, empresas o materias, y en reindexaciones programadas), manteniendo la llave Admin aislada de Cloudflare.
+2. **En Cloudflare (`src/app/api/search/route.ts`):** búsquedas autenticadas de estudiantes/docentes sobre `siga_cartelera`, `siga_empresas` y `siga_aranceles`, validando la sesión Better Auth y aplicando los filtros de mención/año del usuario en servidor.
+3. **En Neon Functions (`neon/functions/`):** la escritura/indexación con `ALGOLIA_ADMIN_API_KEY` (al crear o editar anuncios, empresas o materias, y en reindexaciones programadas), manteniendo la llave Admin aislada de Cloudflare.
 
 ---
 

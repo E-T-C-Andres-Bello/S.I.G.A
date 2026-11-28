@@ -373,7 +373,7 @@ export const SIGA_LEGAL_CONTENT: Record<LegalLocale, LegalDocumentContent> = {
         bullets: [
           {
             label: "Fotografías institucionales y de identificación escolar:",
-            body: "las fotografías del plantel tienen finalidad estrictamente documental y pedagógica sin fines comerciales ni publicitarios. Asimismo, las fotografías de perfil o carnet digital cargadas dentro de S.I.G.A. se utilizan únicamente para identificación interna escolar, biblioteca y trámites del plantel, permaneciendo fuera del acceso público abierto y de motores de búsqueda.",
+            body: "las fotografías del plantel tienen finalidad estrictamente documental y pedagógica sin fines comerciales ni publicitarios. Asimismo, las fotografías de perfil o carnet digital cargadas dentro de S.I.G.A. se utilizan únicamente para identificación interna escolar y trámites del plantel, permaneciendo fuera del acceso público abierto y de motores de búsqueda.",
           },
           {
             label: "Prohibición de exposición nominal pública:",
@@ -884,7 +884,7 @@ export const SIGA_LEGAL_CONTENT: Record<LegalLocale, LegalDocumentContent> = {
         bullets: [
           {
             label: "Institutional photography & school ID photos:",
-            body: "campus photographs serve strictly documentary and educational purposes with zero commercial or advertising use. Profile and digital student ID photos uploaded inside S.I.G.A. are used solely for internal school identification, library lending, and administrative procedures, remaining outside public open access and search engine indexing.",
+            body: "campus photographs serve strictly documentary and educational purposes with zero commercial or advertising use. Profile and digital student ID photos uploaded inside S.I.G.A. are used solely for internal school identification and administrative procedures, remaining outside public open access and search engine indexing.",
           },
           {
             label: "No public nominal exposure:",

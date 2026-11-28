@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
 import { RoleGenericDashboardView } from "@/components/dashboard/RoleGenericDashboardView";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 
 export const metadata: Metadata = {
   title: 'Coordinación de Pasantías · S.I.G.A. — E.T.C. "Andrés Bello"',
@@ -32,6 +35,9 @@ function getCaracasTimeContext(): { todayIso: string; greeting: string } {
 
 export default async function PasantiasHomePage() {
   const profile = await getAuthenticatedDashboardContext();
+  if (!canRoleAccessDashboardPath(profile.primaryRole, "/pasantias")) {
+    redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
+  }
   const { todayIso, greeting } = getCaracasTimeContext();
 
   return (

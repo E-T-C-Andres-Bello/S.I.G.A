@@ -25,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { downloadStudentTechnicalCvPdf } from "@/components/pdf/StudentTechnicalCvPdf";
 import { PortfolioCoachPanel } from "@/components/portafolio/PortfolioCoachPanel";
 import { PortfolioLiveSheet } from "@/components/portafolio/PortfolioLiveSheet";
 import { PortfolioPdfImportDialog } from "@/components/portafolio/PortfolioPdfImportDialog";
@@ -47,6 +46,7 @@ import {
 
 export interface StudentPortfolioStudioViewProps {
   initialData: StudentPortfolioWorkspaceData;
+  userScopeId?: string;
 }
 
 function makeUid(prefix: string): string {
@@ -74,6 +74,7 @@ function resolveMentionKey(mencionCode: string | null, mencionName: string | nul
 
 export function StudentPortfolioStudioView({
   initialData,
+  userScopeId,
 }: StudentPortfolioStudioViewProps) {
   const [draft, setDraft] = React.useState<StudentPortfolioDraft>(initialData.draft);
   const [verificationCode, setVerificationCode] = React.useState<string | null>(
@@ -175,6 +176,9 @@ export function StudentPortfolioStudioView({
       if (!effectiveCode || dirty) {
         effectiveCode = await handleSave();
       }
+      const { downloadStudentTechnicalCvPdf } = await import(
+        "@/components/pdf/StudentTechnicalCvPdf"
+      );
       await downloadStudentTechnicalCvPdf({
         draft,
         verified,
@@ -1593,6 +1597,7 @@ export function StudentPortfolioStudioView({
             {/* PESTAÑA 3: COACH SOCRÁTICO IA */}
             <TabsContent value="coach" className="mt-4">
               <PortfolioCoachPanel
+                userScopeId={userScopeId}
                 activeSignal={activeSignal}
                 mencionName={verified.mencionName}
                 gradeYear={verified.gradeYear}

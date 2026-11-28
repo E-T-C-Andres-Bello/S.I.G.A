@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { updateTeacherAbsenceSchema } from "@/features/menciones/coordinacion-schemas";
 import { resolveAuthorizedMencionScope } from "@/features/menciones/coordinacion-server";
-import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
 import { isNeonDatabaseConfigured, withUserDb } from "@/lib/db/neon";
 
 const idSchema = z.string().uuid();
@@ -16,7 +16,14 @@ export async function PATCH(
     return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
   }
 
-  const profile = await getAuthenticatedDashboardContext();
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
+    return NextResponse.json(
+      { error: "Sesión institucional requerida." },
+      { status: resolved.reason === "no_session" ? 401 : 403 }
+    );
+  }
+  const { profile } = resolved;
   const scope = await resolveAuthorizedMencionScope(profile);
   if (!scope.ok) {
     return NextResponse.json({ error: scope.message }, { status: 403 });
@@ -45,29 +52,69 @@ export async function PATCH(
   }
 
   try {
-    await withUserDb(
+    const updatedCount = await withUserDb(
       { authUserId: profile.authUserId, email: profile.authEmail },
       async (client) => {
-        if (parsed.data.observation !== undefined) {
-          await client.query(
-            `UPDATE public.teacher_absences
-                SET status = $1,
-                    reviewed_by = $2::uuid,
-                    observation = $3
-              WHERE id = $4::uuid`,
-            [parsed.data.status, profile.internalUserId, parsed.data.observation, id]
-          );
-        } else {
-          await client.query(
-            `UPDATE public.teacher_absences
-                SET status = $1,
-                    reviewed_by = $2::uuid
-              WHERE id = $3::uuid`,
-            [parsed.data.status, profile.internalUserId, id]
-          );
-        }
+        const scopedMencionId =
+          scope.isScopedToSingleMencion ? (scope.selectedMencion?.id ?? null) : null;
+
+        const res =
+          parsed.data.observation !== undefined
+            ? await client.query(
+                `UPDATE public.teacher_absences ta_abs
+                    SET status = $1,
+                        reviewed_by = $2::uuid,
+                        observation = $3
+                  WHERE ta_abs.id = $4::uuid
+                    AND (
+                      $5::uuid IS NULL
+                      OR EXISTS (
+                        SELECT 1
+                          FROM public.teacher_assignments ta
+                          JOIN public.sections s ON s.id = ta.section_id
+                         WHERE ta.teacher_user_id = ta_abs.teacher_user_id
+                           AND ta.is_active = true
+                           AND s.deleted_at IS NULL
+                           AND s.mencion_id = $5::uuid
+                      )
+                    )`,
+                [
+                  parsed.data.status,
+                  profile.internalUserId,
+                  parsed.data.observation,
+                  id,
+                  scopedMencionId,
+                ]
+              )
+            : await client.query(
+                `UPDATE public.teacher_absences ta_abs
+                    SET status = $1,
+                        reviewed_by = $2::uuid
+                  WHERE ta_abs.id = $3::uuid
+                    AND (
+                      $4::uuid IS NULL
+                      OR EXISTS (
+                        SELECT 1
+                          FROM public.teacher_assignments ta
+                          JOIN public.sections s ON s.id = ta.section_id
+                         WHERE ta.teacher_user_id = ta_abs.teacher_user_id
+                           AND ta.is_active = true
+                           AND s.deleted_at IS NULL
+                           AND s.mencion_id = $4::uuid
+                      )
+                    )`,
+                [parsed.data.status, profile.internalUserId, id, scopedMencionId]
+              );
+        return res.rowCount ?? 0;
       }
     );
+
+    if (updatedCount === 0) {
+      return NextResponse.json(
+        { error: "Inasistencia no encontrada o fuera de tu mención asignada." },
+        { status: 403 }
+      );
+    }
 
     return NextResponse.json({ ok: true });
   } catch {

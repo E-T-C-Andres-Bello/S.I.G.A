@@ -10,7 +10,7 @@ import { ProvisionalStudentOnboardingView } from "@/components/estudiante/Provis
 import { getDashboardBulletinHighlights } from "@/features/cartelera/announcements-data";
 import { getStudentDashboardData } from "@/features/estudiante/dashboard-data";
 import { getProvisionalStudentOnboardingData } from "@/features/estudiante/provisional-data";
-import { generateStudentCarnetTokenAction } from "@/features/estudiante/student-actions";
+import { generateStudentCarnetTokenForProfile } from "@/features/estudiante/student-actions";
 import {
   getAuthenticatedDashboardContext,
   type DashboardUserProfile,
@@ -80,7 +80,10 @@ export default async function EstudianteHomePage({
 
   if (profile.accessTier === "provisional_cedula") {
     const [onboarding, bulletinHighlights] = await Promise.all([
-      getProvisionalStudentOnboardingData(profile.internalUserId),
+      getProvisionalStudentOnboardingData(profile.internalUserId, {
+        authUserId: profile.authUserId,
+        email: profile.authEmail,
+      }),
       getDashboardBulletinHighlights(profile, 25),
     ]);
     return (
@@ -114,7 +117,7 @@ export default async function EstudianteHomePage({
       email: profile.authEmail,
     }),
     initialTab === "carnet"
-      ? generateStudentCarnetTokenAction(120)
+      ? generateStudentCarnetTokenForProfile(profile, 120)
       : Promise.resolve(null),
   ]);
 

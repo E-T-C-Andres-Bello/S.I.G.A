@@ -1,23 +1,46 @@
 import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { captureSigaError } from "@/lib/analytics/sentry-scrub";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 function isTestEndpointEnabled(): boolean {
   return process.env.NODE_ENV !== "production" || process.env.ALLOW_SENTRY_TEST === "true";
 }
 
 /**
- * Endpoint de verificación de Sentry (deshabilitado en producción salvo ALLOW_SENTRY_TEST=true).
- * Permite validar captura de errores de servidor, trazas y redacción de PII.
+ * Endpoint de verificación de Sentry (deshabilitado en producción salvo ALLOW_SENTRY_TEST=true
+ * y siempre restringido a Dirección).
  */
 export async function GET(request: Request) {
   if (!isTestEndpointEnabled()) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok || resolved.profile.primaryRole !== "direccion") {
+    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+  }
+
+  const rate = await enforceRateLimit({
+    namespace: "sentry_test",
+    clientKey: resolved.profile.internalUserId,
+    limit: 5,
+    windowMs: 60_000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Demasiadas pruebas seguidas." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get("mode") ?? "status";
-  const marker = searchParams.get("marker") ?? new Date().toISOString();
+  const rawMarker = (searchParams.get("marker") ?? new Date().toISOString())
+    .replace(/[^a-zA-Z0-9._:-]/g, "")
+    .slice(0, 64);
+  const marker = rawMarker || "check";
 
   if (mode === "error") {
     const simulatedError = new Error(

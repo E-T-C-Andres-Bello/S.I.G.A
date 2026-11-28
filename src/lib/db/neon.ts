@@ -71,7 +71,12 @@ export function getNeonPool(): Pool {
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    statement_timeout: 15_000,
     keepAlive: true,
+  });
+
+  pool.on("error", (err) => {
+    devError("neon:pool", "Error inesperado en conexión inactiva del pool", err);
   });
 
   globalThis.__sigaNeonPool = pool;

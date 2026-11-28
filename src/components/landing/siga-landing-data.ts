@@ -55,7 +55,7 @@ export const ROLE_MODULES: RoleModule[] = [
     features: [
       "Horario interactivo, calendario de evaluaciones y progreso por momento",
       "Calculadora \"¿Cuánto necesito para aprobar?\" con tus notas reales",
-      "Carnet digital inteligente para biblioteca y trámites del plantel",
+      "Carnet digital inteligente para asistencia y trámites del plantel",
       "Tutor de estudio 24/7 entrenado únicamente con las guías de tus profesores",
     ],
     previewTitle: "Vista del Estudiante",
@@ -64,7 +64,7 @@ export const ROLE_MODULES: RoleModule[] = [
       { label: "Promedio del lapso", value: "17.8 pts · Al día", status: "ok" },
       { label: "Próxima evaluación", value: "Calculadora activa", status: "accent" },
       { label: "Tutor de Estudio", value: "Disponible con tus guías", status: "neutral" },
-      { label: "Carnet Digital", value: "Activo · Biblioteca", status: "ok" },
+      { label: "Carnet Digital", value: "Activo · Verificación QR", status: "ok" },
     ],
   },
   {
@@ -134,25 +134,25 @@ export const ROLE_MODULES: RoleModule[] = [
     ],
   },
   {
-    id: "pasantias-biblioteca",
-    label: "Pasantías y Biblioteca",
-    eyebrow: "6.º Año y recursos",
-    title: "Seguimiento de pasantías en Guayana y préstamos con carnet digital",
+    id: "pasantias",
+    label: "Pasantías 6.º Año",
+    eyebrow: "Práctica profesional",
+    title: "Seguimiento integral de pasantías en Ciudad Guayana",
     summary:
-      "Acompaña a los estudiantes de 6.º año en sus prácticas profesionales y gestiona el catálogo de libros y equipos audiovisuales del plantel.",
+      "Acompaña a los estudiantes de 6.º año en sus 1440 horas de prácticas profesionales en empresas e instituciones aliadas.",
     features: [
       "Asignación de empresa cercana al hogar, bitácora semanal y revisor previo del informe",
       "Evaluación del tutor empresarial desde el celular en 2 minutos mediante enlace seguro",
-      "Catálogo digital de libros y proyectos con registro ágil mediante el carnet digital",
-      "Reserva controlada de videobeams, laptops y equipos para los docentes",
+      "Emisión masiva de cartas de postulación y aceptación verificables con código QR",
+      "Portafolio técnico y hoja de vida verificada para postulaciones laborales",
     ],
-    previewTitle: "Pasantías 6.º Año & Biblioteca",
+    previewTitle: "Pasantías 6.º Año",
     previewSubtitle: "Integrado en S.I.G.A.",
     previewItems: [
       { label: "Cartas y postulaciones", value: "Generación masiva en 1 clic", status: "ok" },
       { label: "Informe de pasantías", value: "Revisión de normas activa", status: "accent" },
       { label: "Evaluación empresa", value: "Enlace directo sin registro", status: "ok" },
-      { label: "Préstamos biblioteca", value: "Control con carnet digital", status: "neutral" },
+      { label: "Portafolio técnico", value: "CV verificable con QR", status: "neutral" },
     ],
   },
 ];

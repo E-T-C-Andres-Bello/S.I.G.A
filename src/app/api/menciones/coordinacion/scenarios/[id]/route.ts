@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { toggleScenarioCatalogSchema } from "@/features/menciones/coordinacion-schemas";
 import { resolveAuthorizedMencionScope } from "@/features/menciones/coordinacion-server";
-import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
 import {
   isNeonDatabaseConfigured,
   querySingleRow,
@@ -20,7 +20,14 @@ export async function PATCH(
     return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
   }
 
-  const profile = await getAuthenticatedDashboardContext();
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
+    return NextResponse.json(
+      { error: "Sesión institucional requerida." },
+      { status: resolved.reason === "no_session" ? 401 : 403 }
+    );
+  }
+  const { profile } = resolved;
   const scope = await resolveAuthorizedMencionScope(profile);
   if (!scope.ok) {
     return NextResponse.json({ error: scope.message }, { status: 403 });
@@ -97,7 +104,14 @@ export async function DELETE(
     return NextResponse.json({ error: "Identificador inválido." }, { status: 400 });
   }
 
-  const profile = await getAuthenticatedDashboardContext();
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
+    return NextResponse.json(
+      { error: "Sesión institucional requerida." },
+      { status: resolved.reason === "no_session" ? 401 : 403 }
+    );
+  }
+  const { profile } = resolved;
   const scope = await resolveAuthorizedMencionScope(profile);
   if (!scope.ok) {
     return NextResponse.json({ error: scope.message }, { status: 403 });

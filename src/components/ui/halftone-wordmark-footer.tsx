@@ -293,6 +293,7 @@ export function HalftoneWordmarkFooter({
     let dots = new Float32Array(0);
     let count = 0;
     let grainTile: HTMLCanvasElement | null = null;
+    let grainPattern: CanvasPattern | null = null;
     const ink = hwfHex(opts.current.colors.ink) || [9, 13, 22];
     const warm = hwfHex(opts.current.colors.warm) || [28, 71, 196];
 
@@ -379,6 +380,7 @@ export function HalftoneWordmarkFooter({
         }
         g.putImageData(id, 0, 0);
       }
+      grainPattern = grainTile ? ctx.createPattern(grainTile, "repeat") : null;
       awake = true;
     };
 
@@ -449,18 +451,15 @@ export function HalftoneWordmarkFooter({
         ctx.fill();
       }
 
-      if (grainTile && o.grain > 0) {
+      if (grainPattern && o.grain > 0) {
         ctx.globalAlpha = Math.min(1, o.grain) * 0.08;
         ctx.globalCompositeOperation = "overlay";
-        const pattern = ctx.createPattern(grainTile, "repeat");
-        if (pattern) {
-          ctx.fillStyle = pattern;
-          ctx.fillRect(0, 0, w, h);
-        }
+        ctx.fillStyle = grainPattern;
+        ctx.fillRect(0, 0, w, h);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = "source-over";
       }
-      awake = moving || ringAge < 900 || px > -1e4;
+      awake = moving || ringAge < 900;
     };
 
     const loop = (now: number) => {

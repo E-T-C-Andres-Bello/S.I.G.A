@@ -1,7 +1,8 @@
 import * as Sentry from "@sentry/nextjs";
 import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
 
-const CEDULA_REGEX = /\b([VEJ])-?(\d{2,5})(\d{4})\b/gi;
+const CEDULA_REGEX = /\b([VEJ])[-\s]?(\d{1,2}\.?\d{3}\.?\d{3}|\d{2,5})(\d{4})\b/gi;
+const CEDULA_DOTTED_REGEX = /\b([VEJ])[-\s]?(\d{1,2})\.(\d{3})\.(\d{3})\b/gi;
 const EMAIL_REGEX = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
 const PHONE_REGEX = /\b(?:\+?58|0)(?:4\d{2}|2\d{2})[-.\s]?\d{3}[-.\s]?\d{4}\b/g;
 const JWT_REGEX = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
@@ -14,6 +15,39 @@ const SENSITIVE_HEADER_KEYS = new Set([
   "x-supabase-auth",
   "apikey",
   "x-api-key",
+  "x-goog-api-key",
+  "x-siga-workflow-secret",
+]);
+
+const SENSITIVE_PII_KEYS = new Set([
+  "cedula",
+  "email",
+  "phone",
+  "telefono",
+  "firstname",
+  "lastname",
+  "fullname",
+  "first_name",
+  "last_name",
+  "full_name",
+  "address",
+  "direccion",
+  "recoveryemail",
+  "recovery_email",
+  "institutionalemail",
+  "institutional_email",
+  "emergencycontactname",
+  "emergencycontactcedula",
+  "emergencycontactphone",
+  "emergency_contact_name",
+  "emergency_contact_cedula",
+  "emergency_contact_phone",
+  "pagomovilphone",
+  "pagomovilcedula",
+  "paymentreference",
+  "payment_reference",
+  "birth_date",
+  "birthdate",
 ]);
 
 const SENSITIVE_ROUTE_PREFIXES = [
@@ -33,9 +67,27 @@ export function redactSigaPii(value: string): string {
     .replace(JWT_REGEX, "[REDACTED_JWT]")
     .replace(EMAIL_REGEX, "[REDACTED_EMAIL]")
     .replace(PHONE_REGEX, "[REDACTED_PHONE]")
+    .replace(CEDULA_DOTTED_REGEX, (_, prefix: string, _a: string, b: string, c: string) => {
+      const last4 = `${b.slice(-1)}${c}`;
+      return `${prefix.toUpperCase()}-***${last4}`;
+    })
     .replace(CEDULA_REGEX, (_, prefix: string, _head: string, last4: string) => {
       return `${prefix.toUpperCase()}-***${last4}`;
     });
+}
+
+/**
+ * Redacción estricta para prompts enviados a proveedores LLM (OWASP LLM02):
+ * enmascara completamente cédulas, correos, teléfonos y tokens sin conservar últimos dígitos.
+ */
+export function redactSigaPiiForLlm(value: string): string {
+  return value
+    .replace(SIGA_QR_REGEX, "[TOKEN_PROTEGIDO]")
+    .replace(JWT_REGEX, "[TOKEN_PROTEGIDO]")
+    .replace(EMAIL_REGEX, "[CORREO_PROTEGIDO]")
+    .replace(PHONE_REGEX, "[TELEFONO_PROTEGIDO]")
+    .replace(CEDULA_DOTTED_REGEX, "[CEDULA_PROTEGIDA]")
+    .replace(CEDULA_REGEX, "[CEDULA_PROTEGIDA]");
 }
 
 function scrubUnknownRecord(input: unknown): unknown {
@@ -55,10 +107,10 @@ function scrubUnknownRecord(input: unknown): unknown {
         lower.includes("secret") ||
         lower.includes("cookie") ||
         lower.includes("orientacion") ||
-        lower === "cedula" ||
-        lower === "email" ||
-        lower === "phone" ||
-        lower === "telefono"
+        lower.includes("emergencycontact") ||
+        lower.includes("emergency_contact") ||
+        lower.includes("pagomovil") ||
+        SENSITIVE_PII_KEYS.has(lower)
       ) {
         out[key] = typeof val === "string" && lower === "cedula" ? redactSigaPii(val) : "[REDACTED]";
       } else {
@@ -135,6 +187,10 @@ export function scrubSentryEvent<T extends ErrorEvent>(event: T): T {
       reqUrl.includes(prefix)
     );
 
+    if (event.request.url) {
+      event.request.url = redactSigaPii(event.request.url);
+    }
+
     if (event.request.headers) {
       const cleanHeaders: Record<string, string> = {};
       for (const [k, v] of Object.entries(event.request.headers)) {
@@ -159,6 +215,14 @@ export function scrubSentryEvent<T extends ErrorEvent>(event: T): T {
 
   if (event.extra) {
     event.extra = scrubUnknownRecord(event.extra) as Record<string, unknown>;
+  }
+
+  if (event.tags) {
+    event.tags = scrubUnknownRecord(event.tags) as typeof event.tags;
+  }
+
+  if (event.contexts) {
+    event.contexts = scrubUnknownRecord(event.contexts) as typeof event.contexts;
   }
 
   return event;

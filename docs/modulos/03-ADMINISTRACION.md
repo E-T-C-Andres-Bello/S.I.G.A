@@ -1,6 +1,6 @@
 # 03 · Sección Administración y Coordinaciones — Documentación Completa de Módulos
 
-**Perfiles cubiertos (tabla exclusiva `roles`):** `direccion`, `coordinador_mencion` (acotado por `mencion_id`), `control_estudios`, `orientacion`, `coordinador_pasantias` y `biblioteca`. Todo personal administrativo y coordinador accede únicamente con cuenta Google Workspace **`@etcandresbello.org`**.  
+**Perfiles cubiertos (tabla exclusiva `roles`):** `direccion`, `coordinador_mencion` (acotado por `mencion_id`), `control_estudios`, `orientacion` y `coordinador_pasantias`. Todo personal administrativo y coordinador accede únicamente con cuenta Google Workspace **`@etcandresbello.org`**.  
 **Modelo de datos referenciado:** [00-MODELO-RELACIONAL-BD.md](./00-MODELO-RELACIONAL-BD.md).
 
 ---
@@ -91,7 +91,7 @@ Proveer al departamento de Orientación un expediente confidencial seguro integr
 ### 3. ¿Cómo se puede construir?
 - **Rutas y Features:** `src/app/(dashboard)/control-estudios/orientacion/`, `src/features/orientacion/`.
 - **Blindaje Máximo de Datos:**
-  - Políticas RLS estrictas: solo `orientacion` y `direccion` tienen permiso `SELECT`/`INSERT`/`UPDATE`. Ningún docente, coordinador de mención, bibliotecario o alumno puede ver siquiera la existencia del registro.
+  - Políticas RLS estrictas: solo `orientacion` y `direccion` tienen permiso `SELECT`/`INSERT`/`UPDATE`. Ningún docente, coordinador de mención o alumno puede ver siquiera la existencia del registro.
   - **Cero Supabase Realtime:** Estas tablas jamás se agregan a `supabase_realtime` ni se replican en claro a cachés compartidos o analítica pública.
 
 ---
@@ -125,22 +125,6 @@ sequenceDiagram
     DB->>DB: Valida hash + vigencia + atomicidad (used_at IS NULL)
     DB-->>Coord: Registra internship_evaluations y notifica cierre
 ```
-
----
-
-## Módulo 3.6 · Administración de Biblioteca Escolar y Equipos Audiovisuales
-
-### 1. ¿Qué se quiere?
-Controlar con precisión el inventario de libros físicos, trabajos de grado y equipos audiovisuales del plantel mediante códigos QR, eliminando pérdidas de activos y automatizando la emisión de solvencias bibliotecarias.
-
-### 2. ¿Qué se va a hacer?
-- **Inventario Bibliográfico con Etiquetado QR:** Alta, edición y etiquetado imprimible QR por ejemplar (`library_items`), optimizando portadas a `.webp`.
-- **Control de Préstamos y Solvencias:** El bibliotecario escanea el Carnet QR del estudiante y el QR del libro para registrar la salida (`library_loans`), controlar devoluciones/vencimientos (avisando por bandeja in-app y correo) y emitir solvencias requeridas por Control de Estudios.
-- **Administración de Equipos Audiovisuales:** Gestión del catálogo (`audiovisual_resources`) y entrega/recepción de videobeams, laptops y sonido reservados por docentes (`audiovisual_reservations`).
-
-### 3. ¿Cómo se puede construir?
-- **Rutas y Features:** `src/app/(dashboard)/biblioteca/admin/`, `src/features/biblioteca/`, `src/components/qr/` (`html5-qrcode` + `qrcode.react`), `src/lib/storage/` (`browser-image-compression`).
-- **Concurrencia:** Los préstamos y reservas usan transacciones/RPC con `pg_advisory_xact_lock` y decremento atómico de `available_copies` verificando `available_copies > 0`.
 
 ---
 

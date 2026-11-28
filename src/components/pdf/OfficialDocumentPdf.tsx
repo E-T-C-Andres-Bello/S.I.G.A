@@ -162,13 +162,17 @@ export async function loadLogoAsPngDataUrl(): Promise<string | null> {
     if (!response.ok) return null;
     const blob = await response.blob();
     const bitmap = await createImageBitmap(blob);
-    const canvas = document.createElement("canvas");
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.drawImage(bitmap, 0, 0);
-    return canvas.toDataURL("image/png");
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.drawImage(bitmap, 0, 0);
+      return canvas.toDataURL("image/png");
+    } finally {
+      bitmap.close();
+    }
   } catch {
     return null;
   }
@@ -181,6 +185,46 @@ function formatIssuedDate(iso: string): string {
     timeZone: "America/Caracas",
     dateStyle: "long",
   }).format(dt);
+}
+
+const SNAPSHOT_FIELD_LABELS: Record<string, string> = {
+  estudiante: "Estudiante",
+  institucion: "Institución",
+  codigo_dea: "Código DEA",
+  periodo_escolar: "Período escolar",
+  anio_escolar: "Año escolar",
+  mencion: "Mención técnica",
+  seccion: "Sección",
+  referencia_tramite: "Referencia del trámite",
+  origen_emision: "Origen de emisión",
+  observacion_oficial: "Observación oficial",
+};
+
+function formatSnapshotLabel(key: string): string {
+  if (SNAPSHOT_FIELD_LABELS[key]) return SNAPSHOT_FIELD_LABELS[key];
+  const spaced = key.replaceAll("_", " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function buildOfficialBodyParagraph(
+  documentType: string,
+  student: PdfStudentContext
+): string {
+  const academicClause = student.gradeYear
+    ? `, cursando el ${student.gradeYear}.º Año en la Mención ${student.mencionName ?? "Técnica"}, Sección ${student.sectionLetter ?? "—"}`
+    : "";
+  const baseIntro = `Quien suscribe, la Coordinación de Control de Estudios y Secretaría de la Escuela Técnica Comercial "Andrés Bello" (Código DEA OD01340701), hace constar por medio de la presente que el estudiante ${student.fullName}, titular de la Cédula de Identidad ${student.cedulaDisplay}`;
+
+  if (documentType === "solvencia_institucional") {
+    return `${baseIntro}, se encuentra SOLVENTE ante los registros administrativos y académicos de esta casa de estudios para el período escolar ${student.schoolYearName ?? "vigente"}${academicClause}.`;
+  }
+  if (documentType === "constancia_inscripcion") {
+    return `${baseIntro}, figura formalmente INSCRITO en esta institución para el período escolar ${student.schoolYearName ?? "vigente"}${academicClause}.`;
+  }
+  if (documentType === "certificacion_notas") {
+    return `${baseIntro}, posee registro oficial de calificaciones consolidado en el Sistema Integral de Gestión Académica (S.I.G.A.) correspondiente al período escolar ${student.schoolYearName ?? "vigente"}${academicClause}.`;
+  }
+  return `${baseIntro}, figura registrado como estudiante regular activo en el Sistema Integral de Gestión Académica (S.I.G.A.) para el período escolar ${student.schoolYearName ?? "vigente"}${academicClause}.`;
 }
 
 function OfficialDocumentLayout({
@@ -201,7 +245,7 @@ function OfficialDocumentLayout({
     "Documento Oficial S.I.G.A.";
   const snapshotEntries = Object.entries(doc.payloadSnapshot).filter(
     ([key, value]) =>
-      !["cedula", "phone", "address"].includes(key) &&
+      !["cedula", "phone", "address", "estudiante"].includes(key) &&
       value !== null &&
       value !== undefined &&
       String(value).trim().length > 0
@@ -233,17 +277,7 @@ function OfficialDocumentLayout({
         <Text style={styles.title}>{docTitle}</Text>
 
         <Text style={styles.bodyParagraph}>
-          Quien suscribe, la Coordinación de Control de Estudios y Secretaría de
-          la Escuela Técnica Comercial &ldquo;Andrés Bello&rdquo; (Código DEA
-          OD01340701), hace constar por medio de la presente que el estudiante{" "}
-          {student.fullName}, titular de la Cédula de Identidad{" "}
-          {student.cedulaDisplay}, figura registrado en el Sistema Integral de
-          Gestión Académica (S.I.G.A.) para el período escolar{" "}
-          {student.schoolYearName ?? "vigente"}
-          {student.gradeYear
-            ? `, cursando el ${student.gradeYear}.º Año en la Mención ${student.mencionName ?? "Técnica"}, Sección ${student.sectionLetter ?? "—"}`
-            : ""}
-          .
+          {buildOfficialBodyParagraph(doc.documentType, student)}
         </Text>
 
         <View style={styles.infoCard}>
@@ -268,7 +302,7 @@ function OfficialDocumentLayout({
                   : styles.infoRow
               }
             >
-              <Text style={styles.infoLabel}>{key.replaceAll("_", " ")}</Text>
+              <Text style={styles.infoLabel}>{formatSnapshotLabel(key)}</Text>
               <Text style={styles.infoValue}>{String(val)}</Text>
             </View>
           ))}

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
 import { callNeonRpcScalar, withUserDb } from "@/lib/db/neon";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -28,7 +29,8 @@ const attendanceMutationSchema = z.object({
           client_mutation_id: z.string().uuid(),
         })
       )
-      .min(1),
+      .min(1)
+      .max(200),
   }),
 });
 
@@ -69,6 +71,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(
       { ok: false, message: "Tu sesión institucional expiró." },
       { status: 401 }
+    );
+  }
+
+  const rate = await enforceRateLimit({
+    namespace: "offline_sync",
+    clientKey: session.authUserId,
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, message: "Demasiadas sincronizaciones seguidas. Intenta en un momento." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
     );
   }
 

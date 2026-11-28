@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
-import { callNeonRpcScalar, withUserDb } from "@/lib/db/neon";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
+import { assertAuthorizedRole } from "@/lib/auth/rbac";
+import { callNeonRpcScalar, querySingleRow, withUserDb } from "@/lib/db/neon";
 import { devWarn } from "@/lib/dev-logger";
 import { evaluateStudentPortfolio } from "@/features/portafolio/cv-scoring";
 import {
@@ -22,25 +23,29 @@ export interface SavePortfolioActionResult {
 
 export async function saveStudentPortfolioAction(
   rawInput: StudentPortfolioDraft,
-  contextMeta?: {
+  _contextMeta?: {
     mencionCode?: string | null;
     mencionName?: string | null;
     gradeYear?: number | null;
   }
 ): Promise<SavePortfolioActionResult> {
-  if (!isAuthConfigured()) {
-    return {
-      ok: false,
-      message: "El servicio no está disponible temporalmente.",
-    };
-  }
-
-  const session = await getServerAuthSession();
-  if (!session) {
+  void _contextMeta;
+  const ctx = await resolveDashboardUserContextOrNull();
+  if (!ctx.ok) {
     return {
       ok: false,
       message: "Tu sesión institucional expiró. Inicia sesión nuevamente.",
     };
+  }
+  const { profile } = ctx;
+
+  const auth = assertAuthorizedRole(
+    profile,
+    ["estudiante", "control_estudios", "direccion"],
+    { requireVerifiedWorkspace: true }
+  );
+  if (!auth.ok) {
+    return { ok: false, message: auth.message };
   }
 
   const parsed = studentPortfolioDraftSchema.safeParse(rawInput);
@@ -54,17 +59,62 @@ export async function saveStudentPortfolioAction(
   }
 
   const draft = parsed.data;
-  const evaluation = evaluateStudentPortfolio(draft, {
-    mencionCode: contextMeta?.mencionCode ?? null,
-    mencionName: contextMeta?.mencionName ?? null,
-    gradeYear: contextMeta?.gradeYear ?? null,
-  });
 
   try {
-    const rpcResult = await withUserDb(
-      { authUserId: session.authUserId, email: session.email },
-      (client) =>
-        callNeonRpcScalar<{
+    const txResult = await withUserDb(
+      { authUserId: profile.authUserId, email: profile.authEmail },
+      async (client) => {
+        // Obtener contexto académico real y slug anterior desde BD (no confiar en parámetros del cliente)
+        const serverCtx = await querySingleRow<{
+          mencion_code: string | null;
+          mencion_name: string | null;
+          grade_year: number | null;
+          old_public_slug: string | null;
+        }>(
+          client,
+          `SELECT
+             (
+               SELECT m.code
+                 FROM public.enrollments e
+                 JOIN public.school_years sy ON sy.id = e.school_year_id
+                 LEFT JOIN public.menciones m ON m.id = e.mencion_id
+                WHERE e.student_user_id = $1::uuid AND e.deleted_at IS NULL
+                ORDER BY sy.is_current DESC, sy.start_date DESC
+                LIMIT 1
+             ) AS mencion_code,
+             (
+               SELECT m.name
+                 FROM public.enrollments e
+                 JOIN public.school_years sy ON sy.id = e.school_year_id
+                 LEFT JOIN public.menciones m ON m.id = e.mencion_id
+                WHERE e.student_user_id = $1::uuid AND e.deleted_at IS NULL
+                ORDER BY sy.is_current DESC, sy.start_date DESC
+                LIMIT 1
+             ) AS mencion_name,
+             (
+               SELECT e.grade_year
+                 FROM public.enrollments e
+                 JOIN public.school_years sy ON sy.id = e.school_year_id
+                WHERE e.student_user_id = $1::uuid AND e.deleted_at IS NULL
+                ORDER BY sy.is_current DESC, sy.start_date DESC
+                LIMIT 1
+             ) AS grade_year,
+             (
+               SELECT sp.public_slug
+                 FROM public.student_portfolios sp
+                WHERE sp.student_user_id = $1::uuid
+                LIMIT 1
+             ) AS old_public_slug`,
+          [profile.internalUserId]
+        );
+
+        const evaluation = evaluateStudentPortfolio(draft, {
+          mencionCode: serverCtx?.mencion_code ?? null,
+          mencionName: serverCtx?.mencion_name ?? null,
+          gradeYear: serverCtx?.grade_year ?? null,
+        });
+
+        const rpcResult = await callNeonRpcScalar<{
           ok?: boolean;
           verification_code?: string;
           public_slug?: string | null;
@@ -87,8 +137,17 @@ export async function saveStudentPortfolioAction(
           p_is_public: draft.isPublic,
           p_public_slug: draft.publicSlug || null,
           p_privacy_settings: JSON.stringify(draft.privacySettings),
-        })
+        });
+
+        return {
+          rpcResult,
+          oldPublicSlug: serverCtx?.old_public_slug ?? null,
+          totalScore: evaluation.totalScore,
+        };
+      }
     );
+
+    const { rpcResult, oldPublicSlug, totalScore } = txResult;
 
     if (!rpcResult || !rpcResult.ok) {
       return {
@@ -98,6 +157,9 @@ export async function saveStudentPortfolioAction(
     }
 
     revalidatePath("/estudiante/portafolio");
+    if (oldPublicSlug && oldPublicSlug !== rpcResult.public_slug) {
+      revalidatePath(`/portafolio/${oldPublicSlug}`);
+    }
     if (rpcResult.public_slug) {
       revalidatePath(`/portafolio/${rpcResult.public_slug}`);
     }
@@ -108,20 +170,32 @@ export async function saveStudentPortfolioAction(
       verificationCode: rpcResult.verification_code,
       publicSlug: rpcResult.public_slug ?? null,
       isPublic: Boolean(rpcResult.is_public),
-      completenessScore: rpcResult.completeness_score ?? evaluation.totalScore,
+      completenessScore: rpcResult.completeness_score ?? totalScore,
       updatedAt: rpcResult.updated_at ?? new Date().toISOString(),
     };
   } catch (err) {
     devWarn("portfolio-actions", "Error guardando portafolio", {
       detail: err instanceof Error ? err.message : String(err),
     });
-    const rawMsg = err instanceof Error ? err.message : "";
-    if (
-      rawMsg.includes("ya está en uso") ||
-      rawMsg.includes("enlace público") ||
-      rawMsg.includes("cuenta institucional")
-    ) {
-      return { ok: false, message: rawMsg };
+    const rawMsg = (err instanceof Error ? err.message : "").toLowerCase();
+    if (rawMsg.includes("ya está en uso")) {
+      return {
+        ok: false,
+        message: "Ese enlace público ya está en uso. Prueba con otro identificador.",
+      };
+    }
+    if (rawMsg.includes("enlace público")) {
+      return {
+        ok: false,
+        message: "El enlace público ingresado no cumple el formato permitido.",
+      };
+    }
+    if (rawMsg.includes("cuenta institucional")) {
+      return {
+        ok: false,
+        message:
+          "Necesitas tener tu cuenta institucional @etcandresbello.org verificada para guardar el portafolio.",
+      };
     }
     return {
       ok: false,

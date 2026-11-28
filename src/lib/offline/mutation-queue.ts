@@ -34,6 +34,7 @@ export interface OfflineGradeEntryPayload {
 export interface QueuedOfflineMutation {
   clientMutationId: string;
   dedupKey: string;
+  userId?: string;
   kind: OfflineMutationKind;
   payload:
     | OfflineAttendanceBatchPayload
@@ -47,6 +48,8 @@ export interface QueuedOfflineMutation {
 const DB_NAME = "siga_offline_queue_v1";
 const DB_VERSION = 1;
 const STORE_NAME = "pending_mutations";
+const MAX_RETRY_ATTEMPTS = 5;
+const PERMANENT_HTTP_STATUSES = new Set([400, 403, 404, 422]);
 
 let isFlushingQueue = false;
 
@@ -75,6 +78,7 @@ function openOfflineQueueDb(): Promise<IDBDatabase> {
 
 export async function enqueueOfflineMutation(params: {
   dedupKey: string;
+  userId?: string;
   kind: OfflineMutationKind;
   payload:
     | OfflineAttendanceBatchPayload
@@ -85,7 +89,8 @@ export async function enqueueOfflineMutation(params: {
   const db = await openOfflineQueueDb();
   const entry: QueuedOfflineMutation = {
     clientMutationId: params.clientMutationId ?? crypto.randomUUID(),
-    dedupKey: params.dedupKey,
+    dedupKey: params.userId ? `${params.userId}:${params.dedupKey}` : params.dedupKey,
+    userId: params.userId,
     kind: params.kind,
     payload: params.payload,
     createdAt: new Date().toISOString(),
@@ -143,11 +148,29 @@ async function removeQueuedMutation(dedupKey: string): Promise<void> {
   });
 }
 
+async function updateQueuedMutation(entry: QueuedOfflineMutation): Promise<void> {
+  const db = await openOfflineQueueDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).put(entry);
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error ?? new Error("Error al actualizar estado de cola local."));
+    };
+  });
+}
+
 /**
- * Sincroniza en orden cronológico y con bloqueo anti-doble envío todas las mutaciones
- * pendientes en IndexedDB contra `/api/offline/sync` (Neon PostgreSQL + RLS).
+ * Sincroniza en orden cronológico y con bloqueo anti-doble envío las mutaciones
+ * pendientes en IndexedDB contra `/api/offline/sync`.
  */
-export async function flushPendingOfflineMutations(): Promise<{
+export async function flushPendingOfflineMutations(
+  activeUserId?: string
+): Promise<{
   syncedCount: number;
   failedCount: number;
 }> {
@@ -166,6 +189,16 @@ export async function flushPendingOfflineMutations(): Promise<{
   try {
     const pending = await listQueuedOfflineMutations();
     for (const item of pending) {
+      if (activeUserId && item.userId && item.userId !== activeUserId) {
+        continue;
+      }
+
+      if (item.attempts >= MAX_RETRY_ATTEMPTS) {
+        await removeQueuedMutation(item.dedupKey).catch(() => {});
+        failedCount += 1;
+        continue;
+      }
+
       try {
         const res = await fetch("/api/offline/sync", {
           method: "POST",
@@ -179,10 +212,33 @@ export async function flushPendingOfflineMutations(): Promise<{
         if (res.ok) {
           await removeQueuedMutation(item.dedupKey);
           syncedCount += 1;
+        } else if (PERMANENT_HTTP_STATUSES.has(res.status)) {
+          await removeQueuedMutation(item.dedupKey).catch(() => {});
+          failedCount += 1;
         } else {
+          const nextAttempts = item.attempts + 1;
+          if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
+            await removeQueuedMutation(item.dedupKey).catch(() => {});
+          } else {
+            await updateQueuedMutation({
+              ...item,
+              attempts: nextAttempts,
+              lastError: `HTTP ${res.status}`,
+            }).catch(() => {});
+          }
           failedCount += 1;
         }
       } catch {
+        const nextAttempts = item.attempts + 1;
+        if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
+          await removeQueuedMutation(item.dedupKey).catch(() => {});
+        } else {
+          await updateQueuedMutation({
+            ...item,
+            attempts: nextAttempts,
+            lastError: "network_error",
+          }).catch(() => {});
+        }
         failedCount += 1;
       }
     }

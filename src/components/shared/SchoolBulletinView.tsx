@@ -129,14 +129,16 @@ export function SchoolBulletinView({
 
     const handleOnline = () => {
       setIsOffline(false);
-      void flushPendingOfflineMutations().then(({ syncedCount }) => {
-        if (syncedCount > 0) {
-          toast.success(
-            `Se sincronizaron ${syncedCount} confirmaciones pendientes.`
-          );
-          router.refresh();
+      void flushPendingOfflineMutations(profile.internalUserId).then(
+        ({ syncedCount }) => {
+          if (syncedCount > 0) {
+            toast.success(
+              `Se sincronizaron ${syncedCount} confirmaciones pendientes.`
+            );
+            router.refresh();
+          }
         }
-      });
+      );
     };
     const handleOffline = () => setIsOffline(true);
 
@@ -239,6 +241,7 @@ export function SchoolBulletinView({
         if (typeof window !== "undefined" && !window.navigator.onLine) {
           await enqueueOfflineMutation({
             dedupKey: `announcement_read:${target.id}`,
+            userId: profile.internalUserId,
             kind: "announcement_read",
             payload: { announcementId: target.id },
           });
@@ -252,6 +255,7 @@ export function SchoolBulletinView({
         if (!res.ok) {
           await enqueueOfflineMutation({
             dedupKey: `announcement_read:${target.id}`,
+            userId: profile.internalUserId,
             kind: "announcement_read",
             payload: { announcementId: target.id },
           }).catch(() => {});
@@ -271,7 +275,7 @@ export function SchoolBulletinView({
         confirmingIdsRef.current.delete(target.id);
       }
     },
-    [handleReadConfirmed]
+    [handleReadConfirmed, profile.internalUserId]
   );
 
   const openDetailAndMarkRead = React.useCallback(
@@ -582,6 +586,8 @@ export function SchoolBulletinView({
                       <img
                         src={item.coverWebpUrl}
                         alt={item.title}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                       />
                       <div

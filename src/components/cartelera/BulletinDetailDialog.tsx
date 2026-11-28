@@ -102,6 +102,8 @@ export function BulletinDetailDialog({
               <img
                 src={item.coverWebpUrl}
                 alt={item.title}
+                loading="lazy"
+                decoding="async"
                 className="absolute inset-0 h-full w-full object-cover opacity-55"
               />
               <div

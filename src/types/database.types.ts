@@ -1380,117 +1380,6 @@ export type Database = {
           },
         ]
       }
-      library_items: {
-        Row: {
-          author: string
-          available_copies: number
-          cover_webp_url: string | null
-          created_at: string
-          id: string
-          is_active: boolean
-          item_type: string
-          mencion_id: string | null
-          qr_code: string
-          title: string
-          total_copies: number
-          updated_at: string
-        }
-        Insert: {
-          author: string
-          available_copies?: number
-          cover_webp_url?: string | null
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          item_type: string
-          mencion_id?: string | null
-          qr_code: string
-          title: string
-          total_copies?: number
-          updated_at?: string
-        }
-        Update: {
-          author?: string
-          available_copies?: number
-          cover_webp_url?: string | null
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          item_type?: string
-          mencion_id?: string | null
-          qr_code?: string
-          title?: string
-          total_copies?: number
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "library_items_mencion_id_fkey"
-            columns: ["mencion_id"]
-            isOneToOne: false
-            referencedRelation: "menciones"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      library_loans: {
-        Row: {
-          borrower_user_id: string
-          deleted_at: string | null
-          due_date: string
-          id: string
-          issued_by_user_id: string
-          library_item_id: string
-          loaned_at: string
-          returned_at: string | null
-          status: string
-        }
-        Insert: {
-          borrower_user_id: string
-          deleted_at?: string | null
-          due_date: string
-          id?: string
-          issued_by_user_id: string
-          library_item_id: string
-          loaned_at?: string
-          returned_at?: string | null
-          status?: string
-        }
-        Update: {
-          borrower_user_id?: string
-          deleted_at?: string | null
-          due_date?: string
-          id?: string
-          issued_by_user_id?: string
-          library_item_id?: string
-          loaned_at?: string
-          returned_at?: string | null
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "library_loans_borrower_user_id_fkey"
-            columns: ["borrower_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "library_loans_issued_by_user_id_fkey"
-            columns: ["issued_by_user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "library_loans_library_item_id_fkey"
-            columns: ["library_item_id"]
-            isOneToOne: false
-            referencedRelation: "library_items"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       menciones: {
         Row: {
           code: string
@@ -1853,7 +1742,9 @@ export type Database = {
           issued_at: string
           issued_by: string
           payload_snapshot: Json
+          revocation_reason: string | null
           revoked_at: string | null
+          revoked_by: string | null
           status: string
           student_user_id: string
           verification_code: string
@@ -1865,7 +1756,9 @@ export type Database = {
           issued_at?: string
           issued_by: string
           payload_snapshot: Json
+          revocation_reason?: string | null
           revoked_at?: string | null
+          revoked_by?: string | null
           status?: string
           student_user_id: string
           verification_code: string
@@ -1877,7 +1770,9 @@ export type Database = {
           issued_at?: string
           issued_by?: string
           payload_snapshot?: Json
+          revocation_reason?: string | null
           revoked_at?: string | null
+          revoked_by?: string | null
           status?: string
           student_user_id?: string
           verification_code?: string
@@ -2520,10 +2415,21 @@ export type Database = {
           client_request_id: string | null
           created_at: string
           enrollment_id: string | null
+          fee_amount_bs: number
           id: string
           official_document_id: string | null
+          payment_bank: string | null
+          payment_date: string | null
+          payment_method: string
+          payment_note: string | null
+          payment_receipt_key: string | null
+          payment_reference: string | null
+          payment_status: string
+          payment_verified_at: string | null
+          payment_verified_by: string | null
           reason: string | null
           request_type: string
+          resolution_note: string | null
           resolved_at: string | null
           resolved_by: string | null
           sla_entered_at: string
@@ -2535,10 +2441,21 @@ export type Database = {
           client_request_id?: string | null
           created_at?: string
           enrollment_id?: string | null
+          fee_amount_bs?: number
           id?: string
           official_document_id?: string | null
+          payment_bank?: string | null
+          payment_date?: string | null
+          payment_method?: string
+          payment_note?: string | null
+          payment_receipt_key?: string | null
+          payment_reference?: string | null
+          payment_status?: string
+          payment_verified_at?: string | null
+          payment_verified_by?: string | null
           reason?: string | null
           request_type: string
+          resolution_note?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           sla_entered_at?: string
@@ -2550,10 +2467,21 @@ export type Database = {
           client_request_id?: string | null
           created_at?: string
           enrollment_id?: string | null
+          fee_amount_bs?: number
           id?: string
           official_document_id?: string | null
+          payment_bank?: string | null
+          payment_date?: string | null
+          payment_method?: string
+          payment_note?: string | null
+          payment_receipt_key?: string | null
+          payment_reference?: string | null
+          payment_status?: string
+          payment_verified_at?: string | null
+          payment_verified_by?: string | null
           reason?: string | null
           request_type?: string
+          resolution_note?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           sla_entered_at?: string
@@ -2577,6 +2505,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "student_requests_payment_verified_by_fkey"
+            columns: ["payment_verified_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "student_requests_resolved_by_fkey"
             columns: ["resolved_by"]
             isOneToOne: false
@@ -2586,6 +2521,88 @@ export type Database = {
           {
             foreignKeyName: "student_requests_student_user_id_fkey"
             columns: ["student_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      institution_payment_settings: {
+        Row: {
+          account_holder_name: string | null
+          allow_exoneration_request: boolean
+          cashier_instructions: string | null
+          id: number
+          pago_movil_bank: string | null
+          pago_movil_phone: string | null
+          pago_movil_rif_or_ci: string | null
+          transfer_account_number: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          account_holder_name?: string | null
+          allow_exoneration_request?: boolean
+          cashier_instructions?: string | null
+          id?: number
+          pago_movil_bank?: string | null
+          pago_movil_phone?: string | null
+          pago_movil_rif_or_ci?: string | null
+          transfer_account_number?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          account_holder_name?: string | null
+          allow_exoneration_request?: boolean
+          cashier_instructions?: string | null
+          id?: number
+          pago_movil_bank?: string | null
+          pago_movil_phone?: string | null
+          pago_movil_rif_or_ci?: string | null
+          transfer_account_number?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "institution_payment_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tramite_fee_configs: {
+        Row: {
+          amount_bs: number
+          is_active: boolean
+          notes: string | null
+          request_type: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          amount_bs?: number
+          is_active?: boolean
+          notes?: string | null
+          request_type: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          amount_bs?: number
+          is_active?: boolean
+          notes?: string | null
+          request_type?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tramite_fee_configs_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -2990,6 +3007,12 @@ export type Database = {
       siga_crear_solicitud_estudiante: {
         Args: {
           p_client_request_id?: string
+          p_payment_bank?: string | null
+          p_payment_date?: string | null
+          p_payment_method?: string | null
+          p_payment_note?: string | null
+          p_payment_receipt_key?: string | null
+          p_payment_reference?: string | null
           p_reason?: string
           p_request_type: string
         }
@@ -3015,12 +3038,41 @@ export type Database = {
         }
         Returns: Json
       }
-      siga_devolver_prestamo_biblioteca: {
-        Args: { p_loan_id: string }
+      siga_emitir_documento_oficial: {
+        Args: {
+          p_document_type: string
+          p_note?: string
+          p_student_user_id: string
+        }
         Returns: Json
       }
       siga_generar_token_carnet: {
         Args: { p_ttl_seconds?: number }
+        Returns: Json
+      }
+      siga_gestionar_solicitud_estudiante: {
+        Args: {
+          p_institutional_email?: string
+          p_issue_document?: boolean
+          p_next_status: string
+          p_payment_decision?: string | null
+          p_request_id: string
+          p_resolution_note?: string
+        }
+        Returns: Json
+      }
+      siga_guardar_config_aranceles_tramites: {
+        Args: {
+          p_fees: Json
+          p_payment_settings: Json
+        }
+        Returns: Json
+      }
+      siga_revocar_documento_oficial: {
+        Args: {
+          p_document_id: string
+          p_reason: string
+        }
         Returns: Json
       }
       siga_gestionar_user_role: {
@@ -3121,14 +3173,6 @@ export type Database = {
           p_numeric_score?: number
           p_reason?: string
           p_source?: string
-        }
-        Returns: Json
-      }
-      siga_registrar_prestamo_biblioteca: {
-        Args: {
-          p_borrower_user_id: string
-          p_due_date: string
-          p_library_item_id: string
         }
         Returns: Json
       }

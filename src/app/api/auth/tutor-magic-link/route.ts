@@ -82,7 +82,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    return NextResponse.json({ ok: true, result: data });
+    return NextResponse.json(
+      { ok: true, result: data },
+      {
+        headers: {
+          "Cache-Control": "private, no-store",
+          "Referrer-Policy": "no-referrer",
+        },
+      }
+    );
   } catch {
     return NextResponse.json(
       {

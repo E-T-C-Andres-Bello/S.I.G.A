@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createScenarioSchema } from "@/features/menciones/coordinacion-schemas";
 import { resolveAuthorizedMencionScope } from "@/features/menciones/coordinacion-server";
-import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
 import {
   isNeonDatabaseConfigured,
   querySingleRow,
@@ -9,7 +9,14 @@ import {
 } from "@/lib/db/neon";
 
 export async function POST(request: Request) {
-  const profile = await getAuthenticatedDashboardContext();
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
+    return NextResponse.json(
+      { error: "Sesión institucional requerida." },
+      { status: resolved.reason === "no_session" ? 401 : 403 }
+    );
+  }
+  const { profile } = resolved;
   let body: unknown;
   try {
     body = await request.json();

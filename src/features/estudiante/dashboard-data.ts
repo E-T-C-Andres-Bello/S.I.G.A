@@ -316,7 +316,6 @@ export async function getStudentDashboardData(
       async (client) => {
         const snapshot = await querySingleRow<{
           enrollment_json: EnrollmentRow | null;
-          loans_count: number;
           requests_count: number;
           pending_attempts_json: PendingAttemptJoinRow[] | null;
           momentos_json: MomentRow[] | null;
@@ -368,13 +367,6 @@ export async function getStudentDashboardData(
            )
            SELECT
              (SELECT row_to_json(ce) FROM cur_enr ce) AS enrollment_json,
-             (
-               SELECT count(*)::int
-                 FROM public.library_loans
-                WHERE borrower_user_id = $1::uuid
-                  AND status = ANY(ARRAY['active', 'overdue'])
-                  AND deleted_at IS NULL
-             ) AS loans_count,
              (
                SELECT count(*)::int
                  FROM public.student_requests
@@ -494,7 +486,6 @@ export async function getStudentDashboardData(
 
   const { snapshot, scheduleRpcRows, absenceAlertRows } = dbBundle;
   const enrollment = snapshot?.enrollment_json ?? null;
-  const loansCount = Number(snapshot?.loans_count ?? 0);
   const requestsCount = Number(snapshot?.requests_count ?? 0);
   const pendingAttemptRows = snapshot?.pending_attempts_json ?? [];
 
@@ -503,7 +494,7 @@ export async function getStudentDashboardData(
 
     return {
       ...EMPTY_STUDENT_DASHBOARD,
-      activeLoansAndRequestsCount: loansCount + requestsCount,
+      activeLoansAndRequestsCount: requestsCount,
       calendarEvents: buildPendingExamCalendarEvents(pendingSubjects),
       pendingSubjects,
       medals: computeStudentMedals({
@@ -518,7 +509,6 @@ export async function getStudentDashboardData(
     };
   }
 
-  const loansResult = { count: loansCount };
   const requestsResult = { count: requestsCount };
   const scheduleRpcResult = { data: scheduleRpcRows };
   const absenceAlertsRpcResult = { data: absenceAlertRows };
@@ -887,8 +877,7 @@ export async function getStudentDashboardData(
     attendancePercent,
     attendanceSessionsCount,
     enrolledSubjectsCount: subjectsSummary.length,
-    activeLoansAndRequestsCount:
-      (loansResult.count ?? 0) + (requestsResult.count ?? 0),
+    activeLoansAndRequestsCount: requestsResult.count ?? 0,
     completionPercent,
     subjectsSummary,
     momentos: momentos.map((m) => ({

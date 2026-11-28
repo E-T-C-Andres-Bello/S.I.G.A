@@ -14,12 +14,13 @@ S.I.G.A. se organiza estrictamente en **tres bloques de usuarios** y un **modelo
 | [00-MODELO-RELACIONAL-BD.md](./00-MODELO-RELACIONAL-BD.md) | Diseño completo de tablas, claves, relaciones, **tabla exclusiva de `roles`**, permisos RBAC, políticas RLS, auditoría inmutable y arquitectura híbrida **Supabase + Neon**. | Arquitectura / BD |
 | [01-ALUMNOS.md](./01-ALUMNOS.md) | Especificación detallada (*qué se quiere*, *qué se hace* y *cómo se construye*) de todos los módulos estudiantiles, incluyendo acceso provisional por cédula vs. `@etcandresbello.org`. | `estudiante` |
 | [02-DOCENTES.md](./02-DOCENTES.md) | Especificación detallada de planificación IA, asistencia *Offline-First* / QR, plan de evaluación ponderado, gestión en Aula Virtual, menciones, observaciones de boletín, tutoría de pasantías y reservas audiovisuales. | `docente` |
-| [03-ADMINISTRACION.md](./03-ADMINISTRACION.md) | Especificación detallada de Dirección/BI, Coordinación de Mención, Control de Estudios/Secretaría, Orientación confidencial, Coordinación de Pasantías, Biblioteca y Administración RBAC. | `direccion`, `coordinador_mencion`, `control_estudios`, `orientacion`, `coordinador_pasantias`, `biblioteca` |
+| [03-ADMINISTRACION.md](./03-ADMINISTRACION.md) | Especificación detallada de Dirección/BI, Coordinación de Mención, Control de Estudios/Secretaría, Orientación confidencial, Coordinación de Pasantías y Administración RBAC. | `direccion`, `coordinador_mencion`, `control_estudios`, `orientacion`, `coordinador_pasantias` |
 | [04-AULA-VIRTUAL.md](./04-AULA-VIRTUAL.md) | **Especificación unificada del Aula Virtual (`/aula-virtual`)**: campus único compartido dentro de S.I.G.A. para todos los alumnos y docentes, salas `[courseId]`, sincronización con planillas MPPE, Tutor IA RAG y laboratorios por mención. | `estudiante`, `docente`, `coordinador_mencion`, `direccion` |
 
 ### Exclusiones Explícitas de Alcance
 Para mantener la arquitectura enfocada y libre de complejidad innecesaria, quedan **fuera del alcance** de S.I.G.A.:
 - **Portal de Representantes** (los datos de contacto de emergencia/representante legal se resguardan únicamente dentro de la ficha administrativa del estudiante en Control de Estudios, sin cuentas ni portal propio).
+- **Módulo de Biblioteca Escolar** (excluido del alcance operativo actual de S.I.G.A.).
 - **Módulo PAE / Comedor escolar**.
 - **Módulo de Mantenimiento físico del plantel / Obrero / Portería** (la bitácora técnica de Telemática refiere exclusivamente a prácticas académicas de soporte TI en laboratorio).
 - **Gestión de Licencias o Patrocinios Tecnológicos**.

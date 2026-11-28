@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
-import { callNeonRpcScalar, withUserDb } from "@/lib/db/neon";
+import { callNeonRpcScalar, withServiceDb, withUserDb } from "@/lib/db/neon";
 import { devWarn } from "@/lib/dev-logger";
 import {
   bulletinAiChatRequestSchema,
@@ -180,14 +180,12 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const closeTicketOnError = async (status: "failed" | "timeout") => {
     try {
-      await withUserDb(
-        { authUserId: session.authUserId, email: session.email },
-        (client) =>
-          callNeonRpcScalar(client, "siga_finish_bulletin_ai_usage", {
-            p_usage_log_id: usageLogId,
-            p_status: status,
-            p_latency_ms: Math.max(0, Date.now() - startedAt),
-          })
+      await withServiceDb((client) =>
+        callNeonRpcScalar(client, "siga_finish_bulletin_ai_usage", {
+          p_usage_log_id: usageLogId,
+          p_status: status,
+          p_latency_ms: Math.max(0, Date.now() - startedAt),
+        })
       );
     } catch {
       // No interrumpir respuesta de error limpia

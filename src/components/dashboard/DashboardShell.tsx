@@ -27,8 +27,21 @@ import { GlassThemeProvider } from "./GlassThemeContext";
 
 const SIDEBAR_STORAGE_KEY = "siga-sidebar-expanded-v1";
 
+export type ShellUserProfile = Pick<
+  DashboardUserProfile,
+  | "internalUserId"
+  | "firstName"
+  | "lastName"
+  | "cedula"
+  | "institutionalEmail"
+  | "avatarWebpUrl"
+  | "primaryRole"
+  | "accessTier"
+  | "unreadNotificationsCount"
+>;
+
 export interface DashboardShellProps {
-  profile: DashboardUserProfile;
+  profile: ShellUserProfile;
   devToolbar?: React.ReactNode;
   children: React.ReactNode;
 }

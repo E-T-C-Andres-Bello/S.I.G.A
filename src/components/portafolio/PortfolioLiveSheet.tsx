@@ -57,6 +57,18 @@ function SkillLevelLabel(level: "basico" | "intermedio" | "avanzado"): string {
   return "Básico";
 }
 
+export function toSafeHttpsUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!/^https:\/\/[^\s]+$/i.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Señal editorial discreta (flecha fina + globo elegante) que solo aparece
  * junto a un bloque cuando existe una mejora de alto impacto real.
@@ -291,9 +303,9 @@ export function PortfolioLiveSheet({
                           {tool}
                         </span>
                       ))}
-                      {proj.url ? (
+                      {toSafeHttpsUrl(proj.url) ? (
                         <a
-                          href={proj.url}
+                          href={toSafeHttpsUrl(proj.url) ?? undefined}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-0.5 text-[10.5px] font-medium underline"
@@ -525,6 +537,8 @@ export function PortfolioLiveSheet({
               <img
                 src={verified.avatarUrl}
                 alt={verified.fullName}
+                loading="lazy"
+                decoding="async"
                 className="size-16 shrink-0 rounded-2xl border-2 border-white/80 object-cover shadow-sm"
               />
             ) : null}
@@ -592,21 +606,25 @@ export function PortfolioLiveSheet({
                     · {draft.contactMeta.availability}
                   </span>
                 ) : null}
-                {draft.contactMeta.links.map((link) => (
-                  <a
-                    key={link.id}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(
-                      "inline-flex items-center gap-1 underline",
-                      isBannerHeader ? "text-white" : "text-slate-700"
-                    )}
-                  >
-                    <Globe className="size-3" aria-hidden="true" />
-                    {link.label}
-                  </a>
-                ))}
+                {draft.contactMeta.links.map((link) => {
+                  const safeHref = toSafeHttpsUrl(link.url);
+                  if (!safeHref) return null;
+                  return (
+                    <a
+                      key={link.id}
+                      href={safeHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={cn(
+                        "inline-flex items-center gap-1 underline",
+                        isBannerHeader ? "text-white" : "text-slate-700"
+                      )}
+                    >
+                      <Globe className="size-3" aria-hidden="true" />
+                      {link.label}
+                    </a>
+                  );
+                })}
               </div>
             </div>
           </div>

@@ -1,10 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  buildSocraticTutorSystemPrompt,
-  detectsDirectHomeworkSolveAttempt,
-} from "@/lib/ai/socratic-tutor-guard";
-import { redactSigaPii } from "@/lib/analytics/sentry-scrub";
+import { detectsDirectHomeworkSolveAttempt } from "@/lib/ai/socratic-tutor-guard";
+import { redactSigaPiiForLlm } from "@/lib/analytics/sentry-scrub";
 import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
 import { getGeminiServerApiKey } from "@/lib/auth/server-secrets";
 import { verifyPreEnrolledAccess } from "@/lib/auth/verification";
@@ -72,6 +69,28 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  const userRate = await enforceRateLimit({
+    namespace: "ai_socratic_tutor_user",
+    clientKey: session.authUserId,
+    limit: 15,
+    windowMs: 60_000,
+  });
+
+  if (!userRate.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        code: "rate_limited",
+        message:
+          "Has realizado muchas consultas seguidas al Tutor IA. Espera unos segundos antes de continuar.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(userRate.retryAfterSec) },
+      }
+    );
+  }
+
   const verification = await verifyPreEnrolledAccess({
     authUserId: session.authUserId,
     email: session.email,
@@ -112,7 +131,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const sanitizedQuestion = redactSigaPii(parsed.data.question);
+  const sanitizedQuestion = redactSigaPiiForLlm(parsed.data.question);
 
   if (detectsDirectHomeworkSolveAttempt(sanitizedQuestion)) {
     return NextResponse.json(
@@ -184,12 +203,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         code: "ai_provider_not_configured",
         message:
           "El motor de inteligencia artificial académica aún no está activo en este entorno. Consulta directamente las guías publicadas por tu docente en el curso.",
-        socraticSystemPreview: buildSocraticTutorSystemPrompt({
-          studentFirstName: "Estudiante",
-          subjectName: "Asignatura del Curso",
-          mencionName: "Técnica",
-          chunks: [],
-        }),
       },
       { status: 503 }
     );

@@ -55,13 +55,14 @@ interface ActivationRequestRow {
  * para estudiantes en estado `provisional_cedula` (bajo RLS en Neon).
  */
 export async function getProvisionalStudentOnboardingData(
-  internalUserId: string
+  internalUserId: string,
+  authContext?: { authUserId: string; email?: string | null }
 ): Promise<ProvisionalOnboardingData> {
   if (!isNeonDatabaseConfigured()) {
     return { enrollment: null, activationRequest: null };
   }
 
-  const session = await getServerAuthSession();
+  const session = authContext ?? (await getServerAuthSession());
   if (!session) {
     return { enrollment: null, activationRequest: null };
   }
@@ -69,37 +70,50 @@ export async function getProvisionalStudentOnboardingData(
   return withUserDb(
     { authUserId: session.authUserId, email: session.email },
     async (client) => {
-      const e = await querySingleRow<EnrollmentJoinRow>(
+      const combined = await querySingleRow<{
+        enrollment_json: EnrollmentJoinRow | null;
+        request_json: ActivationRequestRow | null;
+      }>(
         client,
-        `SELECT e.id,
-                e.grade_year,
-                e.enrollment_status,
-                e.enrollment_type,
-                e.emergency_contact_name,
-                e.emergency_contact_relationship,
-                s.section_letter,
-                m.name AS mencion_name,
-                sy.name AS school_year_name
-           FROM public.enrollments e
-           LEFT JOIN public.sections s ON s.id = e.section_id
-           LEFT JOIN public.menciones m ON m.id = e.mencion_id
-           LEFT JOIN public.school_years sy ON sy.id = e.school_year_id
-          WHERE e.student_user_id = $1::uuid
-            AND e.deleted_at IS NULL
-          ORDER BY e.created_at DESC
-          LIMIT 1`,
+        `SELECT
+           (
+             SELECT row_to_json(enr_row)
+               FROM (
+                 SELECT e.id,
+                        e.grade_year,
+                        e.enrollment_status,
+                        e.enrollment_type,
+                        e.emergency_contact_name,
+                        e.emergency_contact_relationship,
+                        s.section_letter,
+                        m.name AS mencion_name,
+                        sy.name AS school_year_name
+                   FROM public.enrollments e
+                   LEFT JOIN public.sections s ON s.id = e.section_id
+                   LEFT JOIN public.menciones m ON m.id = e.mencion_id
+                   LEFT JOIN public.school_years sy ON sy.id = e.school_year_id
+                  WHERE e.student_user_id = $1::uuid
+                    AND e.deleted_at IS NULL
+                  ORDER BY e.created_at DESC
+                  LIMIT 1
+               ) enr_row
+           ) AS enrollment_json,
+           (
+             SELECT row_to_json(req_row)
+               FROM (
+                 SELECT id, status, reason, created_at, updated_at
+                   FROM public.student_requests
+                  WHERE student_user_id = $1::uuid
+                    AND request_type = 'activacion_workspace'
+                  ORDER BY created_at DESC
+                  LIMIT 1
+               ) req_row
+           ) AS request_json`,
         [internalUserId]
       );
-      const r = await querySingleRow<ActivationRequestRow>(
-        client,
-        `SELECT id, status, reason, created_at, updated_at
-           FROM public.student_requests
-          WHERE student_user_id = $1::uuid
-            AND request_type = 'activacion_workspace'
-          ORDER BY created_at DESC
-          LIMIT 1`,
-        [internalUserId]
-      );
+
+      const e = combined?.enrollment_json ?? null;
+      const r = combined?.request_json ?? null;
 
       return {
         enrollment: e

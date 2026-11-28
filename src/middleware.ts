@@ -10,9 +10,9 @@ const PROTECTED_DASHBOARD_PREFIXES = [
   "/docente",
   "/control-estudios",
   "/analitica",
-  "/biblioteca",
   "/pasantias",
   "/aula-virtual",
+  "/cartelera",
   "/representante",
   "/notificaciones",
 ];
@@ -23,7 +23,24 @@ function isProtectedDashboardRoute(pathname: string): boolean {
   );
 }
 
-function applySecurityHeaders(response: NextResponse): NextResponse {
+const BASE_CSP = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "style-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https: wss:",
+].join("; ");
+
+function applySecurityHeaders(
+  response: NextResponse,
+  isHttps: boolean
+): NextResponse {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -31,11 +48,21 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
     "Permissions-Policy",
     "camera=(self), microphone=(), geolocation=()"
   );
+  response.headers.set("Content-Security-Policy", BASE_CSP);
+  if (isHttps && process.env.NODE_ENV === "production") {
+    response.headers.set(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains"
+    );
+  }
   return response;
 }
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
+  const isHttps =
+    request.nextUrl.protocol === "https:" ||
+    request.headers.get("x-forwarded-proto") === "https";
   const response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -58,11 +85,11 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
       }
       const redirectUrl = new URL("/", request.url);
       redirectUrl.searchParams.set("next", pathname);
-      return applySecurityHeaders(NextResponse.redirect(redirectUrl));
+      return applySecurityHeaders(NextResponse.redirect(redirectUrl), isHttps);
     }
   }
 
-  return applySecurityHeaders(response);
+  return applySecurityHeaders(response, isHttps);
 }
 
 export const config = {

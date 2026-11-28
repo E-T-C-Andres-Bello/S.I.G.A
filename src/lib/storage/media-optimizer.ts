@@ -25,7 +25,7 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
 
 /**
  * Comprime y redimensiona imágenes en el navegador a formato `.webp` antes de subirlas
- * a Neon Object Storage (fotos carnet estudiantil y portadas de Biblioteca).
+ * a Neon Object Storage (fotos de perfil y carnet digital estudiantil).
  */
 export async function compressImageToWebpClient(
   sourceFile: File,

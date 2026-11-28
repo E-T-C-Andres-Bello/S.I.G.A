@@ -16,7 +16,6 @@
 | **1.3** | Trámites Express y Documentos Verificables QR | `/estudiante/tramites` | Bajo demanda |
 | **1.4** | Perfil, Fotografía `.webp`, Seguridad y Apariencia | `/estudiante/perfil` | Ocasional |
 | **1.5** | Bandeja de Notificaciones Internas (In-App + Tiempo Real) | `/notificaciones` | Diario |
-| **1.6** | Biblioteca Escolar Digital y Repositorio de Informes | `/biblioteca` *(vista alumno)* | Semanal |
 | **1.7** | Mi Día Escolar, Ausencias Docentes y Semáforo de Asistencia (75 %) | `/estudiante/asistencia` | Diario |
 | **1.8** | La Cartelera Bellista (Anuncios Oficiales, Contingencias y Eventos) | `/estudiante/cartelera` | Diario |
 | **1.9** | Zona de Estudio Offline (Agenda Personal, Flashcards y Pomodoro) | `/estudiante/estudio` | Diario |
@@ -35,7 +34,7 @@
 - **Objetivo:** Garantizar que solo miembros reales de la E.T.C. "Andrés Bello" operen la plataforma completa con identidad institucional (`@etcandresbello.org`), permitiendo a alumnos recién inscritos ingresar de forma controlada con su cédula mientras activan su cuenta Google Workspace.
 - **Reglas de acceso:**
   1. En `provisional_cedula`, el alumno accede únicamente a su ficha de inscripción (`/estudiante`), a su perfil (`/estudiante/perfil`) para actualizar teléfono/correo de recuperación y foto, a la cartelera institucional y a la solicitud de activación Workspace.
-  2. Al vincular Google OAuth `@etcandresbello.org` (validado en servidor en `src/app/api/auth/callback/`), el perfil pasa a `verified_workspace` y habilita todos los módulos académicos, Biblioteca, Proyectos, Aula Virtual y Pasantías.
+  2. Al vincular Google OAuth `@etcandresbello.org` (validado en servidor en `src/app/api/auth/callback/`), el perfil pasa a `verified_workspace` y habilita todos los módulos académicos, Proyectos, Aula Virtual y Pasantías.
   3. Toda autorización real se valida en PostgreSQL (**RLS + RPCs `SECURITY DEFINER`**) y en servidor; la interfaz no confía en payloads del cliente ni expone jerga técnica.
 
 ```mermaid
@@ -44,7 +43,7 @@ flowchart LR
     A -->|Cuenta @etcandresbello.org| C["Google OAuth Institucional (verified_workspace)"]
     B --> D["Acceso Limitado: Ficha + Perfil/Recuperación + Cartelera + Activación"]
     D -->|Vincula Google Workspace| C
-    C --> E["Ecosistema Completo: Portal + Estudio Offline + Proyectos + Biblioteca + Pasantías + Aula Virtual"]
+    C --> E["Ecosistema Completo: Portal + Estudio Offline + Proyectos + Pasantías + Aula Virtual"]
 ```
 
 ---
@@ -120,36 +119,11 @@ Mantener informado al estudiante en tiempo real sobre eventos académicos y admi
 
 ### 2. Funcionalidades detalladas
 - **Campana en vivo (`NotificationsBellPopover` + `NotificationsProvider`):** Integrada en la barra superior y el sidebar con suscripción Realtime monotónica a `public.notifications` filtrada por destinatario, contador dinámico de no leídas, filtro *Todas / Sin leer*, marcado individual o masivo y avisos emergentes al recibir una nueva notificación.
-- **Bandeja completa (`/notificaciones`):** Buscador, filtros por estado y categoría (*Calificaciones*, *Aula Virtual*, *Trámites*, *Biblioteca*, *Pasantías*, *Asistencia docente*, *Gestión escolar*, *Acompañamiento*), agrupación por fechas (*Hoy*, *Ayer*, *Esta semana*, *Anteriores*) y enlaces internos saneados.
+- **Bandeja completa (`/notificaciones`):** Buscador, filtros por estado y categoría (*Calificaciones*, *Aula Virtual*, *Trámites*, *Pasantías*, *Asistencia docente*, *Gestión escolar*, *Acompañamiento*), agrupación por fechas (*Hoy*, *Ayer*, *Esta semana*, *Anteriores*) y enlaces internos saneados.
 
 ### 3. Rutas y arquitectura
 - **Rutas y lógica:** `src/app/(dashboard)/notificaciones/page.tsx`, `src/features/notificaciones/{notification-meta,notifications-data,notifications-actions}.ts`, `NotificationsProvider.tsx`, `NotificationsBellPopover.tsx`, `NotificationsInboxView.tsx`.
 - **Base de datos y RPCs:** `notifications` (con publicación Realtime y trigger `trg_notifications_guard_self_update`), `notification_email_logs`; RPCs `siga_marcar_notificacion_leida(...)` y `siga_marcar_todas_notificaciones_leidas()`.
-
----
-
-## Módulo 1.6 · Biblioteca Escolar Digital y Repositorio de Informes
-
-### 1. ¿Qué se quiere?
-Permitir al estudiante buscar libros técnicos, manuales de especialidad e **informes de pasantía / proyectos socioproductivos de promociones anteriores** antes de bajar a Biblioteca, apartar ejemplares sin perder el receso y verificar su solvencia bibliotecaria para constancias y acto de grado.
-
-### 2. Funcionalidades detalladas
-- **Buscador inteligente del catálogo (`library_items`):** filtrado por texto (título, autor, código), tipo (`Libro`, `Manual Técnico`, `Proyecto / Informe de Pasantía`, `Recurso Audiovisual`), mención (*Aduana*, *Turismo*, *Telemática*, *General*) y disponibilidad inmediata (`available_copies > 0`).
-- **Repositorio consultivo de trabajos previos:** sección destacada de proyectos socioproductivos e informes aprobados por mención para orientación metodológica de 4.º, 5.º y 6.º año.
-- **Mis préstamos activos e historial (`library_loans`):** lista de ejemplares en poder del alumno con contador visual de días restantes hasta `due_date`, alertas automáticas de próximo vencimiento y estatus claro de **Solvencia Bibliotecaria** (*Solvente* / *Préstamo activo* / *Con mora*).
-- **Pre-reserva rápida (vencimiento 24 h):** el alumno aparta un ejemplar disponible y presenta su Carnet Digital QR en mostrador para sellar el préstamo físico.
-
-### 3. Rutas y arquitectura
-- `src/app/(dashboard)/biblioteca/page.tsx` (renderizado diferenciado por rol: vista estudiante para `estudiante`, vista administrativa para `biblioteca`/`direccion`).
-- `src/features/biblioteca/student-library-data.ts` & `student-library-actions.ts`.
-- `src/components/biblioteca/StudentLibraryView.tsx`.
-
-### 4. Base de datos y seguridad
-- **Tablas:** `public.library_items`, `public.library_loans` (RLS: lectura del catálogo a `verified_workspace`, lectura de préstamos solo del propio `borrower_user_id`) y `public.library_holds` (`id`, `library_item_id`, `student_user_id`, `status IN ('active','fulfilled','expired','cancelled')`, `expires_at`, `created_at`).
-- **RPC:** `siga_reservar_ejemplar_biblioteca(p_library_item_id UUID)` con `pg_advisory_xact_lock` y tope máximo de 2 reservas activas simultáneas.
-
-### 5. Criterios de aceptación
-- Búsqueda y filtrado del catálogo real sin datos simulados, disponibilidad exacta, seguimiento de préstamos y solvencia bibliotecaria, y pre-reserva atómica libre de sobre-asignación.
 
 ---
 

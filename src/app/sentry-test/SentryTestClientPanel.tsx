@@ -53,11 +53,12 @@ export function SentryTestClientPanel() {
           S.I.G.A. · Verificación de Telemetría
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-          Prueba de integración con Sentry
+          Diagnóstico de monitoreo institucional
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Esta página solo está activa en desarrollo (o con <code>ALLOW_SENTRY_TEST=true</code>) y
-          envía eventos sintéticos con validación de redacción de PII K12.
+          Herramienta interna de verificación de registros de diagnóstico con protección
+          automática de datos estudiantiles. Disponible únicamente para Dirección en entornos
+          habilitados.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
@@ -67,7 +68,7 @@ export function SentryTestClientPanel() {
             onClick={triggerClientEvent}
             className="rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
           >
-            Probar error en navegador
+            Probar evento en navegador
           </button>
           <button
             type="button"
@@ -75,7 +76,7 @@ export function SentryTestClientPanel() {
             onClick={triggerServerEvent}
             className="rounded-lg border border-border bg-background px-4 py-2.5 text-sm font-medium transition hover:bg-muted disabled:opacity-50"
           >
-            Probar error en servidor (/api/sentry-test)
+            Probar evento en servidor
           </button>
         </div>
 

@@ -30,6 +30,7 @@ export interface CoachChatTurn {
 }
 
 export interface PortfolioCoachPanelProps {
+  userScopeId?: string;
   activeSignal: SelectiveCoachSignal | null;
   mencionName: string | null;
   gradeYear: number | null;
@@ -41,9 +42,10 @@ export interface PortfolioCoachPanelProps {
   onClearSignal: () => void;
 }
 
-const STORAGE_KEY = "siga_portfolio_coach_history_v1";
+const STORAGE_KEY_PREFIX = "siga_portfolio_coach_history_v1";
 
 export function PortfolioCoachPanel({
+  userScopeId,
   activeSignal,
   mencionName,
   gradeYear,
@@ -54,34 +56,44 @@ export function PortfolioCoachPanel({
   onAddSuggestedSkill,
   onClearSignal,
 }: PortfolioCoachPanelProps) {
+  const storageKey = userScopeId
+    ? `${STORAGE_KEY_PREFIX}_${userScopeId}`
+    : STORAGE_KEY_PREFIX;
   const [turns, setTurns] = React.useState<CoachChatTurn[]>([]);
   const [input, setInput] = React.useState("");
   const [sending, setSending] = React.useState(false);
   const [confirmClear, setConfirmClear] = React.useState(false);
   const [appliedTurnIds, setAppliedTurnIds] = React.useState<Record<string, boolean>>({});
   const lockRef = React.useRef(false);
+  const hydratedRef = React.useRef(false);
   const endRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
+    hydratedRef.current = false;
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const raw = window.localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw) as CoachChatTurn[];
         if (Array.isArray(parsed)) setTurns(parsed.slice(-24));
+      } else {
+        setTurns([]);
       }
     } catch {
       // ignore localStorage read errors
+    } finally {
+      hydratedRef.current = true;
     }
-  }, []);
+  }, [storageKey]);
 
   React.useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(turns.slice(-24)));
+      window.localStorage.setItem(storageKey, JSON.stringify(turns.slice(-24)));
     } catch {
       // ignore localStorage write errors
     }
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [turns]);
+  }, [storageKey, turns]);
 
   const sendMessage = async (rawMsg: string) => {
     const clean = rawMsg.trim();
@@ -166,7 +178,7 @@ export function PortfolioCoachPanel({
     setTurns([]);
     setConfirmClear(false);
     try {
-      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(storageKey);
     } catch {
       // ignore
     }

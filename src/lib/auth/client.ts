@@ -88,10 +88,54 @@ export async function linkGoogleWorkspaceIdentity(
   }
 }
 
+const USER_LOCAL_STORAGE_PREFIXES = [
+  "siga-carnet-summary-",
+  "siga_portfolio_coach_history_",
+  "siga-bulletin-",
+] as const;
+
+const USER_INDEXED_DB_NAMES = [
+  "siga_offline_queue_v1",
+  "siga_bulletin_cache_v1",
+] as const;
+
+function clearLocalUserCachesOnSignOut(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (
+        key &&
+        USER_LOCAL_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignorar restricciones de almacenamiento en navegación privada
+  }
+
+  try {
+    if ("indexedDB" in window) {
+      for (const dbName of USER_INDEXED_DB_NAMES) {
+        window.indexedDB.deleteDatabase(dbName);
+      }
+    }
+  } catch {
+    // Ignorar fallos de limpieza IndexedDB
+  }
+}
+
 /**
- * Cierra la sesión institucional activa desde el navegador.
+ * Cierra la sesión institucional activa desde el navegador y limpia cachés locales
+ * de usuario para proteger la privacidad en equipos compartidos de laboratorio.
  */
 export async function signOutClientSession(): Promise<void> {
+  clearLocalUserCachesOnSignOut();
   try {
     await authClient.signOut();
   } catch {

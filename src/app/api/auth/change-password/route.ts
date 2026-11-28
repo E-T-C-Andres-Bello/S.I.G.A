@@ -1,15 +1,22 @@
+import { headers } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { getAuth, getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
+import { getAuth, isAuthConfigured } from "@/lib/auth/server";
 import { withServiceDb } from "@/lib/db/neon";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 
 const changePasswordSchema = z.object({
+  currentPassword: z.string().max(128).optional(),
   newPassword: z
     .string()
     .min(8, "La nueva contraseña debe tener al menos 8 caracteres.")
-    .max(128, "La contraseña excede la longitud permitida."),
+    .max(128, "La contraseña excede la longitud permitida.")
+    .regex(/[A-Z]/, "Incluye al menos una letra mayúscula.")
+    .regex(/[a-z]/, "Incluye al menos una letra minúscula.")
+    .regex(/[0-9]/, "Incluye al menos un número."),
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -20,11 +27,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const session = await getServerAuthSession();
-  if (!session) {
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
     return NextResponse.json(
-      { ok: false, message: "Tu sesión institucional expiró." },
-      { status: 401 }
+      { ok: false, message: "Tu sesión institucional expiró o no se encuentra activa." },
+      { status: resolved.reason === "no_session" ? 401 : 403 }
+    );
+  }
+
+  if (resolved.profile.accessTier === "suspended") {
+    return NextResponse.json(
+      { ok: false, message: "Tu cuenta institucional se encuentra suspendida." },
+      { status: 403 }
+    );
+  }
+
+  const rate = await enforceRateLimit({
+    namespace: "auth_change_password",
+    clientKey: resolved.profile.internalUserId,
+    limit: 5,
+    windowMs: 15 * 60_000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, message: "Demasiados intentos de cambio de contraseña. Intenta más tarde." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
     );
   }
 
@@ -48,25 +75,70 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   try {
     const auth = getAuth();
+    const fullSession = await auth.api.getSession({ headers: await headers() });
+    const currentSessionId = fullSession?.session?.id ?? null;
     const ctx = await auth.$context;
+
+    const existingAccount = await withServiceDb(async (client) => {
+      const res = await client.query<{ id: string; password: string | null }>(
+        `SELECT id, password
+           FROM public.auth_account
+          WHERE "userId" = $1
+            AND "providerId" = 'credential'
+          LIMIT 1`,
+        [resolved.profile.authUserId]
+      );
+      return res.rows[0] ?? null;
+    });
+
+    if (existingAccount?.password) {
+      const providedCurrent = parsed.data.currentPassword ?? "";
+      if (!providedCurrent) {
+        return NextResponse.json(
+          { ok: false, message: "Ingresa tu contraseña actual para confirmar el cambio." },
+          { status: 400 }
+        );
+      }
+
+      const validCurrent = await ctx.password.verify({
+        hash: existingAccount.password,
+        password: providedCurrent,
+      });
+      if (!validCurrent) {
+        return NextResponse.json(
+          { ok: false, message: "La contraseña actual no es correcta." },
+          { status: 403 }
+        );
+      }
+    }
+
     const hashedPassword = await ctx.password.hash(parsed.data.newPassword);
 
     await withServiceDb(async (client) => {
-      const updated = await client.query(
-        `UPDATE public.auth_account
-            SET password = $1,
-                "updatedAt" = now()
-          WHERE "userId" = $2
-            AND "providerId" = 'credential'`,
-        [hashedPassword, session.authUserId]
-      );
-
-      if ((updated.rowCount ?? 0) === 0) {
+      if (existingAccount) {
+        await client.query(
+          `UPDATE public.auth_account
+              SET password = $1,
+                  "updatedAt" = now()
+            WHERE id = $2`,
+          [hashedPassword, existingAccount.id]
+        );
+      } else {
         await client.query(
           `INSERT INTO public.auth_account
              (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
            VALUES ($1, $2, 'credential', $2, $3, now(), now())`,
-          [crypto.randomUUID(), session.authUserId, hashedPassword]
+          [crypto.randomUUID(), resolved.profile.authUserId, hashedPassword]
+        );
+      }
+
+      // Revocar todas las demás sesiones activas tras cambiar la clave
+      if (currentSessionId) {
+        await client.query(
+          `DELETE FROM public.auth_session
+            WHERE "userId" = $1
+              AND id <> $2`,
+          [resolved.profile.authUserId, currentSessionId]
         );
       }
     });

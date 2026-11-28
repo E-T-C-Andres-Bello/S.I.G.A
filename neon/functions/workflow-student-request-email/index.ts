@@ -51,6 +51,10 @@ function getWorkflowPool(): pg.Pool {
     max: 5,
     idleTimeoutMillis: 15_000,
     connectionTimeoutMillis: 10_000,
+    statement_timeout: 15_000,
+  });
+  pool.on("error", (err) => {
+    console.error("[studentreqmail] Idle pool error:", err.message);
   });
   attachDatabasePool(pool);
   cachedPool = pool;
@@ -85,7 +89,10 @@ async function withServiceClient<T>(
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
   });
 }
 
@@ -101,9 +108,9 @@ function escapeHtml(raw: string): string {
 function formatCedulaDisplay(canonical: string): string {
   const cleaned = canonical.trim().toUpperCase();
   if (/^[VEJ][0-9]{6,9}$/.test(cleaned)) {
-    return `${cleaned.charAt(0)}-${cleaned.slice(1)}`;
+    return `${cleaned.charAt(0)}-****${cleaned.slice(-4)}`;
   }
-  return cleaned;
+  return "***";
 }
 
 function resolvePortalBaseUrl(): string {
@@ -115,6 +122,7 @@ function resolvePortalBaseUrl(): string {
 interface IncomingWorkflowPayload {
   record_id?: string;
   workflow_run_id?: string;
+  event_type?: "created" | "resolved";
   record?: { id?: string };
 }
 
@@ -127,8 +135,11 @@ interface StudentRequestJoinedRow {
   request_id: string;
   request_type: string;
   reason: string | null;
+  resolution_note: string | null;
   status: string;
   created_at: string;
+  resolved_at: string | null;
+  verification_code: string | null;
   student_id: string;
   first_name: string;
   last_name: string;
@@ -266,7 +277,7 @@ function buildStaffAlertTemplate(params: {
     `- Fecha: ${params.createdAtDisplay}`,
     params.reason ? `- Detalle: ${params.reason}` : null,
     "",
-    `Gestionar solicitud: ${portalUrl}/control-estudios`,
+    `Gestionar solicitud: ${portalUrl}/control-estudios/tramites`,
   ]
     .filter((line): line is string => line !== null)
     .join("\n");
@@ -305,10 +316,117 @@ function buildStaffAlertTemplate(params: {
             }
           </table>
           <p style="margin:18px 0 0;">
-            <a href="${escapeHtml(portalUrl)}/control-estudios" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#0b1d59;color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;">
-              Abrir Control de Estudios
+            <a href="${escapeHtml(portalUrl)}/control-estudios/tramites" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#0b1d59;color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;">
+              Abrir Trámites de Secretaría
             </a>
           </p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  return { subject, text, html };
+}
+
+function buildStudentResolutionTemplate(params: {
+  studentName: string;
+  requestLabel: string;
+  requestCode: string;
+  status: string;
+  verificationCode: string | null;
+  resolutionNote: string | null;
+  institutionalEmail: string | null;
+  isWorkspaceActivation: boolean;
+  resolvedAtDisplay: string;
+}): { subject: string; text: string; html: string } {
+  const portalUrl = resolvePortalBaseUrl();
+  const statusLabel =
+    params.status === "approved"
+      ? "Aprobada"
+      : params.status === "delivered"
+        ? "Entregada"
+        : params.status === "rejected"
+          ? "Observada / Rechazada"
+          : "Actualizada";
+
+  const subject = `[S.I.G.A.] Trámite ${statusLabel.toLowerCase()}: ${params.requestLabel} (${params.requestCode})`;
+
+  const detailLine =
+    params.status === "approved" && params.verificationCode
+      ? `Tu documento oficial (${params.verificationCode}) ya se encuentra disponible para descargar en PDF con código QR verificable desde tu portal.`
+      : params.status === "approved" && params.isWorkspaceActivation
+        ? `Tu solicitud de cuenta institucional${params.institutionalEmail ? ` (${params.institutionalEmail})` : ""} fue aprobada. Ingresa a S.I.G.A. y vincula tu acceso con Google Workspace.`
+        : params.status === "delivered"
+          ? "Control de Estudios registró la entrega oficial de tu trámite."
+          : "Control de Estudios registró observaciones sobre tu solicitud. Revisa el detalle indicado a continuación.";
+
+  const targetPath = params.isWorkspaceActivation
+    ? "/estudiante"
+    : "/estudiante/tramites";
+
+  const text = [
+    `Hola, ${params.studentName}:`,
+    "",
+    `Control de Estudios actualizó tu trámite en S.I.G.A. (E.T.C. "Andrés Bello"):`,
+    `- Trámite: ${params.requestLabel}`,
+    `- Referencia: ${params.requestCode}`,
+    `- Estado: ${statusLabel}`,
+    params.verificationCode ? `- Código de verificación QR: ${params.verificationCode}` : null,
+    `- Fecha de atención: ${params.resolvedAtDisplay}`,
+    params.resolutionNote ? `- Respuesta oficial: ${params.resolutionNote}` : null,
+    "",
+    detailLine,
+    `Acceder al portal: ${portalUrl}${targetPath}`,
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
+
+  const accentBg =
+    params.status === "rejected"
+      ? "linear-gradient(135deg,#7f1d1d,#dc2626)"
+      : "linear-gradient(135deg,#0b1d59,#1c47c4)";
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+  <body style="margin:0;padding:24px;background:#f1f5f9;font-family:Inter,Segoe UI,Arial,sans-serif;color:#0f172a;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #dbe4f0;overflow:hidden;">
+      <tr>
+        <td style="padding:20px 24px;background:${accentBg};color:#ffffff;">
+          <p style="margin:0;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#dbeafe;">E.T.C. &ldquo;Andrés Bello&rdquo; · Control de Estudios</p>
+          <h1 style="margin:6px 0 0;font-size:18px;font-weight:600;">Actualización de tu trámite estudiantil</h1>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:24px;font-size:14px;line-height:1.6;">
+          <p style="margin:0 0 14px;">Hola, <strong>${escapeHtml(params.studentName)}</strong>:</p>
+          <p style="margin:0 0 16px;">${escapeHtml(detailLine)}</p>
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;">
+            <tr><td style="color:#475569;width:38%;">Tipo de trámite</td><td style="font-weight:600;color:#0f172a;">${escapeHtml(params.requestLabel)}</td></tr>
+            <tr><td style="color:#475569;">Referencia</td><td style="font-weight:600;color:#1c47c4;">${escapeHtml(params.requestCode)}</td></tr>
+            <tr><td style="color:#475569;">Estado actual</td><td><strong>${escapeHtml(statusLabel)}</strong></td></tr>
+            ${
+              params.verificationCode
+                ? `<tr><td style="color:#475569;">Código QR oficial</td><td style="font-weight:600;color:#1c47c4;">${escapeHtml(params.verificationCode)}</td></tr>`
+                : ""
+            }
+            <tr><td style="color:#475569;">Fecha de atención</td><td>${escapeHtml(params.resolvedAtDisplay)}</td></tr>
+            ${
+              params.resolutionNote
+                ? `<tr><td style="color:#475569;vertical-align:top;">Respuesta oficial</td><td>${escapeHtml(params.resolutionNote)}</td></tr>`
+                : ""
+            }
+          </table>
+          <p style="margin:18px 0 0;">
+            <a href="${escapeHtml(portalUrl)}${escapeHtml(targetPath)}" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#1c47c4;color:#ffffff;text-decoration:none;font-weight:600;font-size:13px;">
+              Abrir mi Portal S.I.G.A.
+            </a>
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:14px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;">
+          Aviso automático generado por el Sistema Integral de Gestión Académica (S.I.G.A.) · Unare II, Puerto Ordaz.
         </td>
       </tr>
     </table>
@@ -353,11 +471,7 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   if (req.method === "GET") {
-    return jsonResponse({
-      ok: true,
-      service: "siga-student-request-email",
-      workflow_code: WORKFLOW_CODE,
-    });
+    return jsonResponse({ ok: true });
   }
 
   if (req.method !== "POST") {
@@ -391,8 +505,12 @@ async function handleRequest(req: Request): Promise<Response> {
     );
   }
 
+  const eventType: "created" | "resolved" =
+    body.event_type === "resolved" ? "resolved" : "created";
+
   const expectedRunId = body.workflow_run_id?.trim() || "";
   if (
+    eventType === "created" &&
     authResult.mode === "run_token_required" &&
     !UUID_REGEX.test(expectedRunId)
   ) {
@@ -400,6 +518,22 @@ async function handleRequest(req: Request): Promise<Response> {
       { ok: false, error: "Unauthorized: missing workflow_run_id" },
       401
     );
+  }
+
+  // En modo `resolved`, leer primero el estado actual para construir un workflow_code idempotente por estado
+  let effectiveWorkflowCode = WORKFLOW_CODE;
+  if (eventType === "resolved") {
+    const statusRow = await withServiceClient(async (client) => {
+      const res = await client.query<{ status: string }>(
+        `SELECT status FROM public.student_requests WHERE id = $1::uuid LIMIT 1`,
+        [recordId]
+      );
+      return res.rows[0] ?? null;
+    });
+    if (!statusRow) {
+      return jsonResponse({ ok: false, error: "Request not found" }, 404);
+    }
+    effectiveWorkflowCode = `student_request_resolved_${statusRow.status}`;
   }
 
   let claim: ClaimResultJson;
@@ -413,9 +547,11 @@ async function handleRequest(req: Request): Promise<Response> {
            p_expected_run_id := $3::uuid
          ) AS result`,
         [
-          WORKFLOW_CODE,
+          effectiveWorkflowCode,
           recordId,
-          authResult.mode === "run_token_required" ? expectedRunId : null,
+          eventType === "created" && authResult.mode === "run_token_required"
+            ? expectedRunId
+            : null,
         ]
       );
       return res.rows[0]?.result ?? null;
@@ -460,8 +596,11 @@ async function handleRequest(req: Request): Promise<Response> {
         `SELECT sr.id AS request_id,
                 sr.request_type,
                 sr.reason,
+                sr.resolution_note,
                 sr.status,
                 sr.created_at::text AS created_at,
+                sr.resolved_at::text AS resolved_at,
+                od.verification_code,
                 u.id AS student_id,
                 u.first_name,
                 u.last_name,
@@ -475,6 +614,7 @@ async function handleRequest(req: Request): Promise<Response> {
                 sy.name AS school_year_name
            FROM public.student_requests sr
            JOIN public.users u ON u.id = sr.student_user_id
+           LEFT JOIN public.official_documents od ON od.id = sr.official_document_id
            LEFT JOIN public.enrollments e ON e.id = sr.enrollment_id
            LEFT JOIN public.menciones m ON m.id = e.mencion_id
            LEFT JOIN public.sections s ON s.id = e.section_id
@@ -558,30 +698,37 @@ async function handleRequest(req: Request): Promise<Response> {
       staffEmailsMap.delete(studentRecipientEmail.toLowerCase());
     }
 
-    const staffRecipients = Array.from(staffEmailsMap.entries()).map(
-      ([email, name]) => ({ email, name })
-    );
+    const staffRecipients =
+      eventType === "created"
+        ? Array.from(staffEmailsMap.entries()).map(([email, name]) => ({
+            email,
+            name,
+          }))
+        : [];
 
-    // 1. Notificación interna in-app al solicitante
-    const notifId = await withServiceClient(async (client) => {
-      const res = await client.query<{ id: string }>(
-        `INSERT INTO public.notifications (
-           recipient_user_id,
-           category,
-           title,
-           body,
-           action_url
-         )
-         VALUES ($1::uuid, 'request_status', $2::text, $3::text, '/estudiante/tramites')
-         RETURNING id`,
-        [
-          reqRow.student_id,
-          `Solicitud registrada: ${requestLabel}`,
-          `Tu trámite (${requestCode}) quedó registrado en estado Pendiente.`,
-        ]
-      );
-      return res.rows[0]?.id ?? null;
-    });
+    // 1. Notificación interna in-app al solicitante (solo en creación; en resolución la crea el RPC)
+    const notifId =
+      eventType === "created"
+        ? await withServiceClient(async (client) => {
+            const res = await client.query<{ id: string }>(
+              `INSERT INTO public.notifications (
+                 recipient_user_id,
+                 category,
+                 title,
+                 body,
+                 action_url
+               )
+               VALUES ($1::uuid, 'request_status', $2::text, $3::text, '/estudiante/tramites')
+               RETURNING id`,
+              [
+                reqRow.student_id,
+                `Solicitud registrada: ${requestLabel}`,
+                `Tu trámite (${requestCode}) quedó registrado en estado Pendiente.`,
+              ]
+            );
+            return res.rows[0]?.id ?? null;
+          })
+        : null;
 
     if (!studentRecipientEmail && staffRecipients.length === 0) {
       await finishWorkflowRun({
@@ -597,21 +744,40 @@ async function handleRequest(req: Request): Promise<Response> {
       });
     }
 
+    const resolvedAtDisplay = new Intl.DateTimeFormat("es-VE", {
+      timeZone: "America/Caracas",
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(reqRow.resolved_at ?? Date.now()));
+
     const studentReceipt = studentRecipientEmail
-      ? buildStudentReceiptTemplate({
-          studentName,
-          requestLabel,
-          requestCode,
-          academicLine,
-          reason: reqRow.reason,
-          createdAtDisplay,
-          isWorkspaceActivation:
-            reqRow.request_type === "activacion_workspace",
-        })
+      ? eventType === "resolved"
+        ? buildStudentResolutionTemplate({
+            studentName,
+            requestLabel,
+            requestCode,
+            status: reqRow.status,
+            verificationCode: reqRow.verification_code,
+            resolutionNote: reqRow.resolution_note,
+            institutionalEmail: reqRow.institutional_email,
+            isWorkspaceActivation:
+              reqRow.request_type === "activacion_workspace",
+            resolvedAtDisplay,
+          })
+        : buildStudentReceiptTemplate({
+            studentName,
+            requestLabel,
+            requestCode,
+            academicLine,
+            reason: reqRow.reason,
+            createdAtDisplay,
+            isWorkspaceActivation:
+              reqRow.request_type === "activacion_workspace",
+          })
       : null;
 
     const staffAlert =
-      staffRecipients.length > 0
+      eventType === "created" && staffRecipients.length > 0
         ? buildStaffAlertTemplate({
             studentName,
             cedulaDisplay: formatCedulaDisplay(reqRow.cedula),
@@ -626,12 +792,16 @@ async function handleRequest(req: Request): Promise<Response> {
 
     // 2. Despachar hacia n8n para envío vía Mailtrap
     const n8nPayload = {
-      workflow_code: WORKFLOW_CODE,
+      workflow_code: effectiveWorkflowCode,
+      event_type: eventType,
       workflow_run_id: runId,
       record_id: reqRow.request_id,
       reference_code: requestCode,
       request_type: reqRow.request_type,
       request_label: requestLabel,
+      status: reqRow.status,
+      verification_code: reqRow.verification_code,
+      resolution_note: reqRow.resolution_note,
       created_at: reqRow.created_at,
       created_at_display: createdAtDisplay,
       student: {
@@ -651,7 +821,10 @@ async function handleRequest(req: Request): Promise<Response> {
                 subject: studentReceipt.subject,
                 text: studentReceipt.text,
                 html: studentReceipt.html,
-                category: "siga-tramites-acuse",
+                category:
+                  eventType === "resolved"
+                    ? "siga-tramites-resolucion"
+                    : "siga-tramites-acuse",
               }
             : null,
         staff_alert:
@@ -682,10 +855,13 @@ async function handleRequest(req: Request): Promise<Response> {
              status,
              provider_message_id
            )
-           VALUES ($1::uuid, $2::text, 'mailtrap', 'student_request_receipt_v1', $3::text, $4::text)`,
+           VALUES ($1::uuid, $2::text, 'mailtrap', $3::text, $4::text, $5::text)`,
           [
             notifId,
             studentRecipientEmail,
+            eventType === "resolved"
+              ? "student_request_resolved_v1"
+              : "student_request_receipt_v1",
             okStudent ? "sent" : "failed",
             n8nResult.studentMessageId,
           ]

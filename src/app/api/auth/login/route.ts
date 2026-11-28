@@ -1,13 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  getAuth,
-  isAuthConfigured,
-  signOutServerSession,
-} from "@/lib/auth/server";
+import { getAuth, isAuthConfigured } from "@/lib/auth/server";
 import {
   resolveAuthEmailForCedula,
   verifyPreEnrolledAccess,
 } from "@/lib/auth/verification";
+import { withServiceDb } from "@/lib/db/neon";
 import {
   devError,
   devLog,
@@ -116,13 +113,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           resolved.errorCode
         );
       }
-      if (resolved.errorCode === "account_suspended") {
-        return errorJson(
-          AUTH_ERROR_MESSAGES.account_suspended,
-          403,
-          "account_suspended"
-        );
-      }
+      // Nunca revelar si una cédula existe o está suspendida antes de verificar contraseña
       return errorJson(GENERIC_CREDENTIALS_ERROR, 401, "invalid_credentials");
     }
 
@@ -177,7 +168,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       account: maskEmailForDevLog(signedUser.email ?? authEmail),
       errorCode: verification.errorCode,
     });
-    await signOutServerSession();
+    // Eliminar la sesión recién creada en Better Auth (el request aún no trae cookie)
+    try {
+      await withServiceDb((client) =>
+        client.query(`DELETE FROM public.auth_session WHERE "userId" = $1`, [
+          signedUser.id,
+        ])
+      );
+    } catch {
+      // Continuar devolviendo rechazo fail-closed
+    }
     return errorJson(
       AUTH_ERROR_MESSAGES[verification.errorCode],
       verification.errorCode === "schema_not_ready" ? 503 : 403,

@@ -204,6 +204,7 @@ export function StudentCarnetView({
     if (!tokenData || !deadlineMs) return;
 
     const tick = () => {
+      if (document.visibilityState !== "visible") return;
       const remaining = Math.max(
         0,
         Math.ceil((deadlineMs - Date.now()) / 1000)
@@ -216,14 +217,27 @@ export function StudentCarnetView({
         window.navigator.onLine &&
         !reissuedTokensRef.current.has(tokenData.token)
       ) {
+        if (reissuedTokensRef.current.size > 20) {
+          reissuedTokensRef.current.clear();
+        }
         reissuedTokensRef.current.add(tokenData.token);
         void handleReissueToken(true);
       }
     };
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        tick();
+      }
+    };
+
     tick();
     const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [deadlineMs, errorMessage, handleReissueToken, tokenData]);
 
   const card = tokenData?.card ?? cachedCard;
@@ -251,7 +265,7 @@ export function StudentCarnetView({
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
               Identificación estudiantil oficial con código QR temporal firmado
-              para Biblioteca, asistencia en aula y portón.
+              para asistencia en aula, trámites y control de acceso escolar.
             </p>
           </div>
           <Button
@@ -289,7 +303,7 @@ export function StudentCarnetView({
             </h1>
             <p className="mt-1 text-[13px] text-muted-foreground">
               Identificación estudiantil oficial con código QR temporal firmado
-              para Biblioteca, asistencia en aula y portón.
+              para asistencia en aula, trámites y control de acceso escolar.
             </p>
           </div>
 
@@ -517,7 +531,7 @@ export function StudentCarnetView({
                 <DialogHeader>
                   <DialogTitle>Carnet QR — Lectura Rápida</DialogTitle>
                   <DialogDescription>
-                    Acerca este código al lector de Biblioteca, control de
+                    Acerca este código al lector de control de
                     acceso o pase de asistencia docente.
                   </DialogDescription>
                 </DialogHeader>

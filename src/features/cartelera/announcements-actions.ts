@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
+import { after } from "next/server";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
+import { assertAuthorizedRole } from "@/lib/auth/rbac";
 import { callNeonRpcScalar, withUserDb } from "@/lib/db/neon";
+import { resolveNeonFunctionUrl } from "@/lib/db/neon-functions";
 import { devWarn } from "@/lib/dev-logger";
 import {
   archiveAnnouncementSchema,
@@ -11,16 +14,12 @@ import {
   type UpsertAnnouncementInput,
 } from "@/lib/validators/bulletin";
 
-function resolveBulletinNotifyFunctionUrl(): string | null {
-  const override = process.env.NEON_FUNCTION_BULLETINNOTIFY_URL?.trim();
-  if (override) return override.replace(/\/+$/, "");
-
-  const branchId = process.env.NEON_BRANCH_ID?.trim();
-  const hostSuffix = process.env.NEON_FUNCTION_HOST_SUFFIX?.trim();
-  if (!branchId || !hostSuffix) return null;
-
-  return `https://${branchId}-bulletinnotify${hostSuffix}`;
-}
+const BULLETIN_EDITORIAL_ROLES = [
+  "direccion",
+  "control_estudios",
+  "coordinador_mencion",
+  "coordinador_pasantias",
+] as const;
 
 /**
  * Despacha en segundo plano (best-effort) el workflow de notificación por correo
@@ -30,7 +29,10 @@ function resolveBulletinNotifyFunctionUrl(): string | null {
 async function dispatchBulletinPublishEmailWorkflow(
   announcementId: string
 ): Promise<void> {
-  const targetUrl = resolveBulletinNotifyFunctionUrl();
+  const targetUrl = resolveNeonFunctionUrl(
+    "bulletinnotify",
+    "NEON_FUNCTION_BULLETINNOTIFY_URL"
+  );
   if (!targetUrl) {
     devWarn(
       "neon:functions",
@@ -52,6 +54,7 @@ async function dispatchBulletinPublishEmailWorkflow(
       method: "POST",
       headers,
       body: JSON.stringify({ record_id: announcementId }),
+      redirect: "error",
       signal: AbortSignal.timeout(5_000),
     });
 
@@ -91,24 +94,24 @@ export async function confirmAnnouncementReadAction(
     };
   }
 
-  if (!isAuthConfigured()) {
-    return {
-      ok: false,
-      message: "El servicio escolar no está disponible en este momento.",
-    };
-  }
-
-  const session = await getServerAuthSession();
-  if (!session) {
+  const ctx = await resolveDashboardUserContextOrNull();
+  if (!ctx.ok) {
     return {
       ok: false,
       message: "Tu sesión expiró. Inicia sesión nuevamente.",
     };
   }
+  const { profile } = ctx;
+  if (profile.accessTier === "suspended") {
+    return {
+      ok: false,
+      message: "Tu cuenta institucional se encuentra temporalmente suspendida.",
+    };
+  }
 
   try {
     const result = await withUserDb(
-      { authUserId: session.authUserId, email: session.email },
+      { authUserId: profile.authUserId, email: profile.authEmail },
       (client) =>
         callNeonRpcScalar<{
           announcement_id?: string;
@@ -154,25 +157,24 @@ export async function upsertSchoolAnnouncementAction(
     };
   }
 
-  if (!isAuthConfigured()) {
-    return {
-      ok: false,
-      message: "El servicio escolar no está disponible en este momento.",
-    };
-  }
-
-  const session = await getServerAuthSession();
-  if (!session) {
+  const ctx = await resolveDashboardUserContextOrNull();
+  if (!ctx.ok) {
     return {
       ok: false,
       message: "Tu sesión expiró. Inicia sesión nuevamente.",
     };
   }
+  const { profile } = ctx;
+
+  const auth = assertAuthorizedRole(profile, BULLETIN_EDITORIAL_ROLES, {
+    requireVerifiedWorkspace: true,
+  });
+  if (!auth.ok) return auth;
 
   const input = parsed.data;
   try {
     const result = await withUserDb(
-      { authUserId: session.authUserId, email: session.email },
+      { authUserId: profile.authUserId, email: profile.authEmail },
       (client) =>
         callNeonRpcScalar<{ id?: string }>(
           client,
@@ -210,7 +212,10 @@ export async function upsertSchoolAnnouncementAction(
     revalidatePath("/cartelera/gestion");
 
     if (input.isPublished) {
-      void dispatchBulletinPublishEmailWorkflow(result.id);
+      const publishedId = result.id;
+      after(async () => {
+        await dispatchBulletinPublishEmailWorkflow(publishedId);
+      });
     }
 
     return {
@@ -237,24 +242,23 @@ export async function archiveSchoolAnnouncementAction(
     };
   }
 
-  if (!isAuthConfigured()) {
-    return {
-      ok: false,
-      message: "El servicio escolar no está disponible en este momento.",
-    };
-  }
-
-  const session = await getServerAuthSession();
-  if (!session) {
+  const ctx = await resolveDashboardUserContextOrNull();
+  if (!ctx.ok) {
     return {
       ok: false,
       message: "Tu sesión expiró. Inicia sesión nuevamente.",
     };
   }
+  const { profile } = ctx;
+
+  const auth = assertAuthorizedRole(profile, BULLETIN_EDITORIAL_ROLES, {
+    requireVerifiedWorkspace: true,
+  });
+  if (!auth.ok) return auth;
 
   try {
     const result = await withUserDb(
-      { authUserId: session.authUserId, email: session.email },
+      { authUserId: profile.authUserId, email: profile.authEmail },
       (client) =>
         callNeonRpcScalar<{ id?: string }>(
           client,

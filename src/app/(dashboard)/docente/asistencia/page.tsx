@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 import { DocenteAsistenciaView } from "@/features/docente/components/DocenteAsistenciaView";
-import {
-  getActiveMomentos,
-  getClassDiaryEntries,
-  getSectionStudents,
-  getTeacherAbsences,
-  getTeacherAssignments,
-} from "@/features/docente/docente-service";
+import { getDocenteAsistenciaPageData } from "@/features/docente/docente-service";
 
 export const metadata: Metadata = {
   title: 'Control de Asistencia y Diario · S.I.G.A. — E.T.C. "Andrés Bello"',
@@ -29,24 +25,17 @@ function getCaracasTodayIso(): string {
 export default async function DocenteAsistenciaPage() {
   const profile = await getAuthenticatedDashboardContext();
 
-  if (
-    profile.primaryRole !== "docente" &&
-    profile.primaryRole !== "coordinador_mencion" &&
-    profile.primaryRole !== "direccion"
-  ) {
-    redirect("/docente");
+  if (!canRoleAccessDashboardPath(profile.primaryRole, "/docente/asistencia")) {
+    redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
   }
 
-  const assignments = await getTeacherAssignments();
-  const firstAssignment = assignments[0];
-  const schoolYearId = firstAssignment?.schoolYearId ?? "";
-
-  const [momentos, initialStudents, initialDiary, initialAbsences] = await Promise.all([
-    schoolYearId ? getActiveMomentos(schoolYearId) : Promise.resolve([]),
-    firstAssignment ? getSectionStudents(firstAssignment.sectionId) : Promise.resolve([]),
-    firstAssignment ? getClassDiaryEntries(firstAssignment.assignmentId) : Promise.resolve([]),
-    getTeacherAbsences(),
-  ]);
+  const {
+    assignments,
+    momentos,
+    initialStudents,
+    initialDiary,
+    initialAbsences,
+  } = await getDocenteAsistenciaPageData(profile);
 
   const todayIso = getCaracasTodayIso();
 

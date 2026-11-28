@@ -120,8 +120,8 @@ Facilitar al docente asignado como tutor académico de 6.º año el acompañamie
 
 ### 2. ¿Qué se va a hacer?
 - **Tutoría de Pasantías:** Visualiza únicamente los `internship_placements` donde figura como `academic_tutor_user_id`; revisa y aprueba semana a semana las bitácoras (`internship_weekly_logs`), consulta los hallazgos del Revisor Normativo IA sobre los borradores de informe (`internship_reports`) y carga la evaluación académica final.
-- **Reserva de Equipos Audiovisuales:** Consulta disponibilidad en tiempo real de `audiovisual_resources` (videobeams, laptops, cornetas) y reserva fecha + bloque horario (`audiovisual_reservations`) recibiendo confirmación in-app y por correo desde Biblioteca.
+- **Reserva de Equipos Audiovisuales:** Consulta disponibilidad en tiempo real de `audiovisual_resources` (videobeams, laptops, cornetas) y reserva fecha + bloque horario (`audiovisual_reservations`) recibiendo confirmación in-app y por correo desde Coordinación.
 
 ### 3. ¿Cómo se puede construir?
-- **Rutas:** `src/app/(dashboard)/pasantias/tutor/`, `src/app/(dashboard)/biblioteca/reservas/`.
+- **Rutas:** `src/app/(dashboard)/pasantias/tutor/` y agenda audiovisual integrada en `src/app/(dashboard)/docente/`.
 - **Control de Concurrencia:** Las reservas de equipos audiovisuales pasan por un RPC con `pg_advisory_xact_lock(hashtext(resource_id::text || reserved_date::text))` (filtrando `deleted_at IS NULL`) para garantizar que dos profesores nunca puedan reservar el mismo videobeam en el mismo bloque horario.

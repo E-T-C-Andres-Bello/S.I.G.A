@@ -53,6 +53,13 @@ declare global {
 }
 
 function createBetterAuthInstance() {
+  const authSecret = process.env.BETTER_AUTH_SECRET?.trim();
+  if (!authSecret || authSecret.length < 32) {
+    throw new Error(
+      "BETTER_AUTH_SECRET no está configurado o tiene menos de 32 caracteres."
+    );
+  }
+
   const baseURL = resolveAppBaseUrl();
   const rpID = resolveRpId(baseURL);
   const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -74,10 +81,24 @@ function createBetterAuthInstance() {
     baseURL,
     basePath: "/api/auth",
     trustedOrigins,
-    secret:
-      process.env.BETTER_AUTH_SECRET?.trim() ||
-      "siga-unconfigured-dev-fallback-secret-change-me",
+    secret: authSecret,
     database: getNeonPool(),
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            const email =
+              typeof user.email === "string"
+                ? user.email.trim().toLowerCase()
+                : "";
+            if (!email.endsWith(`@${INSTITUTIONAL_EMAIL_DOMAIN}`)) {
+              return false;
+            }
+            return { data: { ...user, email } };
+          },
+        },
+      },
+    },
     user: {
       modelName: "auth_user",
     },

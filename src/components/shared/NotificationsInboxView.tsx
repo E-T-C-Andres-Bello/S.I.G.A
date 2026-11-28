@@ -165,7 +165,7 @@ export function NotificationsInboxView({
           </h1>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
             Avisos en tiempo real de calificaciones, Aula Virtual, trámites
-            escolares, Biblioteca y pasantías.
+            escolares y pasantías.
           </p>
         </div>
 
@@ -384,7 +384,7 @@ export function NotificationsInboxView({
                 ? "Todos tus avisos escolares están al día. Cuando se publique una nota, guía o trámite aparecerá aquí al instante."
                 : searchTerm.trim()
                   ? "Prueba con otra palabra clave o limpia los filtros activos."
-                  : "Aquí recibirás avisos de calificaciones, Aula Virtual, Biblioteca, pasantías y trámites de Secretaría."}
+                  : "Aquí recibirás avisos de calificaciones, Aula Virtual, pasantías y trámites de Secretaría."}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

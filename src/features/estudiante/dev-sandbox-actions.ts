@@ -122,7 +122,6 @@ function revalidateStudentRoutes() {
   revalidatePath("/estudiante/carnet");
   revalidatePath("/estudiante/tramites");
   revalidatePath("/aula-virtual");
-  revalidatePath("/biblioteca");
   revalidatePath("/pasantias");
 }
 

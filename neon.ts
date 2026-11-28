@@ -17,8 +17,7 @@ export default defineConfig({
       env: {
         WORKFLOW_WEBHOOK_SECRET: {
           value: process.env.WORKFLOW_WEBHOOK_SECRET,
-          required: false,
-          onUndefined: "skip",
+          required: true,
         },
         N8N_WEBHOOK_URL_STUDENT_REQUEST: {
           value: process.env.N8N_WEBHOOK_URL_STUDENT_REQUEST,
@@ -50,8 +49,7 @@ export default defineConfig({
       env: {
         WORKFLOW_WEBHOOK_SECRET: {
           value: process.env.WORKFLOW_WEBHOOK_SECRET,
-          required: false,
-          onUndefined: "skip",
+          required: true,
         },
         N8N_WEBHOOK_URL_BULLETIN_AI: {
           value: process.env.N8N_WEBHOOK_URL_BULLETIN_AI,
@@ -76,8 +74,7 @@ export default defineConfig({
       env: {
         WORKFLOW_WEBHOOK_SECRET: {
           value: process.env.WORKFLOW_WEBHOOK_SECRET,
-          required: false,
-          onUndefined: "skip",
+          required: true,
         },
         N8N_WEBHOOK_URL_BULLETIN_PUBLISH: {
           value: process.env.N8N_WEBHOOK_URL_BULLETIN_PUBLISH,
@@ -109,8 +106,7 @@ export default defineConfig({
       env: {
         WORKFLOW_WEBHOOK_SECRET: {
           value: process.env.WORKFLOW_WEBHOOK_SECRET,
-          required: false,
-          onUndefined: "skip",
+          required: true,
         },
         N8N_WEBHOOK_URL_PORTFOLIO_AI: {
           value: process.env.N8N_WEBHOOK_URL_PORTFOLIO_AI,

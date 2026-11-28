@@ -48,6 +48,10 @@ function getPool(): pg.Pool {
     max: 5,
     idleTimeoutMillis: 15_000,
     connectionTimeoutMillis: 10_000,
+    statement_timeout: 15_000,
+  });
+  pool.on("error", (err) => {
+    console.error("[bulletinai] Idle pool error:", err.message);
   });
   attachDatabasePool(pool);
   cachedPool = pool;
@@ -364,6 +368,7 @@ export default async function handler(req: Request): Promise<Response> {
       method: "POST",
       headers: n8nHeaders,
       body: JSON.stringify(n8nPayload),
+      redirect: "error",
       signal: AbortSignal.timeout(22_000),
     });
   } catch (err) {

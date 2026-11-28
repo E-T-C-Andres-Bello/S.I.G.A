@@ -1,45 +1,46 @@
 import type { Metadata } from "next";
-import { RoleGenericDashboardView } from "@/components/dashboard/RoleGenericDashboardView";
+import { redirect } from "next/navigation";
+import { ControlEstudiosOverviewView } from "@/components/control-estudios/ControlEstudiosOverviewView";
+import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
+import { getControlEstudiosOverviewData } from "@/features/control-estudios/tramites-admin-data";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 
 export const metadata: Metadata = {
   title: 'Control de Estudios · S.I.G.A. — E.T.C. "Andrés Bello"',
 };
 
-function getCaracasTimeContext(): { todayIso: string; greeting: string } {
-  const now = new Date();
-  const dateFormatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Caracas",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+function getCaracasGreeting(): string {
   const hourFormatter = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Caracas",
     hour: "numeric",
     hour12: false,
   });
-
-  const hour = Number(hourFormatter.format(now));
-  const greeting =
-    hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
-
-  return {
-    todayIso: dateFormatter.format(now),
-    greeting,
-  };
+  const hour = Number(hourFormatter.format(new Date()));
+  return hour < 12
+    ? "Buenos días"
+    : hour < 19
+      ? "Buenas tardes"
+      : "Buenas noches";
 }
 
 export default async function ControlEstudiosHomePage() {
   const profile = await getAuthenticatedDashboardContext();
-  const { todayIso, greeting } = getCaracasTimeContext();
+
+  if (
+    !canRoleAccessDashboardPath(profile.primaryRole, "/control-estudios") ||
+    profile.accessTier !== "verified_workspace"
+  ) {
+    redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
+  }
+
+  const data = await getControlEstudiosOverviewData(profile);
 
   return (
-    <RoleGenericDashboardView
+    <ControlEstudiosOverviewView
       profile={profile}
-      workspaceKey="control-estudios"
-      todayIso={todayIso}
-      greeting={greeting}
+      data={data}
+      greeting={getCaracasGreeting()}
     />
   );
 }

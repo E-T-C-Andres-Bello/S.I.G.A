@@ -26,10 +26,6 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
     allowedRoles: ["direccion", "control_estudios", "coordinador_mencion"],
   },
   {
-    prefix: "/biblioteca",
-    allowedRoles: ["biblioteca", "direccion", "estudiante", "docente"],
-  },
-  {
     prefix: "/pasantias",
     allowedRoles: [
       "coordinador_pasantias",
@@ -69,13 +65,28 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
       "coordinador_pasantias",
       "control_estudios",
       "orientacion",
-      "biblioteca",
       "direccion",
     ],
   },
   {
     prefix: "/estudiante",
     allowedRoles: ["estudiante", "direccion", "control_estudios"],
+  },
+  {
+    prefix: "/notificaciones",
+    allowedRoles: [
+      "estudiante",
+      "docente",
+      "coordinador_mencion",
+      "coordinador_pasantias",
+      "orientacion",
+      "control_estudios",
+      "direccion",
+    ],
+  },
+  {
+    prefix: "/representante",
+    allowedRoles: ["direccion", "control_estudios", "orientacion"],
   },
 ];
 
@@ -92,7 +103,7 @@ export function canRoleAccessDashboardPath(
       return rule.allowedRoles.includes(role);
     }
   }
-  return true;
+  return false;
 }
 
 export function assertAuthorizedRole(

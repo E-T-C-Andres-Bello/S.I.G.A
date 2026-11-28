@@ -139,6 +139,7 @@ export function StudentAttendanceHubView({
 
   React.useEffect(() => {
     const syncClock = () => {
+      if (document.visibilityState !== "visible") return;
       const snap = getCaracasClockSnapshot(new Date());
       setClock({
         hydrated: true,
@@ -151,7 +152,11 @@ export function StudentAttendanceHubView({
     };
     syncClock();
     const timer = window.setInterval(syncClock, 30_000);
-    return () => window.clearInterval(timer);
+    document.addEventListener("visibilitychange", syncClock);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", syncClock);
+    };
   }, []);
 
   const [healthFilter, setHealthFilter] = React.useState<

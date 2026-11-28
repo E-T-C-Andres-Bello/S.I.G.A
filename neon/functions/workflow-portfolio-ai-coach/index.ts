@@ -52,6 +52,10 @@ function getPool(): pg.Pool {
     max: 5,
     idleTimeoutMillis: 15_000,
     connectionTimeoutMillis: 10_000,
+    statement_timeout: 15_000,
+  });
+  pool.on("error", (err) => {
+    console.error("[portfoliocoach] Idle pool error:", err.message);
   });
   attachDatabasePool(pool);
   cachedPool = pool;
@@ -337,11 +341,7 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   if (req.method === "GET") {
-    return jsonResponse({
-      ok: true,
-      service: "siga-portfolio-ai-coach",
-      modes: ["coach", "import_pdf"],
-    });
+    return jsonResponse({ ok: true });
   }
 
   if (req.method !== "POST") {
@@ -436,6 +436,7 @@ async function handleRequest(req: Request): Promise<Response> {
       method: "POST",
       headers: n8nHeaders,
       body: JSON.stringify(n8nPayload),
+      redirect: "error",
       signal: AbortSignal.timeout(45_000),
     });
   } catch {

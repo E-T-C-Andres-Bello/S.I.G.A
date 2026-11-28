@@ -14,7 +14,6 @@ import {
   FolderKanban,
   GraduationCap,
   HeartHandshake,
-  Library,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -31,7 +30,6 @@ export type RoleWorkspaceKey =
   | "analitica"
   | "orientacion"
   | "pasantias"
-  | "biblioteca"
   | "representante";
 
 interface RoleModuleSpec {
@@ -40,7 +38,7 @@ interface RoleModuleSpec {
   headlineItalic: string;
   headlineEnd: string;
   description: string;
-  routePath: string;
+  departmentLabel: string;
   kpis: {
     title: string;
     subtitle: string;
@@ -63,7 +61,7 @@ const ROLE_SPECS: Record<RoleWorkspaceKey, RoleModuleSpec> = {
     headlineEnd: " para este período",
     description:
       "Espacio del personal docente de la E.T.C. \"Andrés Bello\". Gestiona planes de evaluación, carga de calificaciones, asistencia diaria y diario de clases.",
-    routePath: "src/app/(dashboard)/docente/page.tsx",
+    departmentLabel: "Coordinación Académica y Aula",
     kpis: [
       {
         title: "Secciones asignadas",
@@ -116,7 +114,7 @@ const ROLE_SPECS: Record<RoleWorkspaceKey, RoleModuleSpec> = {
     headlineEnd: " en tiempo real",
     description:
       "Panel institucional de Control de Estudios. Coordina inscripción de secciones, cierres de momento pedagógico y emisión de constancias verificables con código QR.",
-    routePath: "src/app/(dashboard)/control-estudios/page.tsx",
+    departmentLabel: "Secretaría y Control de Estudios",
     kpis: [
       {
         title: "Matrícula activa",
@@ -169,7 +167,7 @@ const ROLE_SPECS: Record<RoleWorkspaceKey, RoleModuleSpec> = {
     headlineEnd: " del plantel",
     description:
       "Panel directivo de la E.T.C. \"Andrés Bello\" con indicadores de rendimiento por mención, seguimiento docente y auditoría MPPE.",
-    routePath: "src/app/(dashboard)/analitica/page.tsx",
+    departmentLabel: "Dirección Institucional",
     kpis: [
       {
         title: "Promedio institucional",
@@ -222,7 +220,7 @@ const ROLE_SPECS: Record<RoleWorkspaceKey, RoleModuleSpec> = {
     headlineEnd: " y confidencial",
     description:
       "Módulo confidencial de Orientación para el seguimiento psicopedagógico, citaciones y actas de compromiso estudiantil.",
-    routePath: "src/app/(dashboard)/control-estudios/orientacion/page.tsx",
+    departmentLabel: "Departamento de Orientación y Bienestar",
     kpis: [
       {
         title: "Expedientes activos",
@@ -270,7 +268,7 @@ const ROLE_SPECS: Record<RoleWorkspaceKey, RoleModuleSpec> = {
     headlineEnd: " de 6.º año",
     description:
       "Gestión de empresas aliadas, asignaciones de pasantes, bitácoras semanales y enlaces de evaluación para tutores empresariales.",
-    routePath: "src/app/(dashboard)/pasantias/page.tsx",
+    departmentLabel: "Coordinación de Pasantías Técnicas",
     kpis: [
       {
         title: "Empresas aliadas",
@@ -311,54 +309,6 @@ const ROLE_SPECS: Record<RoleWorkspaceKey, RoleModuleSpec> = {
       },
     ],
   },
-  biblioteca: {
-    badge: "Biblioteca y Recursos Audiovisuales",
-    headlineStart: "Catálogo bibliográfico ",
-    headlineItalic: "abierto",
-    headlineEnd: " a la comunidad",
-    description:
-      "Control de préstamos de ejemplares, solvencias estudiantiles y reservas de espacios o equipos audiovisuales.",
-    routePath: "src/app/(dashboard)/biblioteca/page.tsx",
-    kpis: [
-      {
-        title: "Ejemplares en catálogo",
-        subtitle: "Inventario registrado",
-        badge: "Catálogo",
-        icon: Library,
-        highlighted: true,
-      },
-      {
-        title: "Préstamos activos",
-        subtitle: "Alumnos y docentes",
-        badge: "0 activos",
-        icon: BookOpen,
-      },
-      {
-        title: "Reservas audiovisuales",
-        subtitle: "Equipos y laboratorios",
-        badge: "Al día",
-        icon: Calendar,
-      },
-      {
-        title: "Solvencias",
-        subtitle: "Control de entregas",
-        badge: "100%",
-        icon: CheckCircle2,
-      },
-    ],
-    modulesList: [
-      {
-        title: "Inventario y Préstamos",
-        detail: "Control de fechas de vencimiento y devoluciones.",
-        status: "Disponible",
-      },
-      {
-        title: "Recursos Audiovisuales",
-        detail: "Reserva de proyectores, salas y laboratorios.",
-        status: "Disponible",
-      },
-    ],
-  },
   representante: {
     badge: "Portal de Representantes",
     headlineStart: "Seguimiento familiar ",
@@ -366,7 +316,7 @@ const ROLE_SPECS: Record<RoleWorkspaceKey, RoleModuleSpec> = {
     headlineEnd: " y verificable",
     description:
       "Consulta de boletines, asistencia y avisos institucionales de los estudiantes vinculados bajo tu representación.",
-    routePath: "src/app/(dashboard)/representante/page.tsx",
+    departmentLabel: "Atención a Familias y Representantes",
     kpis: [
       {
         title: "Representados",
@@ -457,7 +407,7 @@ export interface RoleGenericDashboardViewProps {
 
 /**
  * Dashboard base Glassmorphism para los roles de Docente, Control de Estudios,
- * Dirección, Orientación, Pasantías, Biblioteca y Representante.
+ * Dirección, Orientación, Pasantías y Representante.
  * Evita errores 404 y entrega a cada compañero de equipo su plantilla lista para desarrollar.
  */
 export function RoleGenericDashboardView({
@@ -537,15 +487,15 @@ export function RoleGenericDashboardView({
           <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-4">
             <div>
               <span className="block text-[11px] font-medium text-sky-200/85">
-                 Punto de entrada para desarrollo del equipo
+                Unidad institucional asignada
               </span>
-              <code className="mt-1 inline-block rounded-lg bg-black/25 px-2.5 py-1 text-xs text-white">
-                {spec.routePath}
-              </code>
+              <span className="mt-1 inline-block rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium text-white">
+                {spec.departmentLabel}
+              </span>
             </div>
 
             <span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0b1d59] shadow-xs">
-              PostgreSQL RLS + Shell Activo
+              Acceso institucional verificado
             </span>
           </div>
         </motion.section>

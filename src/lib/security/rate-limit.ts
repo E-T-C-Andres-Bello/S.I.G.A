@@ -61,18 +61,32 @@ function checkMemoryRateLimit(config: RateLimitConfig): RateLimitResult {
 }
 
 /**
- * Extrae la IP real del cliente desde cabeceras de proxy inverso o CDN.
+ * Extrae la IP real del cliente priorizando cabeceras autoritativas del proxy/CDN
+ * antes de `x-forwarded-for` para evitar bypass por encabezados falsificados.
  */
 export function resolveRequestClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
   const cfIp = request.headers.get("cf-connecting-ip")?.trim();
   if (cfIp) return cfIp;
 
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")
+    ?.split(",")[0]
+    ?.trim();
+  if (vercelIp) return vercelIp;
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const rightmost = parts[parts.length - 1];
+    if (rightmost) return rightmost;
+  }
+
+  return "unknown";
 }
 
 /**

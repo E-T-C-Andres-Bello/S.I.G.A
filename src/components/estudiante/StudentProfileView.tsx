@@ -187,6 +187,8 @@ export function StudentProfileView({
 
   // Estado de Seguridad (contraseña, Passkeys, otras sesiones)
   const passwordLockRef = React.useRef(false);
+  const [currentPassword, setCurrentPassword] = React.useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = React.useState(false);
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [showNewPassword, setShowNewPassword] = React.useState(false);
@@ -457,7 +459,10 @@ export function StudentProfileView({
       const res = await fetch("/api/auth/change-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ newPassword: parsed.data.newPassword }),
+        body: JSON.stringify({
+          currentPassword: currentPassword || undefined,
+          newPassword: parsed.data.newPassword,
+        }),
       });
 
       const json = (await res.json().catch(() => ({}))) as {
@@ -474,9 +479,12 @@ export function StudentProfileView({
         return;
       }
 
+      setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("Tu contraseña se actualizó correctamente.");
+      toast.success(
+        "Tu contraseña se actualizó correctamente y se cerraron las demás sesiones."
+      );
     } finally {
       passwordLockRef.current = false;
       setPasswordSaving(false);
@@ -858,8 +866,7 @@ export function StudentProfileView({
                 Recomendación escolar:
               </strong>{" "}
               usa una fotografía nítida de frente con fondo claro y uniforme
-              institucional para facilitar tu identificación en Biblioteca y
-              portón.
+              institucional para facilitar tu identificación en el plantel.
             </div>
           </section>
 
@@ -1199,7 +1206,7 @@ export function StudentProfileView({
                   </h3>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     Estado de tu cuenta escolar para acceso completo al Aula
-                    Virtual, Biblioteca y Trámites.
+                    Virtual, Trámites y servicios escolares.
                   </p>
                 </div>
                 <Badge
@@ -1272,6 +1279,39 @@ export function StudentProfileView({
               ) : null}
 
               <form onSubmit={handleChangePassword} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="profile-current-password" className="text-xs">
+                    Contraseña actual (requerida si ya tienes clave configurada)
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="profile-current-password"
+                      type={showCurrentPassword ? "text" : "password"}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      autoComplete="current-password"
+                      placeholder="Ingresa tu contraseña actual"
+                      className="rounded-xl bg-background/70 pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword((v) => !v)}
+                      aria-label={
+                        showCurrentPassword
+                          ? "Ocultar contraseña actual"
+                          : "Mostrar contraseña actual"
+                      }
+                      className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+                    >
+                      {showCurrentPassword ? (
+                        <EyeOff className="size-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="profile-new-password" className="text-xs">

@@ -283,6 +283,8 @@ function PhotoPosterSurface({ item }: { item: SchoolAnnouncementItem }) {
         src={item.coverWebpUrl ?? ""}
         alt={item.title}
         draggable={false}
+        loading="lazy"
+        decoding="async"
         className="absolute inset-0 h-full w-full object-cover"
       />
       <div
@@ -458,14 +460,28 @@ export function BellistaBulletinCardFan({
     [cardW, narrow]
   );
 
+  const wakeSimRef = React.useRef<() => void>(() => {});
+
   React.useEffect(() => {
     if (n === 0) return;
     let raf = 0;
     let last = performance.now();
 
+    // Cachear nodos hijos una vez por montaje/cambio de tamaño para evitar querySelector en cada frame
+    const cachedNodes: Array<{
+      inner: HTMLElement | null;
+      note: HTMLElement | null;
+    }> = Array.from({ length: n }, (_, i) => {
+      const el = cardRefs.current[i];
+      return {
+        inner: (el?.firstElementChild as HTMLElement | null) ?? null,
+        note: (el?.querySelector("[data-note]") as HTMLElement | null) ?? null,
+      };
+    });
+
     const step = (t: number) => {
-      raf = requestAnimationFrame(step);
-      const dt = Math.min(0.033, (t - last) / 1000);
+      raf = 0;
+      const dt = Math.min(0.033, Math.max(0.001, (t - last) / 1000));
       last = t;
       const s = sim.current;
 
@@ -489,14 +505,17 @@ export function BellistaBulletinCardFan({
         el.style.transform = `translate(-50%,-50%) translate3d(${L.x.toFixed(2)}px,${L.y.toFixed(2)}px,0) rotate(${L.rot.toFixed(3)}deg) scale(${L.scale.toFixed(4)})`;
         el.style.zIndex = String(L.z);
         el.style.opacity = L.op.toFixed(3);
-        const inner = el.firstElementChild as HTMLElement | null;
+        const cached = cachedNodes[i];
+        const inner =
+          cached?.inner ?? (el.firstElementChild as HTMLElement | null);
         if (inner) {
           inner.style.filter =
             L.blur > 0.05 || L.gray > 0.02
               ? `blur(${L.blur.toFixed(2)}px) grayscale(${L.gray.toFixed(2)}) brightness(${(1 - L.gray * 0.08).toFixed(3)})`
               : "none";
         }
-        const note = el.querySelector("[data-note]") as HTMLElement | null;
+        const note =
+          cached?.note ?? (el.querySelector("[data-note]") as HTMLElement | null);
         if (note) {
           const slot = Math.round(wrap(i - s.target));
           note.style.opacity = Math.max(0, 1 - Math.abs(o - slot) * 3).toFixed(3);
@@ -516,16 +535,43 @@ export function BellistaBulletinCardFan({
         s.settled = settled;
         if (settled) setDrawGen((g) => g + 1);
       }
+
+      const isMoving = s.dragging || s.pos !== s.target || s.vel !== 0;
+      if (isMoving && document.visibilityState === "visible") {
+        raf = requestAnimationFrame(step);
+      }
     };
 
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    const wake = () => {
+      if (raf !== 0 || document.visibilityState !== "visible") return;
+      last = performance.now();
+      raf = requestAnimationFrame(step);
+    };
+    wakeSimRef.current = wake;
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        wake();
+      } else if (raf !== 0) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    wake();
+    return () => {
+      wakeSimRef.current = () => {};
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (raf !== 0) cancelAnimationFrame(raf);
+    };
   }, [n, layout, wrap]);
 
   const go = React.useCallback(
     (delta: number) => {
       if (n <= 1) return;
       sim.current.target = Math.round(sim.current.target) + delta;
+      wakeSimRef.current();
     },
     [n]
   );
@@ -536,6 +582,7 @@ export function BellistaBulletinCardFan({
       const s = sim.current;
       const cur = ((Math.round(s.target) % n) + n) % n;
       s.target = Math.round(s.target) + wrap(i - cur);
+      wakeSimRef.current();
     },
     [n, wrap]
   );
@@ -575,6 +622,7 @@ export function BellistaBulletinCardFan({
     s.dragV = 0;
     s.moved = 0;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    wakeSimRef.current();
   };
 
   const onMove = (e: React.PointerEvent) => {
@@ -589,6 +637,7 @@ export function BellistaBulletinCardFan({
     s.dragV = s.dragV * 0.7 + v * 0.3;
     s.lastX = e.clientX;
     s.lastT = now;
+    wakeSimRef.current();
   };
 
   const onUp = () => {
@@ -598,6 +647,7 @@ export function BellistaBulletinCardFan({
     const proj = s.pos + Math.max(-3, Math.min(3, s.dragV * 0.22));
     s.target = Math.round(proj);
     s.vel = s.dragV * 0.6;
+    wakeSimRef.current();
   };
 
   const tilt = (e: React.PointerEvent, i: number) => {

@@ -452,7 +452,7 @@ export function StudentDashboardView({
       decimals: false,
       suffix: "",
       fallbackText: "0",
-      subtitle: "Biblioteca y constancias",
+      subtitle: "Trámites y constancias",
       badge: data.activeLoansAndRequestsCount > 0 ? "En curso" : "Al día",
       badgePositive: data.activeLoansAndRequestsCount === 0,
       icon: ClipboardList,

@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 import { DocentePlanificacionView } from "@/features/docente/components/DocentePlanificacionView";
-import {
-  getActiveMomentos,
-  getTeacherAssignments,
-} from "@/features/docente/docente-service";
+import { getDocentePlanificacionPageData } from "@/features/docente/docente-service";
 
 export const metadata: Metadata = {
   title: 'Planificación Académica MPPE · S.I.G.A. — E.T.C. "Andrés Bello"',
@@ -16,18 +15,11 @@ export const metadata: Metadata = {
 export default async function DocentePlanificacionPage() {
   const profile = await getAuthenticatedDashboardContext();
 
-  // Asegurar acceso a docentes o coordinadores
-  if (
-    profile.primaryRole !== "docente" &&
-    profile.primaryRole !== "coordinador_mencion" &&
-    profile.primaryRole !== "direccion"
-  ) {
-    redirect("/docente");
+  if (!canRoleAccessDashboardPath(profile.primaryRole, "/docente/planificacion")) {
+    redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
   }
 
-  const assignments = await getTeacherAssignments();
-  const schoolYearId = assignments[0]?.schoolYearId ?? "";
-  const momentos = schoolYearId ? await getActiveMomentos(schoolYearId) : [];
+  const { assignments, momentos } = await getDocentePlanificacionPageData(profile);
 
   return (
     <DocentePlanificacionView

@@ -12,12 +12,10 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
-import {
-  getActiveMomentos,
-  getSectionStudents,
-  getTeacherAssignments,
-} from "@/features/docente/docente-service";
+import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
+import { getDocenteNotasPageData } from "@/features/docente/docente-service";
 
 export const metadata: Metadata = {
   title: 'Planilla de Calificaciones MPPE · S.I.G.A. — E.T.C. "Andrés Bello"',
@@ -28,22 +26,12 @@ export const metadata: Metadata = {
 export default async function DocenteNotasPage() {
   const profile = await getAuthenticatedDashboardContext();
 
-  if (
-    profile.primaryRole !== "docente" &&
-    profile.primaryRole !== "coordinador_mencion" &&
-    profile.primaryRole !== "direccion"
-  ) {
-    redirect("/docente");
+  if (!canRoleAccessDashboardPath(profile.primaryRole, "/docente/notas")) {
+    redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
   }
 
-  const assignments = await getTeacherAssignments();
+  const { assignments, momentos, students } = await getDocenteNotasPageData(profile);
   const firstAssignment = assignments[0];
-  const schoolYearId = firstAssignment?.schoolYearId ?? "";
-
-  const [momentos, students] = await Promise.all([
-    schoolYearId ? getActiveMomentos(schoolYearId) : Promise.resolve([]),
-    firstAssignment ? getSectionStudents(firstAssignment.sectionId) : Promise.resolve([]),
-  ]);
 
   return (
     <div className="font-hero flex flex-col gap-6 pb-12">

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
 import { querySingleRow, withUserDb } from "@/lib/db/neon";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { uploadAnnouncementCoverToNeonStorage } from "@/lib/storage/neon-storage";
 
 export const runtime = "nodejs";
@@ -61,6 +62,19 @@ export async function POST(request: Request): Promise<NextResponse> {
           "Solo Dirección, Control de Estudios, Coordinación de Mención o Coordinación de Pasantías pueden subir portadas.",
       },
       { status: 403 }
+    );
+  }
+
+  const rate = await enforceRateLimit({
+    namespace: "bulletin_cover_upload",
+    clientKey: session.authUserId,
+    limit: 20,
+    windowMs: 10 * 60_000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, message: "Límite temporal de subida de portadas alcanzado. Intenta en unos minutos." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
     );
   }
 

@@ -50,7 +50,13 @@ export async function dispatchWorkflowToN8n(
     };
   }
 
-  if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+  const isLocalHost =
+    parsedUrl.hostname === "localhost" || parsedUrl.hostname === "127.0.0.1";
+  const allowLocalHttp = isLocalHost && process.env.NODE_ENV !== "production";
+  if (
+    parsedUrl.protocol !== "https:" &&
+    !(parsedUrl.protocol === "http:" && allowLocalHttp)
+  ) {
     return {
       ok: false,
       statusCode: 500,
@@ -58,7 +64,7 @@ export async function dispatchWorkflowToN8n(
       studentMessageId: null,
       staffSent: false,
       staffMessageIds: [],
-      error: "Protocolo de webhook n8n no permitido.",
+      error: "Protocolo de webhook n8n no permitido (se requiere HTTPS).",
     };
   }
 
@@ -76,6 +82,7 @@ export async function dispatchWorkflowToN8n(
       method: "POST",
       headers,
       body: JSON.stringify(payload),
+      redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {

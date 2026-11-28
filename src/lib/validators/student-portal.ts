@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { isInstitutionalEmail } from "./auth";
+import {
+  TRAMITE_PAYMENT_METHODS,
+  TRAMITE_RECEIPT_KEY_REGEX,
+  isValidPaymentDateWindow,
+  normalizePaymentReference,
+} from "./tramites-aranceles";
 
 export const STUDENT_REQUEST_TYPES = [
   "constancia_estudio",
@@ -44,9 +50,140 @@ export const OFFICIAL_DOCUMENT_TYPE_LABELS: Record<string, string> = {
   certificacion_notas: "Certificación de Calificaciones",
   carta_postulacion_pasantia: "Carta de Postulación de Pasantías",
   carta_aceptacion_pasantia: "Carta de Aceptación de Pasantías",
-  solvencia_biblioteca: "Solvencia Bibliotecaria",
+  solvencia_institucional: "Solvencia Institucional",
   portafolio_tecnico: "Portafolio Técnico y Hoja de Vida Verificada",
 };
+
+export const STUDENT_REQUEST_COOLDOWN_DAYS = 30;
+const COOLDOWN_WINDOW_MS = STUDENT_REQUEST_COOLDOWN_DAYS * 86_400_000;
+
+export const COOLDOWN_REQUEST_TO_DOCUMENT_TYPE: Partial<
+  Record<StudentRequestType, string>
+> = {
+  constancia_estudio: "constancia_estudio",
+  constancia_inscripcion: "constancia_inscripcion",
+  solvencia: "solvencia_institucional",
+};
+
+/**
+ * Tipos de trámite visibles para el estudiante según el estado de su cuenta.
+ * Si la cuenta institucional `@etcandresbello.org` ya está verificada, se oculta
+ * y bloquea `activacion_workspace`.
+ */
+export function getAvailableStudentRequestTypes(
+  accessTier: "provisional_cedula" | "verified_workspace" | "suspended"
+): StudentRequestType[] {
+  if (accessTier === "verified_workspace") {
+    return STUDENT_REQUEST_TYPES.filter((t) => t !== "activacion_workspace");
+  }
+  if (accessTier === "provisional_cedula") {
+    return ["activacion_workspace"];
+  }
+  return [];
+}
+
+export interface StudentRequestCooldownStatus {
+  blocked: boolean;
+  remainingDays: number;
+  lastIssuedAt: string | null;
+  nextAvailableAt: string | null;
+}
+
+/**
+ * Evalúa la ventana anti-abuso de 30 días para constancias y solvencias.
+ * No bloquea solicitudes rechazadas, documentos revocados ni revisiones de notas.
+ */
+export function evaluateStudentRequestCooldown(params: {
+  requestType: StudentRequestType;
+  requests: ReadonlyArray<{
+    requestType: StudentRequestType;
+    status: StudentRequestStatus;
+    createdAt: string;
+    resolvedAt: string | null;
+    officialDocumentId: string | null;
+  }>;
+  officialDocuments: ReadonlyArray<{
+    id: string;
+    documentType: string;
+    status: "valid" | "revoked";
+    issuedAt: string;
+  }>;
+  nowMs?: number;
+}): StudentRequestCooldownStatus {
+  const matchingDocType = COOLDOWN_REQUEST_TO_DOCUMENT_TYPE[params.requestType];
+  if (!matchingDocType) {
+    return {
+      blocked: false,
+      remainingDays: 0,
+      lastIssuedAt: null,
+      nextAvailableAt: null,
+    };
+  }
+
+  const nowMs = params.nowMs ?? Date.now();
+  const docStatusById = new Map<string, "valid" | "revoked">();
+  let latestMs = -Infinity;
+
+  for (const doc of params.officialDocuments) {
+    docStatusById.set(doc.id, doc.status);
+    if (doc.documentType === matchingDocType && doc.status === "valid") {
+      const ts = Date.parse(doc.issuedAt);
+      if (Number.isFinite(ts) && ts > latestMs) {
+        latestMs = ts;
+      }
+    }
+  }
+
+  for (const req of params.requests) {
+    if (
+      req.requestType !== params.requestType ||
+      (req.status !== "approved" && req.status !== "delivered")
+    ) {
+      continue;
+    }
+    if (
+      req.officialDocumentId &&
+      docStatusById.get(req.officialDocumentId) === "revoked"
+    ) {
+      continue;
+    }
+    const ts = Date.parse(req.resolvedAt ?? req.createdAt);
+    if (Number.isFinite(ts) && ts > latestMs) {
+      latestMs = ts;
+    }
+  }
+
+  if (!Number.isFinite(latestMs)) {
+    return {
+      blocked: false,
+      remainingDays: 0,
+      lastIssuedAt: null,
+      nextAvailableAt: null,
+    };
+  }
+
+  const nextAvailableMs = latestMs + COOLDOWN_WINDOW_MS;
+  if (nextAvailableMs <= nowMs) {
+    return {
+      blocked: false,
+      remainingDays: 0,
+      lastIssuedAt: new Date(latestMs).toISOString(),
+      nextAvailableAt: null,
+    };
+  }
+
+  const remainingDays = Math.max(
+    1,
+    Math.ceil((nextAvailableMs - nowMs) / 86_400_000)
+  );
+
+  return {
+    blocked: true,
+    remainingDays,
+    lastIssuedAt: new Date(latestMs).toISOString(),
+    nextAvailableAt: new Date(nextAvailableMs).toISOString(),
+  };
+}
 
 export const recoveryEmailSchema = z
   .string()
@@ -68,6 +205,32 @@ export const studentRequestCreateSchema = z
       .max(600, "El detalle no puede exceder los 600 caracteres.")
       .optional(),
     clientRequestId: z.string().uuid().optional(),
+    paymentMethod: z.enum(TRAMITE_PAYMENT_METHODS).optional(),
+    paymentBank: z
+      .string()
+      .trim()
+      .max(120, "El nombre del banco es demasiado largo.")
+      .optional(),
+    paymentReference: z
+      .string()
+      .trim()
+      .transform((v) => (v ? normalizePaymentReference(v) : undefined))
+      .optional(),
+    paymentDate: z.string().trim().optional(),
+    paymentReceiptKey: z
+      .string()
+      .trim()
+      .refine(
+        (v) => v === "" || TRAMITE_RECEIPT_KEY_REGEX.test(v),
+        "El comprobante adjunto no tiene un identificador válido."
+      )
+      .transform((v) => (v === "" ? undefined : v))
+      .optional(),
+    paymentNote: z
+      .string()
+      .trim()
+      .max(600, "La nota de pago o exoneración no puede superar los 600 caracteres.")
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (
@@ -80,6 +243,61 @@ export const studentRequestCreateSchema = z
         message:
           "Indica la asignatura, evaluación y motivo de revisión (mínimo 10 caracteres).",
       });
+    }
+
+    const method = data.paymentMethod;
+    if (!method || method === "exempt" || method === "taquilla") {
+      return;
+    }
+
+    if (method === "exoneracion") {
+      const note = data.paymentNote?.trim() ?? "";
+      if (note.length < 10) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["paymentNote"],
+          message:
+            "Explica brevemente el motivo de tu solicitud de exoneración (mínimo 10 caracteres).",
+        });
+      }
+      return;
+    }
+
+    const bank = data.paymentBank?.trim() ?? "";
+    if (bank.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["paymentBank"],
+        message: "Selecciona o indica el banco emisor del pago.",
+      });
+    }
+
+    const ref = data.paymentReference?.trim() ?? "";
+    if (!/^[A-Z0-9-]{6,16}$/.test(ref)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["paymentReference"],
+        message:
+          "Ingresa un número de referencia válido (entre 6 y 16 dígitos o caracteres).",
+      });
+    }
+
+    const dateStr = data.paymentDate?.trim() ?? "";
+    if (!dateStr) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["paymentDate"],
+        message: "Indica la fecha en la que realizaste el pago.",
+      });
+    } else {
+      const dateCheck = isValidPaymentDateWindow(dateStr);
+      if (!dateCheck.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["paymentDate"],
+          message: dateCheck.reason,
+        });
+      }
     }
   });
 
@@ -158,6 +376,40 @@ export const studentProfileContactSchema = z.object({
 export type StudentProfileContactInput = z.input<typeof studentProfileContactSchema>;
 export type StudentProfileContactParsed = z.output<typeof studentProfileContactSchema>;
 
+export function isAllowedInstitutionalStorageUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
+    return false;
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  const configuredOrigins = [
+    process.env.NEON_STORAGE_PUBLIC_BASE_URL,
+    process.env.AWS_ENDPOINT_URL_S3,
+    process.env.NEON_STORAGE_ENDPOINT,
+    process.env.NEXT_PUBLIC_STORAGE_PUBLIC_BASE_URL,
+  ];
+
+  for (const candidate of configuredOrigins) {
+    const trimmed = candidate?.trim();
+    if (!trimmed) continue;
+    try {
+      const allowedHost = new URL(trimmed).hostname.toLowerCase();
+      if (host === allowedHost) return true;
+    } catch {
+      // ignore invalid env value
+    }
+  }
+
+  return host.endsWith(".neon.tech") || host.endsWith(".r2.cloudflarestorage.com");
+}
+
 export const studentAvatarUrlSchema = z
   .string()
   .trim()
@@ -165,6 +417,10 @@ export const studentAvatarUrlSchema = z
   .regex(
     /^https:\/\/[a-z0-9.-]+\/[a-z0-9/_.-]*\/[0-9a-f-]{36}\/avatar\.webp(\?v=[0-9]{1,16})?$/i,
     "La fotografía debe estar alojada en el repositorio institucional en formato WebP."
+  )
+  .refine(
+    isAllowedInstitutionalStorageUrl,
+    "La fotografía debe provenir del almacenamiento institucional autorizado."
   )
   .nullable();
 

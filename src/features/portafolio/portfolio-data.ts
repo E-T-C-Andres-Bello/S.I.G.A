@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
 import {
   callNeonRpcScalar,
@@ -229,75 +230,78 @@ export async function getStudentPortfolioWorkspaceData(
     return await withUserDb(
       { authUserId: profile.authUserId, email: profile.authEmail },
       async (client) => {
-        const [academicRow, portfolioRow] = await Promise.all([
-          querySingleRow<AcademicDbRow>(
-            client,
-            `SELECT trim(concat_ws(' ', u.first_name, u.last_name)) AS full_name,
-                    u.avatar_webp_url AS avatar_url,
-                    u.institutional_email,
-                    u.phone,
-                    en.id AS enrollment_id,
-                    en.grade_year,
-                    en.enrollment_status::text AS enrollment_status,
-                    sec.section_letter,
-                    m.code AS mencion_code,
-                    m.name AS mencion_name,
-                    m.specialty AS mencion_specialty,
-                    sy.name AS school_year_name,
-                    (
-                      SELECT ROUND(AVG(mfg.final_numeric)::numeric, 2)
-                        FROM public.moment_final_grades mfg
-                       WHERE mfg.enrollment_id = en.id
-                         AND mfg.final_numeric IS NOT NULL
-                    ) AS average_grade,
-                    (
-                      SELECT COUNT(*)::int
-                        FROM public.portfolio_ai_usage_logs l
-                       WHERE l.user_id = u.id
-                         AND l.created_at >= now() - interval '1 hour'
-                         AND l.status IN ('pending', 'completed')
-                    ) AS used_ai_last_hour
-               FROM public.users u
-               LEFT JOIN LATERAL (
-                 SELECT e.id, e.grade_year, e.mencion_id, e.section_id, e.school_year_id, e.enrollment_status
-                   FROM public.enrollments e
-                   JOIN public.school_years syear ON syear.id = e.school_year_id
-                  WHERE e.student_user_id = u.id
-                    AND e.deleted_at IS NULL
-                  ORDER BY syear.is_current DESC, syear.start_date DESC
-                  LIMIT 1
-               ) en ON true
-               LEFT JOIN public.sections sec ON sec.id = en.section_id
-               LEFT JOIN public.menciones m ON m.id = en.mencion_id
-               LEFT JOIN public.school_years sy ON sy.id = en.school_year_id
-              WHERE u.id = siga_internal.current_user_id()
-              LIMIT 1`
-          ),
-          querySingleRow<PortfolioDbRow>(
-            client,
-            `SELECT sp.id,
-                    sp.verification_code,
-                    sp.public_slug,
-                    sp.is_public,
-                    sp.privacy_settings,
-                    sp.template_id,
-                    sp.design_config,
-                    sp.headline,
-                    sp.about_summary,
-                    sp.contact_meta,
-                    sp.skills,
-                    sp.languages,
-                    sp.projects,
-                    sp.experience,
-                    sp.certifications,
-                    sp.custom_sections,
-                    sp.completeness_score,
-                    sp.updated_at::text AS updated_at
-               FROM public.student_portfolios sp
-              WHERE sp.student_user_id = siga_internal.current_user_id()
-              LIMIT 1`
-          ),
-        ]);
+        const combinedRow = await querySingleRow<
+          AcademicDbRow & { portfolio_json: PortfolioDbRow | null }
+        >(
+          client,
+          `SELECT trim(concat_ws(' ', u.first_name, u.last_name)) AS full_name,
+                  u.avatar_webp_url AS avatar_url,
+                  u.institutional_email,
+                  u.phone,
+                  en.id AS enrollment_id,
+                  en.grade_year,
+                  en.enrollment_status::text AS enrollment_status,
+                  sec.section_letter,
+                  m.code AS mencion_code,
+                  m.name AS mencion_name,
+                  m.specialty AS mencion_specialty,
+                  sy.name AS school_year_name,
+                  (
+                    SELECT ROUND(AVG(mfg.final_numeric)::numeric, 2)
+                      FROM public.moment_final_grades mfg
+                     WHERE mfg.enrollment_id = en.id
+                       AND mfg.final_numeric IS NOT NULL
+                  ) AS average_grade,
+                  (
+                    SELECT COUNT(*)::int
+                      FROM public.portfolio_ai_usage_logs l
+                     WHERE l.user_id = u.id
+                       AND l.created_at >= now() - interval '1 hour'
+                       AND l.status IN ('pending', 'processing', 'completed')
+                  ) AS used_ai_last_hour,
+                  CASE
+                    WHEN sp.id IS NOT NULL THEN json_build_object(
+                      'id', sp.id,
+                      'verification_code', sp.verification_code,
+                      'public_slug', sp.public_slug,
+                      'is_public', sp.is_public,
+                      'privacy_settings', sp.privacy_settings,
+                      'template_id', sp.template_id,
+                      'design_config', sp.design_config,
+                      'headline', sp.headline,
+                      'about_summary', sp.about_summary,
+                      'contact_meta', sp.contact_meta,
+                      'skills', sp.skills,
+                      'languages', sp.languages,
+                      'projects', sp.projects,
+                      'experience', sp.experience,
+                      'certifications', sp.certifications,
+                      'custom_sections', sp.custom_sections,
+                      'completeness_score', sp.completeness_score,
+                      'updated_at', sp.updated_at::text
+                    )
+                    ELSE NULL
+                  END AS portfolio_json
+             FROM public.users u
+             LEFT JOIN LATERAL (
+               SELECT e.id, e.grade_year, e.mencion_id, e.section_id, e.school_year_id, e.enrollment_status
+                 FROM public.enrollments e
+                 JOIN public.school_years syear ON syear.id = e.school_year_id
+                WHERE e.student_user_id = u.id
+                  AND e.deleted_at IS NULL
+                ORDER BY syear.is_current DESC, syear.start_date DESC
+                LIMIT 1
+             ) en ON true
+             LEFT JOIN public.sections sec ON sec.id = en.section_id
+             LEFT JOIN public.menciones m ON m.id = en.mencion_id
+             LEFT JOIN public.school_years sy ON sy.id = en.school_year_id
+             LEFT JOIN public.student_portfolios sp ON sp.student_user_id = u.id
+            WHERE u.id = siga_internal.current_user_id()
+            LIMIT 1`
+        );
+
+        const academicRow = combinedRow;
+        const portfolioRow = combinedRow?.portfolio_json ?? null;
 
         const avgNum =
           academicRow?.average_grade !== null &&
@@ -369,10 +373,10 @@ export async function getStudentPortfolioWorkspaceData(
 
 /**
  * Obtiene un portafolio público opt-in por slug vía RPC `anon` (cero PII ocultada).
+ * Memoizado por request con `React.cache` para evitar doble lectura entre `generateMetadata` y la página.
  */
-export async function getPublicPortfolioBySlug(
-  slug: string
-): Promise<PublicPortfolioViewData | null> {
+export const getPublicPortfolioBySlug = cache(
+  async (slug: string): Promise<PublicPortfolioViewData | null> => {
   if (!isNeonDatabaseConfigured()) return null;
   const cleanSlug = slug.trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{2,46}[a-z0-9]$/.test(cleanSlug)) return null;
@@ -452,4 +456,4 @@ export async function getPublicPortfolioBySlug(
     });
     return null;
   }
-}
+});

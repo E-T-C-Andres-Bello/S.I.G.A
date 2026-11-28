@@ -16,7 +16,7 @@ Este documento define el **diseño relacional definitivo** de **S.I.G.A.** antes
    - **Cédula canónica (`cedula`):** Almacenada en formato normalizado `^[VEJ][0-9]{6,9}$` (ej. `V12345678`, sin guiones ni espacios) con índice único parcial `WHERE deleted_at IS NULL`. En UI se formatea `V-12345678`.
    - **Fechas y horas:** `TIMESTAMPTZ` en UTC para eventos/auditoría y `DATE` ISO (`YYYY-MM-DD`) para fechas académicas.
 3. **Borrado Lógico (*Soft Delete*) y Concurrencia:**
-   - Tablas críticas (`users`, `enrollments`, `library_loans`, `audiovisual_reservations`, `student_scores`) usan `deleted_at TIMESTAMPTZ NULL`.
+   - Tablas críticas (`users`, `enrollments`, `audiovisual_reservations`, `student_scores`) usan `deleted_at TIMESTAMPTZ NULL`.
    - Todas las restricciones de unicidad operan mediante **índices únicos parciales (`WHERE deleted_at IS NULL`)** para permitir re-registros limpios sin romper integridad histórica.
 4. **Optimización y Seguridad RLS (Supabase Postgres Best Practices):**
    - **Toda tabla en `public` tiene `ENABLE ROW LEVEL SECURITY`** (sin excepciones).
@@ -70,7 +70,6 @@ erDiagram
     users ||--o{ orientation_records : "expediente_cifrado"
     enrollments ||--o{ internship_placements : "pasantia_6to"
     internship_companies ||--o{ internship_placements : "recibe"
-    users ||--o{ library_loans : "solicita_libro"
     users ||--o{ audiovisual_reservations : "reserva_equipo"
     users ||--o{ notifications : "recibe_aviso"
 ```
@@ -104,10 +103,10 @@ Catálogo maestro y cerrado extensible sin alterar columnas de usuario:
 | Columna | Tipo | Restricciones / Propósito |
 | :--- | :--- | :--- |
 | `id` | `UUID` | **PK**. |
-| `code` | `TEXT` | **UNIQUE NOT NULL**. Valores semilla iniciales: `estudiante`, `docente`, `coordinador_mencion`, `coordinador_pasantias`, `control_estudios`, `orientacion`, `biblioteca`, `direccion`. |
+| `code` | `TEXT` | **UNIQUE NOT NULL**. Valores semilla iniciales: `estudiante`, `docente`, `coordinador_mencion`, `coordinador_pasantias`, `control_estudios`, `orientacion`, `direccion`. |
 | `name` | `TEXT` | **NOT NULL**. Nombre legible (ej. *"Coordinación de Mención Técnica"*). |
 | `description` | `TEXT` | Alcance oficial del rol dentro del plantel. |
-| `hierarchy_level` | `SMALLINT` | **NOT NULL**. Nivel jerárquico referencial (`10` estudiante, `20` docente, `40` coordinaciones/biblioteca/orientación/control, `90` dirección). |
+| `hierarchy_level` | `SMALLINT` | **NOT NULL**. Nivel jerárquico referencial (`10` estudiante, `20` docente, `40` coordinaciones/orientación/control, `90` dirección). |
 | `requires_workspace` | `BOOLEAN` | `DEFAULT true`. Solo `estudiante` admite ingreso temporal `provisional_cedula`; todo personal exige `@etcandresbello.org`. |
 | `is_system` | `BOOLEAN` | `DEFAULT true`. Impide eliminar roles núcleo del sistema. |
 | `is_active` | `BOOLEAN` | `DEFAULT true`. |
@@ -239,10 +238,8 @@ Integrados dentro del mismo `/aula-virtual` (`/aula-virtual/{telematica,aduanas,
 
 ---
 
-## 10. Dominio 8 — Biblioteca Escolar y Equipos Audiovisuales
+## 10. Dominio 8 — Equipos Audiovisuales
 
-- **`library_items`**: `id (UUID PK)`, `qr_code (TEXT UNIQUE NOT NULL)`, `title`, `author`, `item_type` (`book`, `technical_manual`, `thesis_project`, `reference`), `mencion_id (UUID NULLABLE FK)`, `total_copies (SMALLINT)`, `available_copies (SMALLINT)`, `cover_webp_url (TEXT)`, `is_active (BOOLEAN)`.
-- **`library_loans`**: `id (UUID PK)`, `library_item_id (FK)`, `borrower_user_id (FK -> users.id)`, `issued_by_user_id (FK -> users.id)`, `loaned_at (TIMESTAMPTZ)`, `due_date (DATE)`, `returned_at (TIMESTAMPTZ NULL)`, `status` (`active`, `overdue`, `returned`, `lost`), `deleted_at (TIMESTAMPTZ NULL)`.
 - **`audiovisual_resources`**: `id (UUID PK)`, `asset_qr_code (TEXT UNIQUE NOT NULL)`, `name` (ej. *Videobeam Epson #2*, *Laptop Aula 4*), `category` (`videobeam`, `laptop`, `audio`, `didactic_kit`), `condition_status` (`available`, `damaged`, `retired`).
 - **`audiovisual_reservations`**: `id (UUID PK)`, `resource_id (FK)`, `teacher_user_id (FK -> users.id)`, `reserved_date (DATE)`, `block_start (TIME)`, `block_end (TIME)`, `purpose (TEXT)`, `status` (`reserved`, `checked_out`, `returned`, `cancelled`), `deleted_at`. *(Restricción de no solapamiento horario mediante lock transaccional / `EXCLUDE USING gist` o RPC con `pg_advisory_xact_lock`).*
 
@@ -253,7 +250,7 @@ Integrados dentro del mismo `/aula-virtual` (`/aula-virtual/{telematica,aduanas,
 Sin Web Push ni Telegram Bot; todas las notificaciones operan exclusivamente dentro de la bandeja in-app y/o correo electrónico vía Edge Function:
 
 - **`notifications`**:
-  - `id (UUID PK)`, `recipient_user_id (FK -> users.id)`, `category` (`academic_grade`, `lms_task`, `library_due`, `pasantias`, `request_status`, `teacher_absence`, `sla_alert`, `early_risk`), `title`, `body`, `action_url`, `is_read (BOOLEAN DEFAULT false)`, `read_at (TIMESTAMPTZ NULL)`, `created_at (TIMESTAMPTZ DEFAULT now())`. *(Publicada en `supabase_realtime` filtrada por `recipient_user_id = (select current_internal_user_id())`)*.
+  - `id (UUID PK)`, `recipient_user_id (FK -> users.id)`, `category` (`academic_grade`, `lms_task`, `pasantias`, `request_status`, `teacher_absence`, `sla_alert`, `early_risk`), `title`, `body`, `action_url`, `is_read (BOOLEAN DEFAULT false)`, `read_at (TIMESTAMPTZ NULL)`, `created_at (TIMESTAMPTZ DEFAULT now())`. *(Publicada en `supabase_realtime` filtrada por `recipient_user_id = (select current_internal_user_id())`)*.
 - **`notification_email_logs`**:
   - `id (UUID PK)`, `notification_id (UUID NULLABLE FK)`, `recipient_email (TEXT)` *(institucional `@etcandresbello.org` o `recovery_email`)*, `provider` (`mailtrap`, `resend`), `template_code (TEXT)`, `status` (`queued`, `sent`, `failed`), `provider_message_id (TEXT)`, `created_at`.
 
@@ -278,13 +275,13 @@ Next.js nunca se conecta directamente a Neon; únicamente las **Supabase Edge Fu
 
 ## 13. Matriz Resumida de Políticas RLS por Rol Exclusivo
 
-| Dominio / Tabla | `estudiante` (Workspace) | `estudiante` (`provisional_cedula`) | `docente` | `coordinador_mencion` | `control_estudios` | `orientacion` | `coordinador_pasantias` | `biblioteca` | `direccion` |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`users` (propio) / `roles`** | Lectura propio | Lectura propio (limitado) | Lectura propio + alumnos asignados | Lectura mención | Lectura/Alta estudiantes y personal | Lectura básica estudiante | Lectura 6.º año | Lectura básica prestatarios | Total |
-| **`enrollments`, `moment_final_grades`** | Lectura propio | Lectura inscripción propia | Lectura/Escritura (su asignación + momento abierto) | Lectura su mención | Total (con auditoría) | Lectura básica académica | Lectura 6.º año | Sin acceso a notas | Total |
-| **`grade_audit_logs`** | Sin acceso | Sin acceso | Sin acceso | Lectura su mención | Lectura (inmutable) | Sin acceso | Sin acceso | Sin acceso | Lectura (inmutable) |
-| **`virtual_courses`, `mention_lab_*`** | Lectura/Entrega sus cursos | **Bloqueado** | CRUD sus cursos | Supervisión su mención | Lectura soporte | Sin acceso | Sin acceso | Sin acceso | Lectura |
-| **`orientation_records`, `followups`** | **Bloqueado** | **Bloqueado** | **Bloqueado** | **Bloqueado** | **Bloqueado** | **Total (Cifrado)** | **Bloqueado** | **Bloqueado** | **Total (Cifrado)** |
-| **`internship_*`** | Propio (6.º año) | **Bloqueado** | Lectura/Evaluación si es tutor | Lectura su mención (6.º) | Lectura actas finales | Sin acceso | **Total** | Sin acceso | Total |
-| **`library_*`, `audiovisual_*`** | Catálogo + préstamos propios | **Bloqueado** | Catálogo + reservas audiovisuales | Igual docente | Lectura solvencias | Igual docente | Igual docente | **Total** | Total |
-| **`analytics_*` (Neon vía Edge)** | **Bloqueado** | **Bloqueado** | **Bloqueado** | Indicadores de su mención | Reportes Secretaría/CDCE | Indicadores riesgo propios | Indicadores pasantías | Uso biblioteca | **Total BI** |
+| Dominio / Tabla | `estudiante` (Workspace) | `estudiante` (`provisional_cedula`) | `docente` | `coordinador_mencion` | `control_estudios` | `orientacion` | `coordinador_pasantias` | `direccion` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`users` (propio) / `roles`** | Lectura propio | Lectura propio (limitado) | Lectura propio + alumnos asignados | Lectura mención | Lectura/Alta estudiantes y personal | Lectura básica estudiante | Lectura 6.º año | Total |
+| **`enrollments`, `moment_final_grades`** | Lectura propio | Lectura inscripción propia | Lectura/Escritura (su asignación + momento abierto) | Lectura su mención | Total (con auditoría) | Lectura básica académica | Lectura 6.º año | Total |
+| **`grade_audit_logs`** | Sin acceso | Sin acceso | Sin acceso | Lectura su mención | Lectura (inmutable) | Sin acceso | Sin acceso | Lectura (inmutable) |
+| **`virtual_courses`, `mention_lab_*`** | Lectura/Entrega sus cursos | **Bloqueado** | CRUD sus cursos | Supervisión su mención | Lectura soporte | Sin acceso | Sin acceso | Lectura |
+| **`orientation_records`, `followups`** | **Bloqueado** | **Bloqueado** | **Bloqueado** | **Bloqueado** | **Bloqueado** | **Total (Cifrado)** | **Bloqueado** | **Total (Cifrado)** |
+| **`internship_*`** | Propio (6.º año) | **Bloqueado** | Lectura/Evaluación si es tutor | Lectura su mención (6.º) | Lectura actas finales | Sin acceso | **Total** | Total |
+| **`audiovisual_*`** | **Bloqueado** | **Bloqueado** | Reservas audiovisuales | Igual docente | Gestión y control | Igual docente | Igual docente | Total |
+| **`analytics_*` (Neon vía Edge)** | **Bloqueado** | **Bloqueado** | **Bloqueado** | Indicadores de su mención | Reportes Secretaría/CDCE | Indicadores riesgo propios | Indicadores pasantías | **Total BI** |

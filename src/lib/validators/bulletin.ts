@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAllowedInstitutionalStorageUrl } from "./student-portal";
 
 export const ANNOUNCEMENT_CATEGORIES = [
   "urgente",
@@ -366,9 +367,11 @@ export const upsertAnnouncementSchema = z.object({
   coverWebpUrl: z
     .string()
     .trim()
+    .max(512, "La dirección de la portada excede el límite permitido.")
     .url("La URL de portada no es válida.")
-    .refine((u) => u.startsWith("https://"), {
-      message: "La imagen de portada debe usar una conexión segura HTTPS.",
+    .refine(isAllowedInstitutionalStorageUrl, {
+      message:
+        "La imagen de portada debe estar alojada en el almacenamiento institucional autorizado.",
     })
     .nullable()
     .optional(),

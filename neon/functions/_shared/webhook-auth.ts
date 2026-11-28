@@ -16,29 +16,28 @@ function timingSafeEqualSecret(expected: string, provided: string): boolean {
 }
 
 /**
- * Valida la autenticidad de invocaciones internas hacia la Neon Function:
- * 1) Si `WORKFLOW_WEBHOOK_SECRET` está configurado, exige el header `x-siga-workflow-secret`.
- * 2) En desarrollo sin `WORKFLOW_WEBHOOK_SECRET`, exige que el payload incluya el
- *    `workflow_run_id` creado por el trigger en `workflows.workflow_runs`.
+ * Valida la autenticidad de invocaciones internas hacia la Neon Function.
+ * Fail-closed: exige `WORKFLOW_WEBHOOK_SECRET` configurado y coincidencia en
+ * tiempo constante contra el header `x-siga-workflow-secret`.
  */
 export function verifyWorkflowInvocationAuth(
   req: Request
 ): WorkflowInvocationAuthResult {
   const expectedWebhookSecret = process.env.WORKFLOW_WEBHOOK_SECRET?.trim();
-  if (expectedWebhookSecret) {
-    const providedWebhookSecret = req.headers
-      .get("x-siga-workflow-secret")
-      ?.trim();
-    if (!providedWebhookSecret) {
-      return { authorized: false, mode: "rejected" };
-    }
-
-    if (timingSafeEqualSecret(expectedWebhookSecret, providedWebhookSecret)) {
-      return { authorized: true, mode: "webhook_secret" };
-    }
-
+  if (!expectedWebhookSecret) {
     return { authorized: false, mode: "rejected" };
   }
 
-  return { authorized: true, mode: "run_token_required" };
+  const providedWebhookSecret = req.headers
+    .get("x-siga-workflow-secret")
+    ?.trim();
+  if (!providedWebhookSecret) {
+    return { authorized: false, mode: "rejected" };
+  }
+
+  if (timingSafeEqualSecret(expectedWebhookSecret, providedWebhookSecret)) {
+    return { authorized: true, mode: "webhook_secret" };
+  }
+
+  return { authorized: false, mode: "rejected" };
 }

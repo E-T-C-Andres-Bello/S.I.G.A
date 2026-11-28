@@ -24,7 +24,7 @@ import {
 } from "@/components/auth/SigaCredentialsFields";
 import { startGoogleWorkspaceOAuth } from "@/lib/auth/client";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { AtmosphericGradient } from "./AtmosphericGradient";
 import {
   CORE_HIGHLIGHT_ROWS,
@@ -423,13 +423,37 @@ export function SigaBaselineLanding() {
     window.setTimeout(() => setPillMorphing(false), 280);
   }, []);
 
-  /* Auto-avance de 5 segundos entre pestañas */
+  /* Auto-avance de 5 segundos entre pestañas (pausado en pestaña oculta o reduced-motion) */
   useEffect(() => {
     if (isAutoPlayPaused) return;
-    const timer = window.setTimeout(() => {
-      selectRole((activeRoleIdx + 1) % ROLE_MODULES.length);
-    }, 5000);
-    return () => window.clearTimeout(timer);
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
+    let timer: number | null = null;
+    const schedule = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = window.setTimeout(() => {
+        selectRole((activeRoleIdx + 1) % ROLE_MODULES.length);
+      }, 5000);
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        schedule();
+      } else if (timer !== null) {
+        window.clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    schedule();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [activeRoleIdx, isAutoPlayPaused, selectRole]);
 
   /* Inclinación 3D con el mouse */
@@ -658,7 +682,7 @@ export function SigaBaselineLanding() {
         >
           <div className="hidden lg:block lg:w-36" aria-hidden="true" />
           <p className="font-hero max-w-md text-[13.5px] leading-relaxed font-medium tracking-[0.005em] text-[#090d16] drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)] transition-colors dark:font-normal dark:text-slate-100 dark:drop-shadow-[0_1px_2px_rgba(2,6,23,0.75)]">
-            SIGA reúne notas, aulas virtuales, biblioteca, pasantías de 6.º año
+            SIGA reúne notas, aulas virtuales, pasantías de 6.º año
             y documentos académicos para la E.T.C. &ldquo;Andrés Bello&rdquo; en
             Puerto Ordaz.
           </p>

@@ -218,7 +218,7 @@ export const getAuthenticatedDashboardContext = cache(
 
     if (resolved.reason === "not_configured") {
       devWarn("dashboard:session", "Redirigiendo a /: auth no configurado");
-      redirect("/?auth_error=supabase_not_configured");
+      redirect("/?auth_error=auth_not_configured");
     }
 
     if (resolved.reason === "no_session") {

@@ -812,6 +812,7 @@ void main(){
 interface GLState {
   gl: WebGL2RenderingContext;
   prog: WebGLProgram;
+  buf: WebGLBuffer | null;
   tex: WebGLTexture;
   loc: Record<string, WebGLUniformLocation | null>;
   layers: number;
@@ -854,9 +855,9 @@ function createGL(canvas: HTMLCanvasElement): GLState | null {
   gl.attachShader(prog, fs);
   gl.bindAttribLocation(prog, 0, "aPos");
   gl.linkProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
     gl.deleteProgram(prog);
     return null;
   }
@@ -870,7 +871,11 @@ function createGL(canvas: HTMLCanvasElement): GLState | null {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const tex = gl.createTexture();
-  if (!tex) return null;
+  if (!tex) {
+    if (buf) gl.deleteBuffer(buf);
+    gl.deleteProgram(prog);
+    return null;
+  }
   const loc: Record<string, WebGLUniformLocation | null> = {};
   for (const n of [
     "uTex",
@@ -887,7 +892,7 @@ function createGL(canvas: HTMLCanvasElement): GLState | null {
   }
   const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
   (tex as unknown as { aniso: unknown }).aniso = aniso;
-  return { gl, prog, tex, loc, layers: 0, texW: 0 };
+  return { gl, prog, buf, tex, loc, layers: 0, texW: 0 };
 }
 
 function uploadCards(st: GLState, canvases: HTMLCanvasElement[]) {
@@ -1320,13 +1325,14 @@ export function SponsorWarpCarousel({
     const poseArr = new Float32Array(32);
     const glowArr = new Float32Array(24);
     const shapeArr = new Float32Array(24);
+    const baseGlowCols = list.map((c) => parseColor(c.glow || "#7fd0f0"));
 
     const draw = (now: number) => {
       if (disposed) return;
       const { bg, bgCss, glowOverride, warp: wrp } = propsRef.current;
-      const glowCols = list.map((c) =>
-        glowOverride ? glowOverride : parseColor(c.glow || "#7fd0f0")
-      );
+      const glowCols = glowOverride
+        ? baseGlowCols.map(() => glowOverride)
+        : baseGlowCols;
       const fill = (set: { pose: Pose; layer: number }[], off: number) => {
         set.forEach((s, i) => {
           const j = off + i;
@@ -1538,6 +1544,7 @@ export function SponsorWarpCarousel({
       canvas.removeEventListener("webglcontextrestored", onRestored);
       fonts?.removeEventListener?.("loadingdone", repaint);
       if (gls) {
+        if (gls.buf) gls.gl.deleteBuffer(gls.buf);
         gls.gl.deleteTexture(gls.tex);
         gls.gl.deleteProgram(gls.prog);
       }

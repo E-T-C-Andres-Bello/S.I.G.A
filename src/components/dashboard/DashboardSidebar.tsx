@@ -45,7 +45,6 @@ export const ROLE_HOME_PATH: Record<DashboardUserProfile["primaryRole"], string>
   control_estudios: "/control-estudios",
   orientacion: "/control-estudios/orientacion",
   coordinador_pasantias: "/pasantias",
-  biblioteca: "/biblioteca",
   direccion: "/analitica",
 };
 
@@ -56,7 +55,6 @@ export const ROLE_LABELS: Record<DashboardUserProfile["primaryRole"], string> = 
   control_estudios: "Control de Estudios",
   orientacion: "Orientación",
   coordinador_pasantias: "Coord. Pasantías",
-  biblioteca: "Biblioteca",
   direccion: "Dirección",
 };
 
@@ -184,7 +182,7 @@ function PrismaticCrystalGem({
 }
 
 export interface DashboardSidebarProps {
-  profile: DashboardUserProfile;
+  profile: Pick<DashboardUserProfile, "primaryRole" | "accessTier">;
   expanded?: boolean;
   onToggleExpand?: () => void;
   onNavigate?: () => void;
@@ -343,6 +341,17 @@ export function DashboardSidebar({
           label: "Control de Estudios",
           href: "/control-estudios",
           icon: ClipboardList,
+        });
+      }
+      if (
+        profile.primaryRole === "control_estudios" ||
+        profile.primaryRole === "direccion"
+      ) {
+        items.push({
+          id: "control-estudios-tramites",
+          label: "Trámites y Constancias",
+          href: "/control-estudios/tramites",
+          icon: FileText,
         });
       }
     }
@@ -660,10 +669,18 @@ export function DashboardSidebar({
 
           {navItems.map((item) => {
             const Icon = item.icon;
+            const hasMoreSpecificSibling = navItems.some(
+              (other) =>
+                other.href !== item.href &&
+                other.href.startsWith(`${item.href}/`) &&
+                (pathname === other.href || pathname.startsWith(`${other.href}/`))
+            );
             const isActive =
               item.href === homeHref
                 ? pathname === item.href
-                : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                : !hasMoreSpecificSibling &&
+                  (pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`));
             const isHovered = hoveredNavId === item.id;
 
             return expanded ? (

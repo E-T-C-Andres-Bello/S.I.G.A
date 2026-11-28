@@ -53,6 +53,10 @@ function getWorkflowPool(): pg.Pool {
     max: 5,
     idleTimeoutMillis: 15_000,
     connectionTimeoutMillis: 10_000,
+    statement_timeout: 15_000,
+  });
+  pool.on("error", (err) => {
+    console.error("[bulletinnotify] Idle pool error:", err.message);
   });
   attachDatabasePool(pool);
   cachedPool = pool;
@@ -619,12 +623,7 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   if (req.method === "GET") {
-    return jsonResponse({
-      ok: true,
-      service: "siga-bulletin-publish-email",
-      workflow_code: WORKFLOW_CODE,
-      sender: SENDER_EMAIL,
-    });
+    return jsonResponse({ ok: true });
   }
 
   if (req.method !== "POST") {
@@ -952,6 +951,7 @@ async function handleRequest(req: Request): Promise<Response> {
         method: "POST",
         headers: n8nHeaders,
         body: JSON.stringify(n8nPayload),
+        redirect: "error",
         signal: AbortSignal.timeout(25_000),
       });
     } catch (err) {
@@ -997,11 +997,13 @@ async function handleRequest(req: Request): Promise<Response> {
         ? "bulletin_publish_institution_v1"
         : "bulletin_publish_mention_v1";
 
-    // Registrar trazabilidad en `public.notification_email_logs`
-    await withServiceClient(async (client) => {
-      for (let idx = 0; idx < recipients.length; idx += 1) {
-        const recipient = recipients[idx];
-        const providerMsgId = messageIds[idx] ?? messageIds[0] ?? null;
+    // Registrar trazabilidad en lote único (`unnest`) en `public.notification_email_logs`
+    if (recipients.length > 0) {
+      const recipientEmails = recipients.map((r) => r.email);
+      const recipientMsgIds = recipients.map(
+        (_, idx) => messageIds[idx] ?? messageIds[0] ?? null
+      );
+      await withServiceClient(async (client) => {
         await client.query(
           `INSERT INTO public.notification_email_logs (
              notification_id,
@@ -1011,16 +1013,17 @@ async function handleRequest(req: Request): Promise<Response> {
              status,
              provider_message_id
            )
-           VALUES (NULL, $1::text, 'mailtrap', $2::text, $3::text, $4::text)`,
+           SELECT NULL, r.email, 'mailtrap', $2::text, $3::text, r.msg_id
+             FROM unnest($1::text[], $4::text[]) AS r(email, msg_id)`,
           [
-            recipient.email,
+            recipientEmails,
             templateCode,
             okDelivery ? "sent" : "failed",
-            providerMsgId,
+            recipientMsgIds,
           ]
         );
-      }
-    });
+      });
+    }
 
     const finalStatus: "completed" | "partial" | "failed" = okDelivery
       ? sentCount >= recipients.length

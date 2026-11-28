@@ -40,7 +40,6 @@ VALUES
   ('docente', 'Docente', 'Profesor de aula, laboratorio y tutor académico de pasantías.', 20, true, true, true),
   ('coordinador_mencion', 'Coordinación de Mención', 'Supervisión académica y operativa acotada a una mención técnica específica.', 40, true, true, true),
   ('coordinador_pasantias', 'Coordinación de Pasantías', 'Vinculación con empresas receptoras, matchmaking IA y evaluación de 6.º año.', 45, true, true, true),
-  ('biblioteca', 'Administración de Biblioteca', 'Inventario QR, préstamos domiciliarios, solvencias y agenda audiovisual.', 45, true, true, true),
   ('orientacion', 'Orientación y Psicopedagogía', 'Expediente confidencial cifrado, actas de compromiso y seguimiento psicosocial.', 50, true, true, true),
   ('control_estudios', 'Control de Estudios y Secretaría', 'Periodos, mallas MPPE, inscripción OCR, materias pendientes, auditoría y emisión PDF/QR.', 60, true, true, true),
   ('direccion', 'Dirección / Supervisión', 'Gestión institucional, analítica BI, auditoría inmutable y administración RBAC multi-rol.', 90, true, true, true)
@@ -61,7 +60,6 @@ VALUES
   ('attendance.sync_offline', 'asistencia', 'Sincronizar pases de asistencia desde PWA Offline-First y QR.'),
   ('orientation.read_confidential', 'orientacion', 'Acceder al expediente confidencial psicopedagógico bajo RLS estricto.'),
   ('pasantias.manage_companies', 'pasantias', 'Administrar CRM de empresas de Ciudad Guayana, matchmaking y Magic Links.'),
-  ('library.manage_inventory', 'biblioteca', 'Gestionar catálogo bibliográfico QR, préstamos, solvencias y reservas audiovisuales.'),
   ('analytics.view_institutional', 'analitica', 'Consultar tableros BI, Radar SLA, materias filtro, deserción IA y reportes CDCE.'),
   ('rbac.assign_roles', 'administracion', 'Asignar o revocar roles institucionales en la tabla user_roles.')
 ON CONFLICT (code) DO UPDATE
@@ -76,7 +74,6 @@ SELECT r.id, p.id
     OR (r.code = 'docente' AND p.code IN ('lms.participate', 'menciones.use_labs', 'grades.write_open_moment', 'attendance.sync_offline'))
     OR (r.code = 'coordinador_mencion' AND p.code IN ('menciones.use_labs', 'analytics.view_institutional'))
     OR (r.code = 'coordinador_pasantias' AND p.code IN ('pasantias.manage_companies', 'analytics.view_institutional'))
-    OR (r.code = 'biblioteca' AND p.code IN ('library.manage_inventory'))
     OR (r.code = 'orientacion' AND p.code IN ('orientation.read_confidential', 'analytics.view_institutional'))
     OR (r.code = 'control_estudios' AND p.code IN ('grades.write_open_moment', 'grades.reopen_closed_moment', 'analytics.view_institutional'))
     OR (r.code = 'direccion')
@@ -332,3 +329,36 @@ ON CONFLICT (id) DO UPDATE
   SET public = EXCLUDED.public,
       file_size_limit = EXCLUDED.file_size_limit,
       allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- Aranceles institucionales iniciales por tipo de trámite (editables desde Control de Estudios / Dirección)
+INSERT INTO public.tramite_fee_configs (request_type, amount_bs, is_active, notes)
+VALUES
+  ('constancia_estudio', 500.00, true, 'Arancel administrativo para emisión de constancia de estudio.'),
+  ('constancia_inscripcion', 500.00, true, 'Arancel administrativo para emisión de constancia de inscripción.'),
+  ('solvencia', 500.00, true, 'Arancel administrativo para emisión de solvencia institucional.'),
+  ('revision_notas', 0.00, true, 'Trámite académico exento de arancel.'),
+  ('activacion_workspace', 0.00, true, 'Activación de cuenta institucional sin costo.')
+ON CONFLICT (request_type) DO NOTHING;
+
+-- Configuración inicial de canales de pago institucionales (sin PII real; editable en panel)
+INSERT INTO public.institution_payment_settings (
+  id,
+  pago_movil_bank,
+  pago_movil_phone,
+  pago_movil_rif_or_ci,
+  account_holder_name,
+  transfer_account_number,
+  cashier_instructions,
+  allow_exoneration_request
+)
+VALUES (
+  1,
+  NULL,
+  NULL,
+  NULL,
+  'E.T.C. "Andrés Bello" — Administración / Control de Estudios',
+  NULL,
+  'También puedes cancelar presencialmente en la taquilla de Control de Estudios (lunes a viernes en horario escolar) indicando el código de tu solicitud.',
+  true
+)
+ON CONFLICT (id) DO NOTHING;

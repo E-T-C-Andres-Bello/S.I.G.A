@@ -125,13 +125,27 @@ export type ParsedIdentifier = z.infer<typeof parsedIdentifierSchema>;
 export type LoginCredentialsInput = z.infer<typeof loginCredentialsSchema>;
 
 /**
- * Valida rutas de retorno internas para prevenir redirecciones abiertas (`//evil.com`).
+ * Valida rutas de retorno internas para prevenir redirecciones abiertas
+ * (`//evil.com`, `/\evil.com`, caracteres de control).
  */
 export function sanitizeInternalNextPath(nextPath: string | null | undefined): string | null {
   if (!nextPath) return null;
   const trimmed = nextPath.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+  if (
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\u0000-\u001F\u007F]/.test(trimmed)
+  ) {
     return null;
   }
-  return trimmed;
+  try {
+    const parsed = new URL(trimmed, "https://internal.invalid");
+    if (parsed.origin !== "https://internal.invalid") {
+      return null;
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
 }

@@ -1,5 +1,6 @@
 import { Files } from "files-sdk";
 import { neon } from "files-sdk/neon";
+import { TRAMITE_RECEIPT_KEY_REGEX } from "@/lib/validators/tramites-aranceles";
 
 if (typeof window !== "undefined") {
   throw new Error("neon-storage.ts solo puede ejecutarse en el servidor.");
@@ -149,6 +150,95 @@ export async function uploadAnnouncementCoverToNeonStorage(params: {
     return {
       ok: false,
       message: "No se pudo guardar la imagen de portada en este momento.",
+    };
+  }
+}
+
+/**
+ * Sube una captura privada `.webp` de comprobante de pago al bucket privado
+ * `uploads` de Neon Object Storage bajo `tramites-receipts/<internalUserId>/<receiptId>.webp`.
+ */
+export async function uploadTramiteReceiptToNeonStorage(params: {
+  internalUserId: string;
+  receiptId: string;
+  bytes: Buffer;
+  contentType: string;
+}): Promise<{ ok: true; receiptKey: string } | { ok: false; message: string }> {
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      message:
+        "El servicio de carga de comprobantes no está habilitado en este entorno. Puedes enviar tu solicitud indicando el banco, referencia y fecha de pago.",
+    };
+  }
+
+  const key = `tramites-receipts/${params.internalUserId}/${params.receiptId}.webp`;
+  if (!TRAMITE_RECEIPT_KEY_REGEX.test(key)) {
+    return {
+      ok: false,
+      message: "No se pudo generar un identificador válido para el comprobante.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.upload(key, params.bytes, {
+      contentType: params.contentType,
+    });
+    return { ok: true, receiptKey: key };
+  } catch (error) {
+    console.error("[neon-storage] Error subiendo comprobante de trámite:", error);
+    return {
+      ok: false,
+      message:
+        "No se pudo guardar el comprobante en este momento. Puedes continuar registrando el número de referencia bancaria.",
+    };
+  }
+}
+
+/**
+ * Descarga los bytes de un comprobante de pago privado desde el bucket `uploads`.
+ * Debe invocarse únicamente después de verificar la autorización del usuario vía RLS.
+ */
+export async function downloadTramiteReceiptFromNeonStorage(
+  receiptKey: string
+): Promise<
+  | { ok: true; bytes: Buffer; contentType: string }
+  | { ok: false; status: number; message: string }
+> {
+  if (!TRAMITE_RECEIPT_KEY_REGEX.test(receiptKey)) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Identificador de comprobante inválido.",
+    };
+  }
+
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      message: "El servicio de comprobantes no está disponible temporalmente.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    const stored = await files.download(receiptKey);
+    const arrayBuffer = await stored.arrayBuffer();
+    return {
+      ok: true,
+      bytes: Buffer.from(arrayBuffer),
+      contentType: stored.contentType || "image/webp",
+    };
+  } catch (error) {
+    console.error("[neon-storage] Error descargando comprobante:", error);
+    return {
+      ok: false,
+      status: 404,
+      message: "No se encontró el archivo del comprobante solicitado.",
     };
   }
 }

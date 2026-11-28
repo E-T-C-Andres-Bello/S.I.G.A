@@ -230,7 +230,7 @@ export function ProvisionalStudentOnboardingView({
               ficha de inscripción, registrar un correo de recuperación y
               solicitar la activación. Al vincular tu correo institucional de
               Google Workspace desbloquearás notas, simulador, horario, Carnet
-              QR, Aula Virtual, Tutor IA, menciones y biblioteca.
+              QR, Aula Virtual, Tutor IA, menciones y trámites escolares.
             </p>
           </div>
 

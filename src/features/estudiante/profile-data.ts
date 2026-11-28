@@ -118,51 +118,69 @@ export async function getStudentProfilePageData(
     withUserDb(
       { authUserId: profile.authUserId, email: profile.authEmail },
       async (client) => {
-        const userMeta = await querySingleRow<UserMetaRow>(
+        const combined = await querySingleRow<{
+          user_meta_json: UserMetaRow | null;
+          enrollment_json: EnrollmentProfileRow | null;
+          audits_json: AuditLogRow[] | null;
+        }>(
           client,
-          `SELECT workspace_verified_at, phone, recovery_email, avatar_webp_url
-             FROM public.users
-            WHERE id = $1::uuid
-            LIMIT 1`,
-          [profile.internalUserId]
-        );
-        const enrollmentsRes = await client.query<EnrollmentProfileRow>(
-          `SELECT e.id,
-                  e.grade_year,
-                  e.enrollment_status,
-                  e.emergency_contact_name,
-                  e.emergency_contact_cedula,
-                  e.emergency_contact_phone,
-                  e.emergency_contact_relationship,
-                  s.section_letter,
-                  m.code AS mencion_code,
-                  m.name AS mencion_name,
-                  m.specialty AS mencion_specialty,
-                  sy.code AS school_year_code,
-                  sy.name AS school_year_name,
-                  sy.is_current AS school_year_is_current
-             FROM public.enrollments e
-             JOIN public.school_years sy ON sy.id = e.school_year_id
-             LEFT JOIN public.sections s ON s.id = e.section_id
-             LEFT JOIN public.menciones m ON m.id = e.mencion_id
-            WHERE e.student_user_id = $1::uuid
-              AND e.deleted_at IS NULL
-            ORDER BY sy.is_current DESC, e.created_at DESC`,
-          [profile.internalUserId]
-        );
-        const auditRes = await client.query<AuditLogRow>(
-          `SELECT id, action, changed_fields, created_at
-             FROM public.profile_audit_logs
-            WHERE user_id = $1::uuid
-            ORDER BY created_at DESC
-            LIMIT 5`,
+          `SELECT
+             (
+               SELECT row_to_json(u_row)
+                 FROM (
+                   SELECT workspace_verified_at, phone, recovery_email, avatar_webp_url
+                     FROM public.users
+                    WHERE id = $1::uuid
+                    LIMIT 1
+                 ) u_row
+             ) AS user_meta_json,
+             (
+               SELECT row_to_json(enr_row)
+                 FROM (
+                   SELECT e.id,
+                          e.grade_year,
+                          e.enrollment_status,
+                          e.emergency_contact_name,
+                          e.emergency_contact_cedula,
+                          e.emergency_contact_phone,
+                          e.emergency_contact_relationship,
+                          s.section_letter,
+                          m.code AS mencion_code,
+                          m.name AS mencion_name,
+                          m.specialty AS mencion_specialty,
+                          sy.code AS school_year_code,
+                          sy.name AS school_year_name,
+                          sy.is_current AS school_year_is_current
+                     FROM public.enrollments e
+                     JOIN public.school_years sy ON sy.id = e.school_year_id
+                     LEFT JOIN public.sections s ON s.id = e.section_id
+                     LEFT JOIN public.menciones m ON m.id = e.mencion_id
+                    WHERE e.student_user_id = $1::uuid
+                      AND e.deleted_at IS NULL
+                    ORDER BY sy.is_current DESC, e.created_at DESC
+                    LIMIT 1
+                 ) enr_row
+             ) AS enrollment_json,
+             COALESCE(
+               (
+                 SELECT json_agg(aud_row)
+                   FROM (
+                     SELECT id, action, changed_fields, created_at
+                       FROM public.profile_audit_logs
+                      WHERE user_id = $1::uuid
+                      ORDER BY created_at DESC
+                      LIMIT 5
+                   ) aud_row
+               ),
+               '[]'::json
+             ) AS audits_json`,
           [profile.internalUserId]
         );
 
         return {
-          userMeta,
-          enrollments: enrollmentsRes.rows,
-          audits: auditRes.rows,
+          userMeta: combined?.user_meta_json ?? null,
+          enrollments: combined?.enrollment_json ? [combined.enrollment_json] : [],
+          audits: combined?.audits_json ?? [],
         };
       }
     ),

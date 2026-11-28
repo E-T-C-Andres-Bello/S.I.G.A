@@ -16,7 +16,6 @@ export type InstitutionalRoleCode =
   | "orientacion"
   | "coordinador_pasantias"
   | "coordinador_mencion"
-  | "biblioteca"
   | "docente"
   | "estudiante";
 
@@ -26,7 +25,6 @@ const ROLE_HOME_ROUTES: Record<InstitutionalRoleCode, string> = {
   orientacion: "/control-estudios/orientacion",
   coordinador_pasantias: "/pasantias",
   coordinador_mencion: "/docente",
-  biblioteca: "/biblioteca",
   docente: "/docente",
   estudiante: "/estudiante",
 };
@@ -213,8 +211,12 @@ export async function verifyPreEnrolledAccess(params: {
         matchedUser = upgradedUser;
       }
 
-      // Primer ingreso Workspace de un alumno o docente ya pre-inscrito por email institucional
-      if (!matchedUser && isInstitutionalEmail(normalizedEmail)) {
+      // Primer ingreso Workspace (exclusivo Google OAuth) de un usuario pre-inscrito por correo institucional
+      if (
+        !matchedUser &&
+        params.loginMethod === "google_oauth" &&
+        isInstitutionalEmail(normalizedEmail)
+      ) {
         const byInstitutionalEmail = await querySingleRow<InternalUserRow>(
           client,
           `SELECT id, auth_user_id, institutional_email, access_tier, is_active, deleted_at

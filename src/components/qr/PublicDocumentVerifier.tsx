@@ -27,8 +27,22 @@ export interface PublicVerificationResult {
   document_type?: string;
   issued_at?: string;
   revoked_at?: string | null;
+  revocation_reason?: string | null;
   metadata?: Record<string, unknown>;
 }
+
+const VERIFIER_METADATA_LABELS: Record<string, string> = {
+  estudiante: "Estudiante",
+  institucion: "Institución",
+  codigo_dea: "Código DEA",
+  periodo_escolar: "Período escolar",
+  anio_escolar: "Año escolar",
+  mencion: "Mención técnica",
+  seccion: "Sección",
+  referencia_tramite: "Referencia",
+  origen_emision: "Origen de emisión",
+  observacion_oficial: "Observación oficial",
+};
 
 export interface PublicDocumentVerifierProps {
   initialCode?: string;
@@ -228,8 +242,9 @@ export function PublicDocumentVerifier({
                   </div>
                   {metadataEntries.map(([key, value]) => (
                     <div key={key}>
-                      <span className="block text-[11px] text-muted-foreground capitalize">
-                        {key.replaceAll("_", " ")}
+                      <span className="block text-[11px] text-muted-foreground">
+                        {VERIFIER_METADATA_LABELS[key] ??
+                          key.replaceAll("_", " ")}
                       </span>
                       <span className="font-medium">{String(value)}</span>
                     </div>
@@ -250,10 +265,17 @@ export function PublicDocumentVerifier({
                   {result.status === "revoked" ? "Revocado" : "No válido"}
                 </Badge>
               </AlertTitle>
-              <AlertDescription className="mt-1">
-                {result.status === "revoked"
-                  ? `Este documento (${result.verification_code ?? ""}) fue anulado por Control de Estudios el ${formatCaracasDateTime(result.revoked_at ?? undefined)}.`
-                  : "El código ingresado no corresponde a ningún documento oficial emitido en S.I.G.A."}
+              <AlertDescription className="mt-1 flex flex-col gap-1">
+                <span>
+                  {result.status === "revoked"
+                    ? `Este documento (${result.verification_code ?? ""}) fue anulado por Control de Estudios el ${formatCaracasDateTime(result.revoked_at ?? undefined)}.`
+                    : "El código ingresado no corresponde a ningún documento oficial emitido en S.I.G.A."}
+                </span>
+                {result.status === "revoked" && result.revocation_reason ? (
+                  <span className="text-xs opacity-90">
+                    Motivo registrado: {result.revocation_reason}
+                  </span>
+                ) : null}
               </AlertDescription>
             </Alert>
           )

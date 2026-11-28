@@ -1,7 +1,6 @@
 export const NOTIFICATION_CATEGORIES = [
   "academic_grade",
   "lms_task",
-  "library_due",
   "pasantias",
   "request_status",
   "teacher_absence",
@@ -56,14 +55,6 @@ export const NOTIFICATION_CATEGORY_META: Record<
       "border-primary/35 bg-primary/12 text-primary",
     iconBgTone:
       "bg-primary/14 text-primary",
-  },
-  library_due: {
-    id: "library_due",
-    label: "Biblioteca",
-    badgeTone:
-      "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300",
-    iconBgTone:
-      "bg-amber-500/15 text-amber-700 dark:bg-amber-400/18 dark:text-amber-300",
   },
   pasantias: {
     id: "pasantias",

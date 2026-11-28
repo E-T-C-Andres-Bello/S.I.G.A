@@ -596,14 +596,27 @@ export function AulaVirtualParticleHero({
 
     const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER_SOURCE);
     const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SOURCE);
-    if (!vs || !fs) return;
+    if (!vs || !fs) {
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+      return;
+    }
 
     const program = gl.createProgram();
-    if (!program) return;
+    if (!program) {
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return;
+    }
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      gl.deleteProgram(program);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      return;
+    }
 
     gl.useProgram(program);
 
@@ -748,15 +761,21 @@ export function AulaVirtualParticleHero({
     ro.observe(stage);
 
     let tabVisible = document.visibilityState === "visible";
+    const prefersReducedMotion =
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
     const loop = (now: number) => {
       rafId = 0;
-      if (cancelled || !isVisible || !tabVisible) return;
+      if (cancelled || !isVisible || !tabVisible || prefersReducedMotion) return;
       drawFrame(now);
       rafId = window.requestAnimationFrame(loop);
     };
 
     const requestRender = () => {
+      if (prefersReducedMotion) {
+        drawFrame(t0 + 1500);
+        return;
+      }
       if (!cancelled && isVisible && tabVisible && rafId === 0) {
         rafId = window.requestAnimationFrame(loop);
       }

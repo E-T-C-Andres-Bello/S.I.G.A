@@ -20,7 +20,7 @@ Para reducir al mínimo la superficie de ataque, simplificar el despliegue y evi
 3. **Supabase Edge Functions como perímetro de confianza único:**  
    Toda comunicación hacia **Neon** (respaldo activo, *branching* por cierre de lapso, consultas de analítica pesada y *sandboxes* de Telemática) ocurre exclusivamente dentro de **Supabase Edge Functions** (entorno Deno aislado), las cuales leen los secretos desde **Supabase Edge Function Secrets** (`supabase secrets`) y exigen un **JWT válido** emitido por Supabase Auth.
 4. **Supabase sigue siendo la Fuente Única de Verdad (OLTP):**  
-   La aplicación escolar nunca escribe simultáneamente desde el cliente en dos bases de datos. Todo registro operativo (asistencia, calificaciones, inscripciones, citaciones, préstamos de biblioteca) nace en Supabase bajo *Row Level Security* (RLS) y se sincroniza hacia Neon de forma controlada y verificable.
+   La aplicación escolar nunca escribe simultáneamente desde el cliente en dos bases de datos. Todo registro operativo (asistencia, calificaciones, inscripciones, citaciones, trámites estudiantiles) nace en Supabase bajo *Row Level Security* (RLS) y se sincroniza hacia Neon de forma controlada y verificable.
 
 ---
 

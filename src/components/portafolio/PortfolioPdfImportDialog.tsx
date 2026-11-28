@@ -41,27 +41,34 @@ async function extractSelectableTextFromPdf(file: File): Promise<string> {
     throw new Error("El archivo seleccionado no es un documento PDF válido.");
   }
 
-  // Carga diferida en cliente: 0 KB en el bundle inicial de la página
+  // Carga diferida en cliente: 0 KB en el bundle inicial de la página (worker mismo origen)
   const pdfjs = await import("pdfjs-dist");
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+      "pdfjs-dist/build/pdf.worker.min.mjs",
+      import.meta.url
+    ).toString();
   }
 
   const loadingTask = pdfjs.getDocument({ data: buffer });
-  const pdfDoc = await loadingTask.promise;
-  const maxPages = Math.min(pdfDoc.numPages, 5);
-  const pageTexts: string[] = [];
+  try {
+    const pdfDoc = await loadingTask.promise;
+    const maxPages = Math.min(pdfDoc.numPages, 5);
+    const pageTexts: string[] = [];
 
-  for (let p = 1; p <= maxPages; p += 1) {
-    const page = await pdfDoc.getPage(p);
-    const content = await page.getTextContent();
-    const strings = content.items
-      .map((item) => ("str" in item ? item.str : ""))
-      .filter(Boolean);
-    pageTexts.push(strings.join(" "));
+    for (let p = 1; p <= maxPages; p += 1) {
+      const page = await pdfDoc.getPage(p);
+      const content = await page.getTextContent();
+      const strings = content.items
+        .map((item) => ("str" in item ? item.str : ""))
+        .filter(Boolean);
+      pageTexts.push(strings.join(" "));
+    }
+
+    return pageTexts.join("\n\n").replace(/\s+/g, " ").trim();
+  } finally {
+    await loadingTask.destroy().catch(() => {});
   }
-
-  return pageTexts.join("\n\n").replace(/\s+/g, " ").trim();
 }
 
 export function PortfolioPdfImportDialog({

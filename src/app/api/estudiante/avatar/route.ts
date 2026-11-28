@@ -1,7 +1,9 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
+import { isAuthConfigured } from "@/lib/auth/server";
 import { callNeonRpcScalar, withUserDb } from "@/lib/db/neon";
+import { enforceRateLimit } from "@/lib/security/rate-limit";
 import {
   deleteStudentAvatarFromNeonStorage,
   uploadStudentAvatarToNeonStorage,
@@ -11,6 +13,14 @@ export const runtime = "nodejs";
 
 const MAX_AVATAR_BYTES = 512 * 1024;
 
+function isValidWebpBuffer(bytes: Buffer): boolean {
+  if (bytes.length < 12) return false;
+  return (
+    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP"
+  );
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   if (!isAuthConfigured()) {
     return NextResponse.json(
@@ -19,11 +29,31 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const session = await getServerAuthSession();
-  if (!session) {
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
     return NextResponse.json(
-      { ok: false, message: "Tu sesión institucional expiró." },
-      { status: 401 }
+      { ok: false, message: "Tu sesión institucional expiró o no se encuentra activa." },
+      { status: resolved.reason === "no_session" ? 401 : 403 }
+    );
+  }
+  const { profile } = resolved;
+  if (profile.accessTier === "suspended") {
+    return NextResponse.json(
+      { ok: false, message: "Tu cuenta institucional se encuentra suspendida." },
+      { status: 403 }
+    );
+  }
+
+  const rate = await enforceRateLimit({
+    namespace: "student_avatar_upload",
+    clientKey: profile.internalUserId,
+    limit: 10,
+    windowMs: 10 * 60_000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { ok: false, message: "Demasiados intentos de cambio de foto. Espera unos minutos." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
     );
   }
 
@@ -60,8 +90,15 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());
+  if (!isValidWebpBuffer(bytes)) {
+    return NextResponse.json(
+      { ok: false, message: "El archivo no corresponde a una imagen WebP válida." },
+      { status: 400 }
+    );
+  }
+
   const uploadResult = await uploadStudentAvatarToNeonStorage({
-    authUserId: session.authUserId,
+    authUserId: profile.authUserId,
     bytes,
     contentType: "image/webp",
   });
@@ -75,7 +112,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   try {
     await withUserDb(
-      { authUserId: session.authUserId, email: session.email },
+      { authUserId: profile.authUserId, email: profile.authEmail },
       (client) =>
         callNeonRpcScalar(client, "siga_actualizar_avatar_estudiante", {
           p_avatar_webp_url: uploadResult.publicUrl,
@@ -109,24 +146,31 @@ export async function DELETE(): Promise<NextResponse> {
     );
   }
 
-  const session = await getServerAuthSession();
-  if (!session) {
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
     return NextResponse.json(
-      { ok: false, message: "Tu sesión institucional expiró." },
-      { status: 401 }
+      { ok: false, message: "Tu sesión institucional expiró o no se encuentra activa." },
+      { status: resolved.reason === "no_session" ? 401 : 403 }
+    );
+  }
+  const { profile } = resolved;
+  if (profile.accessTier === "suspended") {
+    return NextResponse.json(
+      { ok: false, message: "Tu cuenta institucional se encuentra suspendida." },
+      { status: 403 }
     );
   }
 
-  await deleteStudentAvatarFromNeonStorage(session.authUserId);
-
   try {
     await withUserDb(
-      { authUserId: session.authUserId, email: session.email },
+      { authUserId: profile.authUserId, email: profile.authEmail },
       (client) =>
         callNeonRpcScalar(client, "siga_actualizar_avatar_estudiante", {
           p_avatar_webp_url: null,
         })
     );
+
+    await deleteStudentAvatarFromNeonStorage(profile.authUserId);
 
     revalidatePath("/estudiante/perfil");
     revalidatePath("/estudiante/carnet");
