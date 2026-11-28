@@ -86,6 +86,29 @@ npm run db:migrate
 node scripts/db/neon-migrate.mjs --self-test
 ```
 
+### Limpiar todos los datos conservando los usuarios
+
+Para vaciar los datos operativos, académicos, de auditoría y workflows de tu rama Neon **sin perder los usuarios, sus credenciales ni sus roles**:
+
+```bash
+# 1. Simulación segura (solo lectura — muestra tablas preservadas y conteos a eliminar)
+npm run db:reset-data
+
+# 2. Ejecutar limpieza (pide confirmar escribiendo el nombre exacto de la BD)
+npm run db:reset-data -- --execute
+
+# Opcional: limpiar también sesiones activas de Better Auth
+npm run db:reset-data -- --execute --clear-sessions
+
+# Opcional: recargar después catálogos MPPE y aranceles base sin tocar usuarios
+npm run db:seed
+
+# Opcional (solo rama development): recargar todos los datos de prueba reutilizando tus usuarios existentes
+npm run db:seed -- neon/seed/dev_full_neon.local.sql
+```
+
+> El script utiliza una única transacción con `TRUNCATE ... RESTART IDENTITY RESTRICT` (sin `CASCADE`), por lo que PostgreSQL impide cualquier borrado accidental sobre `auth_user`, `auth_account`, `auth_passkey`, `users`, `user_roles`, `roles`, `permissions`, `role_permissions`, `menciones` y `siga_internal.schema_migrations`.
+
 ### Crear una migración nueva (regla obligatoria)
 1. Crea un archivo nuevo en `neon/migrations/` siguiendo el siguiente número secuencial, por ejemplo:
    `neon/migrations/00016_mi_nueva_tabla.sql`
