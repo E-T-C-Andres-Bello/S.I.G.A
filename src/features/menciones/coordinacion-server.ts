@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
 import { assertAuthorizedRole } from "@/lib/auth/rbac";
 import { getCachedAcademicCatalog } from "@/lib/db/catalog-cache";
@@ -224,12 +225,12 @@ export async function getMencionCoordinationData(
     };
   }
 
-  return withUserDb(
-    { authUserId: profile.authUserId, email: profile.authEmail },
-    async (client) => {
-      const payload = await querySingleRow<ConsolidatedCoordinationPayload>(
-        client,
-        `WITH active_sy AS (
+  const fetchCachedCoordination = unstable_cache(
+    async (authUserId: string, email: string | null, mencionId: string) =>
+      withUserDb({ authUserId, email }, async (client) => {
+        const payload = await querySingleRow<ConsolidatedCoordinationPayload>(
+          client,
+          `WITH active_sy AS (
            SELECT id, name
              FROM public.school_years
             ORDER BY is_current DESC, start_date DESC
@@ -390,7 +391,7 @@ export async function getMencionCoordinationData(
              ),
              '[]'::json
            ) AS diary_json`,
-        [selectedMencion.id]
+        [mencionId]
       );
 
       const rawSections = payload?.sections_json ?? [];
@@ -505,6 +506,14 @@ export async function getMencionCoordinationData(
           diaryIncidents,
         },
       };
-    }
+    }),
+    ["siga-mencion-coordinacion-v1", profile.authUserId, selectedMencion.id],
+    { revalidate: 45, tags: ["mencion-coordinacion"] }
+  );
+
+  return fetchCachedCoordination(
+    profile.authUserId,
+    profile.authEmail,
+    selectedMencion.id
   );
 }

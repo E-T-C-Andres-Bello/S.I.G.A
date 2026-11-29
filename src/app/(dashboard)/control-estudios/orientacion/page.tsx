@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
-import { RoleGenericDashboardView } from "@/components/dashboard/RoleGenericDashboardView";
+import { OrientacionDashboardView } from "@/components/orientacion/OrientacionDashboardView";
+import { getOrientacionDashboardData } from "@/features/orientacion/server";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
 import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 
@@ -9,28 +10,13 @@ export const metadata: Metadata = {
   title: 'Orientación y Bienestar · S.I.G.A. — E.T.C. "Andrés Bello"',
 };
 
-function getCaracasTimeContext(): { todayIso: string; greeting: string } {
-  const now = new Date();
-  const dateFormatter = new Intl.DateTimeFormat("en-CA", {
+function getCaracasTodayIso(): string {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Caracas",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  });
-  const hourFormatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Caracas",
-    hour: "numeric",
-    hour12: false,
-  });
-
-  const hour = Number(hourFormatter.format(now));
-  const greeting =
-    hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
-
-  return {
-    todayIso: dateFormatter.format(now),
-    greeting,
-  };
+  }).format(new Date());
 }
 
 export default async function OrientacionHomePage() {
@@ -39,18 +25,25 @@ export default async function OrientacionHomePage() {
     !canRoleAccessDashboardPath(
       profile.primaryRole,
       "/control-estudios/orientacion"
-    )
+    ) ||
+    profile.accessTier !== "verified_workspace"
   ) {
     redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
   }
-  const { todayIso, greeting } = getCaracasTimeContext();
+
+  const res = await getOrientacionDashboardData(profile);
+  if (!res.ok) {
+    return (
+      <div className="siga-glass-surface mx-auto max-w-3xl rounded-[26px] border p-8 text-center text-sm text-muted-foreground">
+        {res.message}
+      </div>
+    );
+  }
 
   return (
-    <RoleGenericDashboardView
-      profile={profile}
-      workspaceKey="orientacion"
-      todayIso={todayIso}
-      greeting={greeting}
+    <OrientacionDashboardView
+      data={res.data}
+      todayIso={getCaracasTodayIso()}
     />
   );
 }

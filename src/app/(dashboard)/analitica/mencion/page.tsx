@@ -1,7 +1,12 @@
+import * as React from "react";
 import type { Metadata } from "next";
 import { MencionCoordinationView } from "@/components/analitica/MencionCoordinationView";
 import { getMencionCoordinationData } from "@/features/menciones/coordinacion-server";
-import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import {
+  getAuthenticatedDashboardContext,
+  type DashboardUserProfile,
+} from "@/lib/auth/dashboard-session";
+import MencionCoordinationLoading from "./loading";
 
 export const metadata: Metadata = {
   title: 'Coordinación de Mención · S.I.G.A. — E.T.C. "Andrés Bello"',
@@ -31,20 +36,18 @@ function getCaracasTimeContext(): { todayIso: string; greeting: string } {
   };
 }
 
-export default async function MencionCoordinationPage({
-  searchParams,
+async function MencionAsyncContent({
+  profile,
+  mencionId,
+  todayIso,
+  greeting,
 }: {
-  searchParams: Promise<{ mencionId?: string }>;
+  profile: DashboardUserProfile;
+  mencionId: string | null;
+  todayIso: string;
+  greeting: string;
 }) {
-  const [profile, resolvedParams] = await Promise.all([
-    getAuthenticatedDashboardContext(),
-    searchParams,
-  ]);
-  const { todayIso, greeting } = getCaracasTimeContext();
-  const result = await getMencionCoordinationData(
-    profile,
-    resolvedParams.mencionId ?? null
-  );
+  const result = await getMencionCoordinationData(profile, mencionId);
 
   return (
     <MencionCoordinationView
@@ -57,3 +60,25 @@ export default async function MencionCoordinationPage({
   );
 }
 
+export default async function MencionCoordinationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mencionId?: string }>;
+}) {
+  const [profile, resolvedParams] = await Promise.all([
+    getAuthenticatedDashboardContext(),
+    searchParams,
+  ]);
+  const { todayIso, greeting } = getCaracasTimeContext();
+
+  return (
+    <React.Suspense fallback={<MencionCoordinationLoading />}>
+      <MencionAsyncContent
+        profile={profile}
+        mencionId={resolvedParams.mencionId ?? null}
+        todayIso={todayIso}
+        greeting={greeting}
+      />
+    </React.Suspense>
+  );
+}

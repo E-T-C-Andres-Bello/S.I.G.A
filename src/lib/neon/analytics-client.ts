@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import {
   analyticsFilterSchema,
   type AnalyticsBiOverview,
@@ -45,15 +46,37 @@ export async function queryInstitutionalAnalytics(
   const { schoolYearId = null, momentoNumber = null } = parsed.data;
 
   try {
-    const data = await withUserDb(authSession, (client) =>
-      callNeonRpcScalar<AnalyticsBiOverview>(
-        client,
-        "siga_get_analytics_bi_overview",
-        {
-          p_school_year_id: schoolYearId,
-          p_momento_number: momentoNumber,
-        }
-      )
+    const fetchCachedOverview = unstable_cache(
+      async (
+        authUserId: string,
+        email: string | null,
+        yrId: string | null,
+        momNum: 1 | 2 | 3 | null
+      ) =>
+        withUserDb({ authUserId, email }, (client) =>
+          callNeonRpcScalar<AnalyticsBiOverview>(
+            client,
+            "siga_get_analytics_bi_overview",
+            {
+              p_school_year_id: yrId,
+              p_momento_number: momNum,
+            }
+          )
+        ),
+      [
+        "siga-analytics-bi-v1",
+        authSession.authUserId,
+        schoolYearId ?? "current",
+        String(momentoNumber ?? "current"),
+      ],
+      { revalidate: 60, tags: ["analytics-bi"] }
+    );
+
+    const data = await fetchCachedOverview(
+      authSession.authUserId,
+      authSession.email ?? null,
+      schoolYearId,
+      momentoNumber
     );
 
     if (!data || typeof data !== "object") {
