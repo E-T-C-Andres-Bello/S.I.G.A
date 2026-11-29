@@ -1,21 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "motion/react";
 import {
   AlertTriangle,
   BarChart3,
   BookOpenCheck,
-  Calendar,
   CheckCircle2,
   Clock,
   Download,
   FileSpreadsheet,
   FileText,
-  Filter,
   GraduationCap,
   Layers,
   Loader2,
+  Search,
   ShieldAlert,
   TrendingDown,
   Users,
@@ -30,37 +28,14 @@ import {
 } from "@/features/analitica/export-cdce";
 import type {
   AnalyticsBiOverview,
+  CdceMatrixRow,
   TeacherSlaItem,
 } from "@/features/analitica/schemas";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
-import { formatVenezuelanCedulaDisplay } from "@/lib/validators/auth";
 
 type AnaliticaTabKey = "sla" | "materias" | "riesgo" | "cdce";
-
-const FULL_WEEKDAYS = [
-  "Domingo",
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-];
-
-const MONTH_NAMES = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
-];
+type ChartMetricKey = "attendance" | "grade" | "students";
+type RingModeKey = "sla" | "passing";
 
 const PLAN_STATUS_LABELS: Record<string, string> = {
   published: "Publicado",
@@ -95,8 +70,6 @@ export function AnaliticaDashboardView({
   profile,
   initialData,
   initialError = null,
-  todayIso,
-  greeting,
 }: AnaliticaDashboardViewProps) {
   const [data, setData] = React.useState<AnalyticsBiOverview | null>(initialData);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(initialError);
@@ -105,21 +78,24 @@ export function AnaliticaDashboardView({
     initialData?.activeSchoolYear?.id ?? ""
   );
   const [selectedMomento, setSelectedMomento] = React.useState<string>(
-    initialData?.activeMomento ? String(initialData.activeMomento.momentNumber) : ""
+    initialData?.activeMomento ? String(initialData.activeMomento.momentNumber) : "1"
   );
   const [mencionFilter, setMencionFilter] = React.useState<string>("all");
   const [slaStatusFilter, setSlaStatusFilter] = React.useState<
     "all" | TeacherSlaItem["slaStatus"]
   >("all");
+  const [riskFilter, setRiskFilter] = React.useState<"all" | "high" | "medium">(
+    "all"
+  );
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [chartMetric, setChartMetric] =
+    React.useState<ChartMetricKey>("attendance");
+  const [ringMode, setRingMode] = React.useState<RingModeKey>("sla");
+  const [hoveredBarIndex, setHoveredBarIndex] = React.useState<number | null>(
+    null
+  );
   const [loadingFilter, setLoadingFilter] = React.useState(false);
   const [exportingPdf, setExportingPdf] = React.useState(false);
-
-  const [y, m, d] = todayIso.split("-").map(Number);
-  const todayDate = new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1));
-  const todayDayNum = String(todayDate.getUTCDate()).padStart(2, "0");
-  const todayWeekday = FULL_WEEKDAYS[todayDate.getUTCDay()] ?? "";
-  const todayMonthName = MONTH_NAMES[todayDate.getUTCMonth()] ?? "";
-  const todayMonthYear = `${todayMonthName} ${todayDate.getUTCFullYear()}`;
 
   const handleFilterChange = React.useCallback(
     async (nextSchoolYearId: string, nextMomento: string) => {
@@ -154,6 +130,8 @@ export function AnaliticaDashboardView({
     []
   );
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
   const filteredTeacherSla = React.useMemo(() => {
     if (!data) return [];
     return data.teacherSla.filter((item) => {
@@ -163,9 +141,13 @@ export function AnaliticaDashboardView({
       if (slaStatusFilter !== "all" && item.slaStatus !== slaStatusFilter) {
         return false;
       }
+      if (normalizedSearch) {
+        const hay = `${item.teacherName} ${item.subjectName} ${item.mencionName} ${item.gradeYear} ${item.sectionLetter}`.toLowerCase();
+        if (!hay.includes(normalizedSearch)) return false;
+      }
       return true;
     });
-  }, [data, mencionFilter, slaStatusFilter]);
+  }, [data, mencionFilter, slaStatusFilter, normalizedSearch]);
 
   const filteredSaturation = React.useMemo(() => {
     if (!data) return [];
@@ -176,17 +158,34 @@ export function AnaliticaDashboardView({
 
   const filteredSubjects = React.useMemo(() => {
     if (!data) return [];
-    return data.filterSubjects.filter(
-      (item) => mencionFilter === "all" || item.mencionId === mencionFilter
-    );
-  }, [data, mencionFilter]);
+    return data.filterSubjects.filter((item) => {
+      if (mencionFilter !== "all" && item.mencionId !== mencionFilter) {
+        return false;
+      }
+      if (normalizedSearch) {
+        const hay = `${item.subjectName} ${item.subjectCode} ${item.mencionName}`.toLowerCase();
+        if (!hay.includes(normalizedSearch)) return false;
+      }
+      return true;
+    });
+  }, [data, mencionFilter, normalizedSearch]);
 
   const filteredRiskAlerts = React.useMemo(() => {
     if (!data) return [];
-    return data.riskAlerts.filter(
-      (item) => mencionFilter === "all" || item.mencionId === mencionFilter
-    );
-  }, [data, mencionFilter]);
+    return data.riskAlerts.filter((item) => {
+      if (mencionFilter !== "all" && item.mencionId !== mencionFilter) {
+        return false;
+      }
+      if (riskFilter !== "all" && item.riskLevel !== riskFilter) {
+        return false;
+      }
+      if (normalizedSearch) {
+        const hay = `${item.fullName} ${item.mencionName} ${item.gradeYear} ${item.sectionLetter}`.toLowerCase();
+        if (!hay.includes(normalizedSearch)) return false;
+      }
+      return true;
+    });
+  }, [data, mencionFilter, riskFilter, normalizedSearch]);
 
   const filteredCdce = React.useMemo(() => {
     if (!data) return [];
@@ -194,6 +193,64 @@ export function AnaliticaDashboardView({
       (item) => mencionFilter === "all" || item.mencionId === mencionFilter
     );
   }, [data, mencionFilter]);
+
+  // Métricas para el gráfico interactivo de anillo (SLA docente)
+  const slaBreakdown = React.useMemo(() => {
+    const base = (data?.teacherSla ?? []).filter(
+      (item) => mencionFilter === "all" || item.mencionId === mencionFilter
+    );
+    const total = base.length;
+    const onTrack = base.filter((i) => i.slaStatus === "on_track").length;
+    const warning = base.filter((i) => i.slaStatus === "warning").length;
+    const critical = base.filter((i) => i.slaStatus === "critical").length;
+    return { total, onTrack, warning, critical };
+  }, [data?.teacherSla, mencionFilter]);
+
+  // Datos para el gráfico de barras interactivo por Año / Mención (incluye todas las menciones: ADU, TEL, TUR)
+  const chartBars = React.useMemo(() => {
+    const maxStudents = Math.max(
+      1,
+      ...filteredCdce.map((r) => r.activeStudents)
+    );
+    return filteredCdce.map((row: CdceMatrixRow) => {
+      let value = 0;
+      let display = "—";
+      let max = 100;
+      if (chartMetric === "attendance") {
+        value = row.attendancePct ?? 0;
+        display = row.attendancePct !== null ? `${row.attendancePct.toFixed(0)}%` : "—";
+        max = 100;
+      } else if (chartMetric === "grade") {
+        value = row.avgGrade ?? 0;
+        display = row.avgGrade !== null ? `${row.avgGrade.toFixed(1)}` : "—";
+        max = 20;
+      } else {
+        value = row.activeStudents;
+        display = `${row.activeStudents}`;
+        max = maxStudents;
+      }
+      return {
+        row,
+        shortLabel: `${row.gradeYear}.º${row.mencionCode.slice(0, 2)}`,
+        value,
+        display,
+        pct: Math.min(100, Math.max(value > 0 ? 8 : 0, (value / max) * 100)),
+      };
+    });
+  }, [filteredCdce, chartMetric]);
+
+  const cdceTotals = React.useMemo(() => {
+    return filteredCdce.reduce(
+      (acc, r) => ({
+        sections: acc.sections + r.totalSections,
+        active: acc.active + r.activeStudents,
+        pre: acc.pre + r.preEnrolledStudents,
+        withdrawn: acc.withdrawn + r.withdrawnStudents,
+        promoted: acc.promoted + r.promotedStudents,
+      }),
+      { sections: 0, active: 0, pre: 0, withdrawn: 0, promoted: 0 }
+    );
+  }, [filteredCdce]);
 
   const handleExportPdf = React.useCallback(async () => {
     if (!data || exportingPdf) return;
@@ -217,7 +274,9 @@ export function AnaliticaDashboardView({
       filteredCdce,
       data.activeSchoolYear?.name ?? "Periodo_Vigente"
     );
-    toast.success("Matriz estadística CDCE exportada en formato compatible con Excel.");
+    toast.success(
+      "Matriz estadística CDCE exportada en formato compatible con Excel."
+    );
   }, [data, filteredCdce]);
 
   if (errorMsg && !data) {
@@ -226,7 +285,7 @@ export function AnaliticaDashboardView({
         <div className="siga-glass-surface rounded-[28px] border p-8 text-center">
           <ShieldAlert className="mx-auto mb-3 size-10 text-amber-500" />
           <h1 className="text-xl font-semibold text-foreground">
-            Panel de Dirección y Analítica no disponible
+            Centro de Analítica no disponible
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">{errorMsg}</p>
         </div>
@@ -236,413 +295,647 @@ export function AnaliticaDashboardView({
 
   const summary = data?.summary;
   const secSla = data?.secretariatSla;
+  const activeBar =
+    hoveredBarIndex !== null ? chartBars[hoveredBarIndex] ?? null : null;
 
-  const kpiCards = [
-    {
-      title: "Matrícula Activa",
-      subtitle: `${summary?.totalSections ?? 0} secciones · ${summary?.totalAssignments ?? 0} cátedras`,
-      badge: "Estudiantes",
-      value: summary?.activeStudents ?? 0,
-      suffix: "",
-      decimals: false,
-      icon: Users,
-      highlighted: false,
-    },
-    {
-      title: "Asistencia Institucional",
-      subtitle: "Promedio registrado en aula",
-      badge: "Asistencia",
-      value: summary?.attendanceRatePct ?? null,
-      suffix: "%",
-      decimals: true,
-      icon: CheckCircle2,
-      highlighted: false,
-    },
-    {
-      title: "Índice de Aprobación",
-      subtitle: data?.activeMomento?.name ?? "Corte vigente",
-      badge: "Rendimiento",
-      value: summary?.passingRatePct ?? null,
-      suffix: "%",
-      decimals: true,
-      icon: GraduationCap,
-      highlighted: false,
-    },
-    {
-      title: "Trámites en Secretaría",
-      subtitle: `Respuesta media: ${formatHoursLabel(secSla?.avgResolutionHours ?? null)}`,
-      badge: "Pendientes",
-      value: summary?.pendingRequests ?? 0,
-      suffix: "",
-      decimals: false,
-      icon: Clock,
-      highlighted: false,
-    },
-  ];
+  const passingPct = summary?.passingRatePct ?? 0;
+  const ringRadius = 46;
+  const ringCirc = 2 * Math.PI * ringRadius;
+  const onTrackPct =
+    slaBreakdown.total > 0
+      ? Math.round((slaBreakdown.onTrack / slaBreakdown.total) * 100)
+      : 0;
+  const ringPct = ringMode === "passing" ? passingPct : onTrackPct;
+  const ringOffset = ringCirc - (ringCirc * Math.min(100, ringPct)) / 100;
 
   return (
-    <div className="font-hero flex flex-col gap-5 pb-8">
-      {/* Encabezado abierto */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end"
-      >
-        <div>
-          <h1 className="text-[1.85rem] leading-[1.22] font-normal tracking-[-0.03em] text-balance text-foreground sm:text-[2.25rem]">
-            {greeting}, {profile.firstName}
+    <div className="font-hero flex flex-col gap-5 pb-10">
+      {/* 1. Barra de Comando BI (sin saludo ni calendario de inicio) */}
+      <header className="siga-glass-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
+              <BarChart3 className="size-3.5" aria-hidden="true" />
+              <span>{ROLE_LABELS[profile.primaryRole]}</span>
+            </span>
+            {data?.activeMomento && (
+              <span className="siga-glass-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-emerald-500" />
+                {data.activeMomento.name} ·{" "}
+                {MOMENTO_STATUS_LABELS[data.activeMomento.status] ??
+                  data.activeMomento.status}
+              </span>
+            )}
+          </div>
+          <h1 className="text-xl font-medium tracking-tight text-foreground sm:text-2xl">
+            Centro de Analítica Institucional
           </h1>
-          <p className="mt-1.5 text-[13px] leading-[1.55] text-muted-foreground">
-            {todayWeekday}, {Number(todayDayNum)} de{" "}
-            {todayMonthName.toLowerCase()} · Rol activo:{" "}
-            {ROLE_LABELS[profile.primaryRole]} ·{" "}
-            {profile.institutionalEmail ??
-              formatVenezuelanCedulaDisplay(profile.cedula)}
-          </p>
         </div>
 
-        <span className="siga-glass-pill inline-flex w-fit items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium text-foreground">
-          <BarChart3 className="size-3.5 text-primary" aria-hidden="true" />
-          <span>Dirección y Analítica Avanzada</span>
-        </span>
-      </motion.div>
+        <div className="flex flex-wrap items-center gap-2">
+          {data && data.schoolYears.length > 0 && (
+            <select
+              aria-label="Seleccionar año escolar"
+              value={selectedSchoolYearId}
+              onChange={(e) =>
+                handleFilterChange(e.target.value, selectedMomento)
+              }
+              disabled={loadingFilter}
+              className="siga-glass-inner h-9 rounded-xl border px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
+            >
+              {data.schoolYears.map((sy) => (
+                <option key={sy.id} value={sy.id}>
+                  {sy.name}
+                  {sy.isCurrent ? " (Vigente)" : ""}
+                </option>
+              ))}
+            </select>
+          )}
 
-      {/* Fila 1 — Hero Cobalto (8 cols) + Tarjeta de Corte y Fecha (4 cols) */}
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-        <motion.section
-          aria-label="Resumen ejecutivo y filtros"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-          className="siga-glass-hero relative flex flex-col justify-between overflow-hidden rounded-[28px] border p-6 text-white sm:p-7 lg:col-span-8"
-        >
+          {/* Selector segmentado de Momento */}
+          <div
+            role="group"
+            aria-label="Seleccionar momento pedagógico"
+            className="siga-glass-inner inline-flex h-9 items-center rounded-xl border p-0.5"
+          >
+            {(["1", "2", "3"] as const).map((mNum) => (
+              <button
+                key={mNum}
+                type="button"
+                disabled={loadingFilter}
+                onClick={() => handleFilterChange(selectedSchoolYearId, mNum)}
+                className={cn(
+                  "rounded-lg px-2.5 py-1 text-xs font-medium transition",
+                  selectedMomento === mNum
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {mNum}.º M
+              </button>
+            ))}
+          </div>
+
+          {data && data.menciones.length > 1 && (
+            <select
+              aria-label="Filtrar por mención técnica"
+              value={mencionFilter}
+              onChange={(e) => setMencionFilter(e.target.value)}
+              className="siga-glass-inner h-9 rounded-xl border px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
+            >
+              <option value="all">Todas las menciones</option>
+              {data.menciones.map((mItem) => (
+                <option key={mItem.id} value={mItem.id}>
+                  {mItem.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={!data || filteredCdce.length === 0}
+            className="siga-glass-inner inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium text-foreground transition hover:bg-muted/50 disabled:opacity-50"
+          >
+            <FileSpreadsheet className="size-3.5 text-emerald-500" />
+            <span>CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={!data || exportingPdf}
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:opacity-50"
+          >
+            {exportingPdf ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Download className="size-3.5" />
+            )}
+            <span>PDF CDCE</span>
+          </button>
+        </div>
+      </header>
+
+      {/* 2. Tira Compacta de Indicadores */}
+      <section
+        aria-label="Indicadores clave"
+        className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
+      >
+        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3 py-1 text-[11px] font-medium text-sky-100">
-              <span
-                className="size-1.5 rounded-full bg-emerald-300"
-                aria-hidden="true"
-              />
-              Inteligencia Institucional · {ROLE_LABELS[profile.primaryRole]}
-            </span>
-
-            <h2 className="mt-4 text-2xl leading-[1.34] font-normal tracking-[-0.022em] text-balance text-white sm:text-[1.95rem] sm:leading-[1.3]">
-              Pulso{" "}
-              <i className="font-cursive inline-block px-0.5 py-0.5 font-normal text-sky-200">
-                directivo
-              </i>{" "}
-              y académico del plantel
-            </h2>
-
-            <p className="mt-2.5 max-w-xl text-[13.5px] leading-[1.65] text-sky-100/85">
-              Monitoreo en tiempo real de carga docente, tiempos de secretaría,
-              materias filtro, alertas tempranas y matrices oficiales para el CDCE.
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Matrícula activa
+            </p>
+            <p className="font-kpi-num mt-1 text-2xl font-light text-foreground">
+              <CountUp value={summary?.activeStudents ?? 0} />
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {summary?.totalSections ?? 0} secciones
             </p>
           </div>
+          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
+            <Users className="size-4" />
+          </span>
+        </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {data && data.schoolYears.length > 0 && (
-                <select
-                  aria-label="Seleccionar año escolar"
-                  value={selectedSchoolYearId}
-                  onChange={(e) =>
-                    handleFilterChange(e.target.value, selectedMomento)
-                  }
-                  disabled={loadingFilter}
-                  className="h-9 rounded-xl border border-white/25 bg-white/12 px-3 text-xs font-medium text-white outline-none backdrop-blur-md transition hover:bg-white/20 [&>option]:bg-[#0f172a] [&>option]:text-white"
-                >
-                  {data.schoolYears.map((sy) => (
-                    <option key={sy.id} value={sy.id}>
-                      {sy.name}
-                      {sy.isCurrent ? " (Vigente)" : ""}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              <select
-                aria-label="Seleccionar momento pedagógico"
-                value={selectedMomento}
-                onChange={(e) =>
-                  handleFilterChange(selectedSchoolYearId, e.target.value)
-                }
-                disabled={loadingFilter}
-                className="h-9 rounded-xl border border-white/25 bg-white/12 px-3 text-xs font-medium text-white outline-none backdrop-blur-md transition hover:bg-white/20 [&>option]:bg-[#0f172a] [&>option]:text-white"
-              >
-                <option value="1">1.er Momento</option>
-                <option value="2">2.º Momento</option>
-                <option value="3">3.er Momento</option>
-              </select>
-
-              {data && data.menciones.length > 1 && (
-                <select
-                  aria-label="Filtrar por mención técnica"
-                  value={mencionFilter}
-                  onChange={(e) => setMencionFilter(e.target.value)}
-                  className="h-9 rounded-xl border border-white/25 bg-white/12 px-3 text-xs font-medium text-white outline-none backdrop-blur-md transition hover:bg-white/20 [&>option]:bg-[#0f172a] [&>option]:text-white"
-                >
-                  <option value="all">Todas las menciones</option>
-                  {data.menciones.map((mItem) => (
-                    <option key={mItem.id} value={mItem.id}>
-                      {mItem.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                disabled={!data || filteredCdce.length === 0}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-3.5 text-xs font-medium text-white transition hover:bg-white/22 disabled:opacity-50"
-              >
-                <FileSpreadsheet className="size-3.5 text-emerald-300" />
-                <span>Excel (CSV)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                disabled={!data || exportingPdf}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-[#0b1d59] shadow-xs transition hover:bg-sky-50 disabled:opacity-50"
-              >
-                {exportingPdf ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Download className="size-3.5" />
-                )}
-                <span>PDF CDCE</span>
-              </button>
-            </div>
-          </div>
-        </motion.section>
-
-        {/* Tarjeta Derecha: Fecha y Corte Pedagógico */}
-        <motion.aside
-          aria-label="Corte pedagógico vigente"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="siga-glass-surface flex flex-col justify-between rounded-[28px] border p-5 sm:p-6 lg:col-span-4"
-        >
+        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <span className="font-kpi-num text-[2.85rem] leading-[1.08] font-light text-foreground">
-                  {todayDayNum}
-                </span>
-                <div>
-                  <p className="text-sm leading-snug font-medium text-foreground">
-                    {todayWeekday}
-                  </p>
-                  <p className="mt-1 text-xs leading-normal text-muted-foreground">
-                    {todayMonthYear}
-                  </p>
-                </div>
-              </div>
-              <span className="siga-glass-inner flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
-                <Calendar className="size-4" aria-hidden="true" />
-              </span>
-            </div>
-
-            <div className="siga-glass-inner mt-5 rounded-2xl border p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  Corte evaluado
-                </span>
-                {data?.activeMomento && (
-                  <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[10px] font-semibold text-primary dark:text-[#7dd3fc]">
-                    {MOMENTO_STATUS_LABELS[data.activeMomento.status] ??
-                      data.activeMomento.status}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1.5 text-sm font-semibold text-foreground">
-                {data?.activeMomento?.name ?? "Sin momento registrado"}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {data?.activeSchoolYear?.name ?? "Año escolar vigente"}
-              </p>
-            </div>
-          </div>
-
-          <div className="my-4 h-px bg-border/60" />
-
-          <div className="siga-glass-inner flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-foreground">
-                Documentos QR emitidos
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Constancias y boletines válidos
-              </p>
-            </div>
-            <span className="font-kpi-num text-2xl font-light text-primary dark:text-[#7dd3fc]">
-              <CountUp value={secSla?.officialDocumentsIssued ?? 0} />
-            </span>
-          </div>
-        </motion.aside>
-      </div>
-
-      {/* Fila 2 — 4 Tarjetas KPI */}
-      <section
-        aria-label="Indicadores clave institucionales"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {kpiCards.map((card, index) => {
-          const Icon = card.icon;
-          return (
-            <motion.div
-              key={card.title}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.35,
-                delay: 0.05 * index,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              whileHover={{ y: -3 }}
-              className={cn(
-                "flex flex-col justify-between rounded-[24px] border p-5 transition-shadow",
-                card.highlighted
-                  ? "siga-glass-hero text-white"
-                  : "siga-glass-surface text-foreground"
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Asistencia en aula
+            </p>
+            <p className="font-kpi-num mt-1 text-2xl font-light text-foreground">
+              {summary?.attendanceRatePct !== null &&
+              summary?.attendanceRatePct !== undefined ? (
+                <CountUp value={summary.attendanceRatePct} suffix="%" decimals />
+              ) : (
+                "—"
               )}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span
-                  className={cn(
-                    "flex size-9 items-center justify-center rounded-xl border",
-                    card.highlighted
-                      ? "border-white/25 bg-white/15 text-white"
-                      : "siga-glass-inner text-primary dark:text-[#7dd3fc]"
-                  )}
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                </span>
-                <span
-                  className={cn(
-                    "rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                    card.highlighted
-                      ? "bg-white/20 text-white"
-                      : "siga-glass-pill border text-muted-foreground"
-                  )}
-                >
-                  {card.badge}
-                </span>
-              </div>
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Promedio institucional
+            </p>
+          </div>
+          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-emerald-500">
+            <CheckCircle2 className="size-4" />
+          </span>
+        </div>
 
-              <div className="mt-5">
-                <span className="font-kpi-num block text-[2.45rem] leading-none font-light">
-                  {card.value !== null ? (
-                    <CountUp
-                      value={card.value}
-                      suffix={card.suffix}
-                      decimals={card.decimals}
-                    />
-                  ) : (
-                    "—"
-                  )}
-                </span>
-                <h3
-                  className={cn(
-                    "mt-3 text-sm font-medium",
-                    card.highlighted ? "text-white" : "text-foreground"
-                  )}
-                >
-                  {card.title}
-                </h3>
-                <p
-                  className={cn(
-                    "mt-0.5 text-xs",
-                    card.highlighted
-                      ? "text-sky-100/85"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {card.subtitle}
-                </p>
-              </div>
-            </motion.div>
-          );
-        })}
+        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+          <div>
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Índice de aprobación
+            </p>
+            <p className="font-kpi-num mt-1 text-2xl font-light text-foreground">
+              {summary?.passingRatePct !== null &&
+              summary?.passingRatePct !== undefined ? (
+                <CountUp value={summary.passingRatePct} suffix="%" decimals />
+              ) : (
+                "—"
+              )}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {summary?.totalAssignments ?? 0} cátedras activas
+            </p>
+          </div>
+          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-sky-500">
+            <GraduationCap className="size-4" />
+          </span>
+        </div>
+
+        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+          <div>
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Trámites pendientes
+            </p>
+            <p className="font-kpi-num mt-1 text-2xl font-light text-foreground">
+              <CountUp value={summary?.pendingRequests ?? 0} />
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {secSla?.officialDocumentsIssued ?? 0} documentos QR emitidos
+            </p>
+          </div>
+          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-amber-500">
+            <Clock className="size-4" />
+          </span>
+        </div>
       </section>
 
-      {/* Navegación por Pestañas */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            {
-              key: "sla",
-              label: "Radar de Cuellos de Botella (SLA)",
-              icon: Layers,
-            },
-            {
-              key: "materias",
-              label: `Materias Filtro (${filteredSubjects.length})`,
-              icon: TrendingDown,
-            },
-            {
-              key: "riesgo",
-              label: `Alerta Temprana (${filteredRiskAlerts.length})`,
-              icon: AlertTriangle,
-            },
-            {
-              key: "cdce",
-              label: "Matrices CDCE / Zona Educativa",
-              icon: FileText,
-            },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
-                isActive
-                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "siga-glass-pill text-muted-foreground hover:text-foreground"
-              )}
+      {/* 3. Pulso Visual Interactivo (Gráfico de Barras + Anillo de Salud) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Gráfico Interactivo por Año / Mención */}
+        <section
+          aria-label="Comparativa interactiva por año y mención"
+          className="siga-glass-surface flex flex-col justify-between rounded-[26px] border p-5 sm:p-6 lg:col-span-7"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-medium text-foreground">
+                Desempeño por Año y Mención
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Pasa el cursor sobre cada columna o haz clic para filtrar la mención.
+              </p>
+            </div>
+
+            <div className="siga-glass-inner inline-flex rounded-xl border p-0.5">
+              {(
+                [
+                  { id: "attendance", label: "Asistencia" },
+                  { id: "grade", label: "Promedio" },
+                  { id: "students", label: "Matrícula" },
+                ] as const
+              ).map((mOpt) => (
+                <button
+                  key={mOpt.id}
+                  type="button"
+                  onClick={() => setChartMetric(mOpt.id)}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 text-[11px] font-medium transition",
+                    chartMetric === mOpt.id
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {mOpt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Tooltip vivo / detalle seleccionado */}
+          <div className="siga-glass-inner mt-4 flex min-h-[42px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs">
+            {activeBar ? (
+              <>
+                <span className="font-medium text-foreground">
+                  {activeBar.row.gradeYear}.º Año · {activeBar.row.mencionName}
+                </span>
+                <div className="flex items-center gap-3 text-muted-foreground">
+                  <span>
+                    Activos:{" "}
+                    <strong className="text-foreground">
+                      {activeBar.row.activeStudents}
+                    </strong>
+                  </span>
+                  <span>
+                    Asist.:{" "}
+                    <strong className="text-foreground">
+                      {activeBar.row.attendancePct !== null
+                        ? `${activeBar.row.attendancePct}%`
+                        : "—"}
+                    </strong>
+                  </span>
+                  <span>
+                    Prom.:{" "}
+                    <strong className="text-primary dark:text-[#7dd3fc]">
+                      {activeBar.row.avgGrade !== null
+                        ? `${activeBar.row.avgGrade} pts`
+                        : "—"}
+                    </strong>
+                  </span>
+                </div>
+              </>
+            ) : (
+              <span className="text-muted-foreground">
+                {chartBars.length > 0
+                  ? `Mostrando ${chartBars.length} grupo(s) académico(s) · Haz clic en una barra para aislar su mención`
+                  : "No hay datos académicos consolidados para graficar en este corte."}
+              </span>
+            )}
+          </div>
+
+          {/* Barras interactivas (todas las menciones: ADU, TEL, TUR) */}
+          {chartBars.length > 0 && (
+            <div
+              className="mt-5 flex h-44 items-end gap-1.5 overflow-x-auto pb-1 sm:gap-2"
+              onMouseLeave={() => setHoveredBarIndex(null)}
             >
-              <Icon className="size-3.5" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-        {loadingFilter && (
-          <span className="inline-flex items-center gap-1.5 px-2 text-xs text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" />
-            Actualizando...
-          </span>
-        )}
+              {chartBars.map((bar, idx) => {
+                const isSelectedMencion =
+                  mencionFilter === bar.row.mencionId;
+                const isHovered = hoveredBarIndex === idx;
+                return (
+                  <button
+                    key={`${bar.row.mencionId}-${bar.row.gradeYear}`}
+                    type="button"
+                    onMouseEnter={() => setHoveredBarIndex(idx)}
+                    onFocus={() => setHoveredBarIndex(idx)}
+                    onClick={() =>
+                      setMencionFilter((prev) =>
+                        prev === bar.row.mencionId ? "all" : bar.row.mencionId
+                      )
+                    }
+                    className="group flex h-full min-w-[26px] flex-1 flex-col items-center justify-end gap-1.5 outline-none"
+                  >
+                    <span
+                      className={cn(
+                        "text-[10px] font-semibold tabular-nums transition-opacity",
+                        isHovered || isSelectedMencion
+                          ? "text-primary opacity-100 dark:text-[#7dd3fc]"
+                          : "text-muted-foreground opacity-80"
+                      )}
+                    >
+                      {bar.display}
+                    </span>
+                    <div className="relative flex h-32 w-full items-end justify-center overflow-hidden rounded-t-xl bg-muted/35">
+                      <div
+                        className={cn(
+                          "w-full rounded-t-xl transition-all duration-300",
+                          isSelectedMencion || isHovered
+                            ? "bg-primary shadow-sm"
+                            : "bg-primary/55 group-hover:bg-primary/85"
+                        )}
+                        style={{ height: `${bar.pct}%` }}
+                      />
+                    </div>
+                    <span className="truncate text-[10px] font-medium text-muted-foreground group-hover:text-foreground">
+                      {bar.shortLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Anillo de Cumplimiento / Aprobación */}
+        <section
+          aria-label="Termómetro de cumplimiento"
+          className="siga-glass-surface flex flex-col justify-between gap-4 rounded-[26px] border p-5 sm:p-6 lg:col-span-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-medium text-foreground">
+                Salud Operativa y Académica
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Pulsa un estado para filtrar el detalle.
+              </p>
+            </div>
+
+            <div className="siga-glass-inner inline-flex shrink-0 rounded-xl border p-0.5">
+              <button
+                type="button"
+                onClick={() => setRingMode("sla")}
+                className={cn(
+                  "whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition",
+                  ringMode === "sla"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Carga SLA
+              </button>
+              <button
+                type="button"
+                onClick={() => setRingMode("passing")}
+                className={cn(
+                  "whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-medium transition",
+                  ringMode === "passing"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                Aprobación
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center gap-5 sm:flex-row">
+            {/* SVG Donut Ring (Multi-segmento técnico) */}
+            <div className="relative flex size-32 shrink-0 items-center justify-center">
+              <svg viewBox="0 0 112 112" className="size-full -rotate-90">
+                <circle
+                  cx="56"
+                  cy="56"
+                  r={ringRadius}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="10"
+                  className="text-slate-300/40 dark:text-white/10"
+                />
+                {ringMode === "passing" ? (
+                  <circle
+                    cx="56"
+                    cy="56"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCirc}
+                    strokeDashoffset={ringOffset}
+                    className="text-primary transition-all duration-500"
+                  />
+                ) : (
+                  (() => {
+                    const total = Math.max(1, slaBreakdown.total);
+                    const okLen = (slaBreakdown.onTrack / total) * ringCirc;
+                    const warnLen = (slaBreakdown.warning / total) * ringCirc;
+                    const critLen = (slaBreakdown.critical / total) * ringCirc;
+                    return (
+                      <>
+                        {slaBreakdown.critical > 0 && (
+                          <circle
+                            cx="56"
+                            cy="56"
+                            r={ringRadius}
+                            fill="none"
+                            stroke="#f43f5e"
+                            strokeWidth="10"
+                            strokeDasharray={`${critLen} ${ringCirc}`}
+                            strokeDashoffset={-(okLen + warnLen)}
+                            className="transition-all duration-500"
+                          />
+                        )}
+                        {slaBreakdown.warning > 0 && (
+                          <circle
+                            cx="56"
+                            cy="56"
+                            r={ringRadius}
+                            fill="none"
+                            stroke="#f59e0b"
+                            strokeWidth="10"
+                            strokeDasharray={`${warnLen} ${ringCirc}`}
+                            strokeDashoffset={-okLen}
+                            className="transition-all duration-500"
+                          />
+                        )}
+                        {slaBreakdown.onTrack > 0 && (
+                          <circle
+                            cx="56"
+                            cy="56"
+                            r={ringRadius}
+                            fill="none"
+                            stroke="#10b981"
+                            strokeWidth="10"
+                            strokeDasharray={`${okLen} ${ringCirc}`}
+                            strokeDashoffset={0}
+                            className="transition-all duration-500"
+                          />
+                        )}
+                      </>
+                    );
+                  })()
+                )}
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="font-kpi-num text-2xl font-light text-foreground">
+                  {ringPct}%
+                </span>
+                <span className="text-[10px] font-medium text-muted-foreground">
+                  {ringMode === "sla" ? "Al día" : "Aprobado"}
+                </span>
+              </div>
+            </div>
+
+            {/* Leyenda interactiva */}
+            <div className="w-full space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("sla");
+                  setSlaStatusFilter("on_track");
+                }}
+                className="siga-glass-inner flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-emerald-500/40"
+              >
+                <span className="flex items-center gap-2 text-foreground">
+                  <span className="size-2 rounded-full bg-emerald-500" />
+                  Cátedras al día
+                </span>
+                <span className="font-semibold tabular-nums text-foreground">
+                  {slaBreakdown.onTrack}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("sla");
+                  setSlaStatusFilter("warning");
+                }}
+                className="siga-glass-inner flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-amber-500/40"
+              >
+                <span className="flex items-center gap-2 text-foreground">
+                  <span className="size-2 rounded-full bg-amber-500" />
+                  En progreso
+                </span>
+                <span className="font-semibold tabular-nums text-foreground">
+                  {slaBreakdown.warning}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("sla");
+                  setSlaStatusFilter("critical");
+                }}
+                className="siga-glass-inner flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-rose-500/40"
+              >
+                <span className="flex items-center gap-2 text-foreground">
+                  <span className="size-2 rounded-full bg-rose-500" />
+                  Con atraso
+                </span>
+                <span className="font-semibold tabular-nums text-foreground">
+                  {slaBreakdown.critical}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Tira técnica inferior de cobertura */}
+          <div className="siga-glass-inner grid grid-cols-3 divide-x divide-border/50 rounded-2xl border py-2.5 text-center">
+            <div className="px-2">
+              <span className="block text-[10px] text-muted-foreground">
+                Cátedras
+              </span>
+              <span className="text-xs font-semibold tabular-nums text-foreground">
+                {slaBreakdown.total}
+              </span>
+            </div>
+            <div className="px-2">
+              <span className="block text-[10px] text-muted-foreground">
+                Docs QR
+              </span>
+              <span className="text-xs font-semibold tabular-nums text-foreground">
+                {secSla?.officialDocumentsIssued ?? 0}
+              </span>
+            </div>
+            <div className="px-2">
+              <span className="block text-[10px] text-muted-foreground">
+                Resp. media
+              </span>
+              <span className="text-xs font-semibold tabular-nums text-foreground">
+                {formatHoursLabel(secSla?.avgResolutionHours ?? null)}
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* 4. Barra de Pestañas + Buscador en Vivo */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              {
+                key: "sla",
+                label: "Radar SLA",
+                icon: Layers,
+              },
+              {
+                key: "materias",
+                label: `Materias Filtro (${filteredSubjects.length})`,
+                icon: TrendingDown,
+              },
+              {
+                key: "riesgo",
+                label: `Alerta Temprana (${filteredRiskAlerts.length})`,
+                icon: AlertTriangle,
+              },
+              {
+                key: "cdce",
+                label: "Matrices CDCE",
+                icon: FileText,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
+                  isActive
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                    : "siga-glass-pill text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon className="size-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+          {loadingFilter && (
+            <Loader2 className="size-4 animate-spin text-muted-foreground" />
+          )}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar docente, materia o alumno..."
+            className="siga-glass-inner h-9 w-full rounded-full border pr-3 pl-8 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+          />
+        </div>
       </div>
 
       {/* TAB 1: RADAR SLA */}
       {activeTab === "sla" && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            {/* Monitor de Tiempos de Secretaría */}
-            <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6 lg:col-span-5">
+            <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-5">
               <h2 className="text-base font-medium text-foreground">
-                Monitor de Tiempos de Secretaría
+                Tiempos de Secretaría
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                Control de atención de constancias, solvencias y activaciones.
+                Flujo de atención de solicitudes y constancias oficiales.
               </p>
 
-              <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="siga-glass-inner rounded-2xl border p-3.5">
                   <span className="text-[11px] text-muted-foreground">
                     Pendientes / Revisión
                   </span>
-                  <div className="font-kpi-num mt-1.5 text-2xl font-light text-amber-500">
+                  <div className="font-kpi-num mt-1 text-2xl font-light text-amber-500">
                     {(secSla?.pendingCount ?? 0) + (secSla?.inReviewCount ?? 0)}
                   </div>
                 </div>
@@ -650,69 +943,65 @@ export function AnaliticaDashboardView({
                   <span className="text-[11px] text-muted-foreground">
                     Emitidos / Entregados
                   </span>
-                  <div className="font-kpi-num mt-1.5 text-2xl font-light text-emerald-500">
+                  <div className="font-kpi-num mt-1 text-2xl font-light text-emerald-500">
                     {(secSla?.approvedCount ?? 0) + (secSla?.deliveredCount ?? 0)}
+                  </div>
+                </div>
+                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                  <span className="text-[11px] text-muted-foreground">
+                    Respuesta media
+                  </span>
+                  <div className="font-kpi-num mt-1 text-xl font-light text-foreground">
+                    {formatHoursLabel(secSla?.avgResolutionHours ?? null)}
                   </div>
                 </div>
                 <div className="siga-glass-inner rounded-2xl border p-3.5">
                   <span className="text-[11px] text-muted-foreground">
                     Espera más antigua
                   </span>
-                  <div className="font-kpi-num mt-1.5 text-xl font-light text-foreground">
+                  <div className="font-kpi-num mt-1 text-xl font-light text-foreground">
                     {formatHoursLabel(secSla?.oldestPendingHours ?? null)}
-                  </div>
-                </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
-                  <span className="text-[11px] text-muted-foreground">
-                    Total de solicitudes
-                  </span>
-                  <div className="font-kpi-num mt-1.5 text-xl font-light text-primary dark:text-[#7dd3fc]">
-                    {secSla?.totalRequests ?? 0}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Detector de Saturación en Inscripciones */}
-            <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6 lg:col-span-7">
-              <div>
-                <h2 className="text-base font-medium text-foreground">
-                  Detector de Saturación en Inscripciones
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Ocupación por sección y estudiantes preinscritos por validar.
-                </p>
-              </div>
+            <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-7">
+              <h2 className="text-base font-medium text-foreground">
+                Ocupación de Secciones
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Capacidad instalada vs matrícula inscrita y por validar.
+              </p>
 
               {filteredSaturation.length === 0 ? (
-                <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+                <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
                   No hay secciones registradas para el período seleccionado.
                 </div>
               ) : (
-                <div className="mt-4 max-h-60 space-y-2.5 overflow-y-auto pr-1">
+                <div className="mt-4 max-h-56 space-y-2 overflow-y-auto pr-1">
                   {filteredSaturation.map((sec) => (
                     <div
                       key={sec.sectionId}
-                      className="siga-glass-inner flex flex-col gap-1.5 rounded-2xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="siga-glass-inner flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div>
-                        <div className="text-xs font-medium text-foreground">
+                        <p className="text-xs font-medium text-foreground">
                           {sec.gradeYear}.º Año &quot;{sec.sectionLetter}&quot; ·{" "}
                           {sec.mencionName}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {sec.enrolledCount} de {sec.capacity} cupos ocupados
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {sec.enrolledCount}/{sec.capacity} cupos
                           {sec.preEnrolledCount > 0
                             ? ` · ${sec.preEnrolledCount} por validar`
                             : ""}
-                        </div>
+                        </p>
                       </div>
-
-                      <div className="flex items-center gap-3">
-                        <div className="h-2 w-24 overflow-hidden rounded-full bg-muted">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted">
                           <div
                             className={cn(
-                              "h-full rounded-full transition-all",
+                              "h-full rounded-full",
                               sec.saturationStatus === "saturated"
                                 ? "bg-rose-500"
                                 : sec.saturationStatus === "high"
@@ -724,16 +1013,7 @@ export function AnaliticaDashboardView({
                             }}
                           />
                         </div>
-                        <span
-                          className={cn(
-                            "min-w-[46px] text-right text-xs font-semibold tabular-nums",
-                            sec.saturationStatus === "saturated"
-                              ? "text-rose-500"
-                              : sec.saturationStatus === "high"
-                                ? "text-amber-500"
-                                : "text-emerald-500"
-                          )}
-                        >
+                        <span className="min-w-[42px] text-right text-xs font-semibold tabular-nums text-foreground">
                           {sec.occupancyPct}%
                         </span>
                       </div>
@@ -744,21 +1024,18 @@ export function AnaliticaDashboardView({
             </div>
           </div>
 
-          {/* Semáforo de Carga Docente */}
-          <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
+          {/* Semáforo Docente */}
+          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-base font-medium text-foreground">
                   Semáforo de Carga Docente
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Avance de publicación de planes de evaluación y registro de
-                  calificaciones por sección.
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Publicación de planes evaluativos y avance de calificaciones.
                 </p>
               </div>
-
-              <div className="flex items-center gap-1.5">
-                <Filter className="size-3.5 text-muted-foreground" />
+              <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
                     { id: "all", label: "Todos" },
@@ -785,8 +1062,8 @@ export function AnaliticaDashboardView({
             </div>
 
             {filteredTeacherSla.length === 0 ? (
-              <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                No hay asignaciones docentes que coincidan con el filtro actual.
+              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                No hay cátedras que coincidan con el filtro aplicado.
               </div>
             ) : (
               <div className="mt-4 overflow-x-auto">
@@ -796,8 +1073,8 @@ export function AnaliticaDashboardView({
                       <th className="py-2.5 pr-4 font-medium">Docente</th>
                       <th className="py-2.5 pr-4 font-medium">Asignatura</th>
                       <th className="py-2.5 pr-4 font-medium">Sección</th>
-                      <th className="py-2.5 pr-4 font-medium">Plan Evaluativo</th>
-                      <th className="py-2.5 pr-4 font-medium">Notas Cargadas</th>
+                      <th className="py-2.5 pr-4 font-medium">Plan</th>
+                      <th className="py-2.5 pr-4 font-medium">Avance</th>
                       <th className="py-2.5 font-medium text-right">Estado</th>
                     </tr>
                   </thead>
@@ -816,16 +1093,22 @@ export function AnaliticaDashboardView({
                         </td>
                         <td className="py-3 pr-4">
                           <span className="siga-glass-inner rounded-lg border px-2 py-0.5 text-[11px] font-medium text-foreground">
-                            {PLAN_STATUS_LABELS[row.planStatus] ?? row.planStatus}
+                            {PLAN_STATUS_LABELS[row.planStatus] ??
+                              row.planStatus}
                           </span>
                         </td>
                         <td className="py-3 pr-4">
-                          <span className="font-medium text-foreground">
-                            {row.gradedCount}/{row.enrolledCount}
-                          </span>{" "}
-                          <span className="text-[11px] text-muted-foreground">
-                            ({row.completionPct}%)
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-primary"
+                                style={{ width: `${row.completionPct}%` }}
+                              />
+                            </div>
+                            <span className="tabular-nums text-foreground">
+                              {row.gradedCount}/{row.enrolledCount}
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3 text-right">
                           <span
@@ -857,18 +1140,17 @@ export function AnaliticaDashboardView({
 
       {/* TAB 2: MATERIAS FILTRO */}
       {activeTab === "materias" && (
-        <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
+        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-medium text-foreground">
                 Auditoría de &quot;Materias Filtro&quot;
               </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Asignaturas ordenadas por mayor tasa de reprobación y estudiantes
-                en materia pendiente.
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Asignaturas ordenadas por mayor tasa de reprobación y materia
+                pendiente.
               </p>
             </div>
-
             <button
               type="button"
               onClick={() =>
@@ -887,8 +1169,8 @@ export function AnaliticaDashboardView({
 
           {filteredSubjects.length === 0 ? (
             <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-              Aún no existen calificaciones finales consolidadas para auditar en
-              este período.
+              Aún no existen calificaciones consolidadas para auditar en este
+              corte.
             </div>
           ) : (
             <div className="mt-5 overflow-x-auto">
@@ -973,22 +1255,47 @@ export function AnaliticaDashboardView({
 
       {/* TAB 3: ALERTA TEMPRANA */}
       {activeTab === "riesgo" && (
-        <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
-          <div>
-            <h2 className="text-base font-medium text-foreground">
-              Alerta Temprana de Deserción y Riesgo Académico
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Estudiantes priorizados según inasistencias acumuladas, asignaturas
-              bajo el mínimo aprobatorio y materias pendientes activas.
-            </p>
+        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-medium text-foreground">
+                Alerta Temprana de Deserción y Riesgo
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Estudiantes priorizados según inasistencias, asignaturas bajo el
+                mínimo aprobatorio y materias pendientes.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {(
+                [
+                  { id: "all", label: "Todos" },
+                  { id: "high", label: "Riesgo alto" },
+                  { id: "medium", label: "Riesgo medio" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setRiskFilter(opt.id)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-medium transition",
+                    riskFilter === opt.id
+                      ? "bg-primary text-primary-foreground"
+                      : "siga-glass-inner border text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {filteredRiskAlerts.length === 0 ? (
             <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
               <BookOpenCheck className="mx-auto mb-2 size-7 text-emerald-500" />
               No se detectan estudiantes con indicadores de riesgo académico o
-              inasistencia crítica en este corte.
+              inasistencia crítica.
             </div>
           ) : (
             <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1051,15 +1358,15 @@ export function AnaliticaDashboardView({
 
       {/* TAB 4: MATRICES CDCE */}
       {activeTab === "cdce" && (
-        <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
+        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-medium text-foreground">
                 Matriz Estadística Oficial (CDCE / Zona Educativa)
               </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Consolidado de matrícula, prosecución y rendimiento por mención
-                técnica y año escolar.
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Consolidado de matrícula, prosecución y rendimiento por mención y
+                año escolar.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1159,6 +1466,29 @@ export function AnaliticaDashboardView({
                     </tr>
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-border/70 font-semibold text-foreground">
+                    <td colSpan={2} className="py-3 pr-4">
+                      Totales del plantel
+                    </td>
+                    <td className="py-3 pr-4 text-right">
+                      {cdceTotals.sections}
+                    </td>
+                    <td className="py-3 pr-4 text-right">
+                      {cdceTotals.active}
+                    </td>
+                    <td className="py-3 pr-4 text-right text-amber-500">
+                      {cdceTotals.pre}
+                    </td>
+                    <td className="py-3 pr-4 text-right text-rose-500">
+                      {cdceTotals.withdrawn}
+                    </td>
+                    <td className="py-3 pr-4 text-right text-emerald-500">
+                      {cdceTotals.promoted}
+                    </td>
+                    <td colSpan={2} />
+                  </tr>
+                </tfoot>
               </table>
             </div>
           )}

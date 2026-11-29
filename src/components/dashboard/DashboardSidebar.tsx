@@ -335,24 +335,43 @@ export function DashboardSidebar({
           icon: Layers,
         });
       }
-      if (profile.primaryRole === "direccion") {
+      if (
+        profile.primaryRole === "direccion" ||
+        profile.primaryRole === "control_estudios"
+      ) {
+        if (profile.primaryRole === "direccion") {
+          items.push({
+            id: "control-estudios",
+            label: "Control de Estudios",
+            href: "/control-estudios",
+            icon: ClipboardList,
+          });
+        }
         items.push({
-          id: "control-estudios",
-          label: "Control de Estudios",
-          href: "/control-estudios",
-          icon: ClipboardList,
+          id: "orientacion",
+          label: "Orientación",
+          href: "/control-estudios/orientacion",
+          icon: BookOpenCheck,
         });
       }
       if (
         profile.primaryRole === "control_estudios" ||
         profile.primaryRole === "direccion"
       ) {
-        items.push({
-          id: "control-estudios-tramites",
-          label: "Trámites y Constancias",
-          href: "/control-estudios/tramites",
-          icon: FileText,
-        });
+        items.push(
+          {
+            id: "control-estudios-gestion",
+            label: "Control de Estudios y Secretaría",
+            href: "/control-estudios/gestion",
+            icon: ClipboardList,
+          },
+          {
+            id: "control-estudios-tramites",
+            label: "Trámites y Constancias",
+            href: "/control-estudios/tramites",
+            icon: FileText,
+          }
+        );
       }
     }
 

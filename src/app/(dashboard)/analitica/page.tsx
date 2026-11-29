@@ -1,7 +1,12 @@
+import * as React from "react";
 import type { Metadata } from "next";
 import { AnaliticaDashboardView } from "@/components/analitica/AnaliticaDashboardView";
 import { getInstitutionalAnalyticsData } from "@/features/analitica/server";
-import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
+import {
+  getAuthenticatedDashboardContext,
+  type DashboardUserProfile,
+} from "@/lib/auth/dashboard-session";
+import AnaliticaLoading from "./loading";
 
 export const metadata: Metadata = {
   title: 'Dirección y Analítica · S.I.G.A. — E.T.C. "Andrés Bello"',
@@ -31,9 +36,15 @@ function getCaracasTimeContext(): { todayIso: string; greeting: string } {
   };
 }
 
-export default async function AnaliticaHomePage() {
-  const profile = await getAuthenticatedDashboardContext();
-  const { todayIso, greeting } = getCaracasTimeContext();
+async function AnaliticaAsyncContent({
+  profile,
+  todayIso,
+  greeting,
+}: {
+  profile: DashboardUserProfile;
+  todayIso: string;
+  greeting: string;
+}) {
   const analyticsResult = await getInstitutionalAnalyticsData(profile);
 
   return (
@@ -44,5 +55,20 @@ export default async function AnaliticaHomePage() {
       todayIso={todayIso}
       greeting={greeting}
     />
+  );
+}
+
+export default async function AnaliticaHomePage() {
+  const profile = await getAuthenticatedDashboardContext();
+  const { todayIso, greeting } = getCaracasTimeContext();
+
+  return (
+    <React.Suspense fallback={<AnaliticaLoading />}>
+      <AnaliticaAsyncContent
+        profile={profile}
+        todayIso={todayIso}
+        greeting={greeting}
+      />
+    </React.Suspense>
   );
 }

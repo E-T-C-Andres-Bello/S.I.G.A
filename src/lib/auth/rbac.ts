@@ -15,7 +15,8 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
 }> = [
   {
     prefix: "/control-estudios/orientacion",
-    allowedRoles: ["orientacion", "direccion"],
+    // shortcut: temporalmente visible para QA con control_estudios; RLS en BD sigue estricto para orientacion/direccion
+    allowedRoles: ["orientacion", "direccion", "control_estudios"],
   },
   {
     prefix: "/control-estudios",

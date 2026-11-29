@@ -2,18 +2,20 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
 import {
   AlertCircle,
   BookOpen,
-  Calendar,
   CheckCircle2,
   ClipboardCheck,
+  Compass,
+  Cpu,
   FlaskConical,
   Layers,
   Loader2,
   Plus,
+  Search,
   ShieldAlert,
+  Ship,
   Trash2,
   Users,
 } from "lucide-react";
@@ -21,6 +23,14 @@ import { toast } from "sonner";
 import { cn } from "cn";
 import { ROLE_LABELS } from "@/components/dashboard/DashboardSidebar";
 import { CountUp } from "@/components/dashboard/SigaAnalyticsBento";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   LAB_TOOL_TYPES,
   LAB_TOOL_TYPE_LABELS,
@@ -30,7 +40,6 @@ import {
   type MencionTeacherAbsenceItem,
 } from "@/features/menciones/coordinacion-schemas";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
-import { formatVenezuelanCedulaDisplay } from "@/lib/validators/auth";
 
 type MencionTabKey = "supervision" | "escenarios" | "incidencias";
 
@@ -53,30 +62,26 @@ const ABSENCE_STATUS_LABELS: Record<string, string> = {
   reorganized: "Reorganizada",
 };
 
-const FULL_WEEKDAYS = [
-  "Domingo",
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-];
+function getMencionIcon(code?: string) {
+  const c = (code ?? "").toUpperCase();
+  if (c.includes("ADUANA")) return Ship;
+  if (c.includes("TURISMO")) return Compass;
+  return Cpu;
+}
 
-const MONTH_NAMES = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
-];
+function getToolsForMencion(code?: string): readonly LabToolType[] {
+  const c = (code ?? "").toUpperCase();
+  if (c.includes("ADUANA")) {
+    return ["aduanas_tariff", "aduanas_cif_fob", "aduanas_documentary"];
+  }
+  if (c.includes("TURISMO")) {
+    return ["turismo_routes", "turismo_events", "turismo_reception"];
+  }
+  if (c.includes("TELEM")) {
+    return ["telematica_sql", "telematica_network", "telematica_support_log"];
+  }
+  return LAB_TOOL_TYPES;
+}
 
 export interface MencionCoordinationViewProps {
   profile: DashboardUserProfile;
@@ -90,8 +95,6 @@ export function MencionCoordinationView({
   profile,
   initialData,
   initialError = null,
-  todayIso,
-  greeting,
 }: MencionCoordinationViewProps) {
   const router = useRouter();
   const [data, setData] = React.useState<MencionCoordinationData | null>(
@@ -99,6 +102,10 @@ export function MencionCoordinationView({
   );
   const [activeTab, setActiveTab] =
     React.useState<MencionTabKey>("supervision");
+  const [selectedYearFilter, setSelectedYearFilter] = React.useState<
+    number | "all"
+  >("all");
+  const [searchQuery, setSearchQuery] = React.useState("");
   const [showNewScenarioForm, setShowNewScenarioForm] = React.useState(false);
 
   // Formulario nuevo escenario
@@ -126,19 +133,76 @@ export function MencionCoordinationView({
     }
   }, [data?.selectedMencion?.code]);
 
-  const [y, m, d] = todayIso.split("-").map(Number);
-  const todayDate = new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1));
-  const todayDayNum = String(todayDate.getUTCDate()).padStart(2, "0");
-  const todayWeekday = FULL_WEEKDAYS[todayDate.getUTCDay()] ?? "";
-  const todayMonthName = MONTH_NAMES[todayDate.getUTCMonth()] ?? "";
-  const todayMonthYear = `${todayMonthName} ${todayDate.getUTCFullYear()}`;
+  React.useEffect(() => {
+    if (selectedYearFilter !== "all") {
+      setGradeYear(selectedYearFilter);
+    }
+  }, [selectedYearFilter]);
 
   const handleMencionSwitch = React.useCallback(
     (mencionId: string) => {
-      router.push(`/analitica/mencion?mencionId=${encodeURIComponent(mencionId)}`);
+      setSelectedYearFilter("all");
+      router.push(
+        `/analitica/mencion?mencionId=${encodeURIComponent(mencionId)}`
+      );
     },
     [router]
   );
+
+  // Resumen interactivo por año (1.º a 6.º)
+  const yearBreakdown = React.useMemo(() => {
+    return [1, 2, 3, 4, 5, 6].map((yr) => {
+      const secs = (data?.sections ?? []).filter((s) => s.gradeYear === yr);
+      const enrolled = secs.reduce((acc, s) => acc + s.enrolledCount, 0);
+      const scenariosCount = (data?.scenarios ?? []).filter(
+        (sc) => sc.gradeYear === yr
+      ).length;
+      const assignmentsCount = (data?.assignments ?? []).filter(
+        (a) => a.gradeYear === yr
+      ).length;
+      return {
+        yr,
+        sectionsCount: secs.length,
+        enrolled,
+        scenariosCount,
+        assignmentsCount,
+      };
+    });
+  }, [data?.sections, data?.scenarios, data?.assignments]);
+
+  const q = searchQuery.trim().toLowerCase();
+
+  const filteredSections = React.useMemo(() => {
+    return (data?.sections ?? []).filter(
+      (s) => selectedYearFilter === "all" || s.gradeYear === selectedYearFilter
+    );
+  }, [data?.sections, selectedYearFilter]);
+
+  const filteredAssignments = React.useMemo(() => {
+    return (data?.assignments ?? []).filter((a) => {
+      if (selectedYearFilter !== "all" && a.gradeYear !== selectedYearFilter) {
+        return false;
+      }
+      if (q) {
+        const hay = `${a.teacherName} ${a.subjectName} ${a.gradeYear} ${a.sectionLetter}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data?.assignments, selectedYearFilter, q]);
+
+  const filteredScenarios = React.useMemo(() => {
+    return (data?.scenarios ?? []).filter((sc) => {
+      if (selectedYearFilter !== "all" && sc.gradeYear !== selectedYearFilter) {
+        return false;
+      }
+      if (q) {
+        const hay = `${sc.title} ${sc.instructions} ${LAB_TOOL_TYPE_LABELS[sc.toolType] ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [data?.scenarios, selectedYearFilter, q]);
 
   const handleCreateScenario = React.useCallback(
     async (e: React.FormEvent) => {
@@ -231,7 +295,7 @@ export function MencionCoordinationView({
         );
         toast.success(
           nextValue
-            ? "Escenario aprobado como plantilla base de la mención."
+            ? "Escenario aprobado como plantilla base."
             : "Escenario retirado del catálogo base."
         );
       } catch {
@@ -346,334 +410,346 @@ export function MencionCoordinationView({
   }
 
   const summary = data?.summary;
-  const kpiCards = [
-    {
-      title: "Matrícula en Mención",
-      subtitle: `${summary?.totalSections ?? 0} secciones activas`,
-      badge: "Estudiantes",
-      value: summary?.enrolledStudents ?? 0,
-      icon: Users,
-    },
-    {
-      title: "Cátedras Asignadas",
-      subtitle: "Docentes activos en aula",
-      badge: "Carga",
-      value: summary?.activeAssignments ?? 0,
-      icon: BookOpen,
-    },
-    {
-      title: "Escenarios Base",
-      subtitle: `${data?.scenarios.length ?? 0} registrados en total`,
-      badge: "Laboratorio",
-      value: summary?.baseScenariosCount ?? 0,
-      icon: FlaskConical,
-    },
-    {
-      title: "Inasistencias Abiertas",
-      subtitle: `${summary?.incidentsCount ?? 0} incidencias en diario`,
-      badge: "Atención",
-      value: summary?.openAbsencesCount ?? 0,
-      icon: AlertCircle,
-    },
-  ];
+  const SelectedMencionIcon = getMencionIcon(data?.selectedMencion?.code);
 
   return (
-    <div className="font-hero flex flex-col gap-5 pb-8">
-      {/* Encabezado abierto */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end"
-      >
-        <div>
-          <h1 className="text-[1.85rem] leading-[1.22] font-normal tracking-[-0.03em] text-balance text-foreground sm:text-[2.25rem]">
-            {greeting}, {profile.firstName}
-          </h1>
-          <p className="mt-1.5 text-[13px] leading-[1.55] text-muted-foreground">
-            {todayWeekday}, {Number(todayDayNum)} de{" "}
-            {todayMonthName.toLowerCase()} · Rol activo:{" "}
-            {ROLE_LABELS[profile.primaryRole]} ·{" "}
-            {profile.institutionalEmail ??
-              formatVenezuelanCedulaDisplay(profile.cedula)}
-          </p>
+    <div className="font-hero flex flex-col gap-5 pb-10">
+      {/* 1. Barra de Especialidad y Selector de Mención */}
+      <header className="siga-glass-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-start gap-3.5">
+          <span className="siga-glass-inner flex size-11 shrink-0 items-center justify-center rounded-2xl border text-primary dark:text-[#7dd3fc]">
+            <SelectedMencionIcon className="size-5" aria-hidden="true" />
+          </span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
+                <Layers className="size-3" />
+                {ROLE_LABELS[profile.primaryRole]}
+              </span>
+              {data?.activeMomentoName && (
+                <span className="siga-glass-pill rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  {data.activeSchoolYearName ?? "Período vigente"} ·{" "}
+                  {data.activeMomentoName}
+                </span>
+              )}
+            </div>
+            <h1 className="mt-1 text-xl font-medium tracking-tight text-foreground sm:text-2xl">
+              Coordinación Técnica · {data?.selectedMencion?.name ?? "Mención"}
+            </h1>
+          </div>
         </div>
 
-        <span className="siga-glass-pill inline-flex w-fit items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium text-foreground">
-          <Layers className="size-3.5 text-primary" aria-hidden="true" />
-          <span>
-            Coordinación Técnica ·{" "}
-            {data?.selectedMencion?.name ?? "Sin mención"}
-          </span>
-        </span>
-      </motion.div>
-
-      {/* Fila 1 — Hero Cobalto + Fecha */}
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-        <motion.section
-          aria-label="Resumen de coordinación de mención"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-          className="siga-glass-hero relative flex flex-col justify-between overflow-hidden rounded-[28px] border p-6 text-white sm:p-7 lg:col-span-8"
-        >
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3 py-1 text-[11px] font-medium text-sky-100">
-              <span
-                className="size-1.5 rounded-full bg-emerald-300"
-                aria-hidden="true"
-              />
-              Supervisión Acotada · {data?.selectedMencion?.name ?? "Mención"}
-            </span>
-
-            <h2 className="mt-4 text-2xl leading-[1.34] font-normal tracking-[-0.022em] text-balance text-white sm:text-[1.95rem] sm:leading-[1.3]">
-              Gestión{" "}
-              <i className="font-cursive inline-block px-0.5 py-0.5 font-normal text-sky-200">
-                técnica
-              </i>{" "}
-              de 1.º a 6.º año
-            </h2>
-
-            <p className="mt-2.5 max-w-xl text-[13.5px] leading-[1.65] text-sky-100/85">
-              Supervisión académica de secciones, estandarización del catálogo de
-              prácticas de laboratorio y reorganización oportuna ante inasistencias
-              docentes.
-            </p>
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {!data?.isScopedToSingleMencion &&
-              data &&
-              data.allowedMenciones.length > 1 ? (
-                <select
-                  aria-label="Seleccionar mención técnica"
-                  value={data.selectedMencion?.id ?? ""}
-                  onChange={(e) => handleMencionSwitch(e.target.value)}
-                  className="h-9 rounded-xl border border-white/25 bg-white/12 px-3 text-xs font-medium text-white outline-none backdrop-blur-md transition hover:bg-white/20 [&>option]:bg-[#0f172a] [&>option]:text-white"
+        {/* Selector interactivo de Especialidades */}
+        {!data?.isScopedToSingleMencion &&
+        data &&
+        data.allowedMenciones.length > 1 ? (
+          <div
+            role="group"
+            aria-label="Cambiar mención técnica"
+            className="siga-glass-inner flex flex-wrap items-center gap-1 rounded-2xl border p-1"
+          >
+            {data.allowedMenciones.map((mItem) => {
+              const Icon = getMencionIcon(mItem.code);
+              const isSelected = data.selectedMencion?.id === mItem.id;
+              return (
+                <button
+                  key={mItem.id}
+                  type="button"
+                  onClick={() => handleMencionSwitch(mItem.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition",
+                    isSelected
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
                 >
-                  {data.allowedMenciones.map((mItem) => (
-                    <option key={mItem.id} value={mItem.id}>
-                      {mItem.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-sky-100">
-                  Mención: {data?.selectedMencion?.name ?? "—"}
-                </span>
-              )}
-            </div>
-
-            <span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#0b1d59] shadow-xs">
-              {data?.activeSchoolYearName ?? "Período vigente"}
-            </span>
+                  <Icon className="size-3.5" />
+                  <span>{mItem.name}</span>
+                </button>
+              );
+            })}
           </div>
-        </motion.section>
+        ) : null}
+      </header>
 
-        <motion.aside
-          aria-label="Calendario y corte de mención"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="siga-glass-surface flex flex-col justify-between rounded-[28px] border p-5 sm:p-6 lg:col-span-4"
-        >
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <span className="font-kpi-num text-[2.85rem] leading-[1.08] font-light text-foreground">
-                  {todayDayNum}
-                </span>
-                <div>
-                  <p className="text-sm leading-snug font-medium text-foreground">
-                    {todayWeekday}
-                  </p>
-                  <p className="mt-1 text-xs leading-normal text-muted-foreground">
-                    {todayMonthYear}
-                  </p>
-                </div>
-              </div>
-              <span className="siga-glass-inner flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
-                <Calendar className="size-4" aria-hidden="true" />
-              </span>
-            </div>
-
-            <div className="siga-glass-inner mt-5 rounded-2xl border p-4">
-              <span className="text-[11px] font-medium text-muted-foreground">
-                Momento en curso
-              </span>
-              <p className="mt-1 text-sm font-semibold text-foreground">
-                {data?.activeMomentoName ?? "Sin momento activo"}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {data?.activeSchoolYearName ?? "Año escolar vigente"}
-              </p>
-            </div>
-          </div>
-
-          <div className="my-4 h-px bg-border/60" />
-
-          <div className="siga-glass-inner flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-foreground">
-                Incidencias de diario
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Reportadas en tu mención
-              </p>
-            </div>
-            <span className="font-kpi-num text-2xl font-light text-primary dark:text-[#7dd3fc]">
-              <CountUp value={summary?.incidentsCount ?? 0} />
-            </span>
-          </div>
-        </motion.aside>
-      </div>
-
-      {/* Fila 2 — 4 Tarjetas KPI */}
+      {/* 2. Tira Compacta de Indicadores */}
       <section
         aria-label="Indicadores de la mención"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
       >
-        {kpiCards.map((card, index) => {
-          const Icon = card.icon;
-          return (
-            <motion.div
-              key={card.title}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.35,
-                delay: 0.05 * index,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              whileHover={{ y: -3 }}
-              className="siga-glass-surface flex flex-col justify-between rounded-[24px] border p-5 text-foreground transition-shadow"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="siga-glass-inner flex size-9 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
-                  <Icon className="size-4" aria-hidden="true" />
-                </span>
-                <span className="siga-glass-pill rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  {card.badge}
-                </span>
-              </div>
+        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+          <div>
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Matrícula en mención
+            </p>
+            <p className="font-kpi-num mt-1 text-2xl font-light text-foreground">
+              <CountUp value={summary?.enrolledStudents ?? 0} />
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {summary?.totalSections ?? 0} secciones activas
+            </p>
+          </div>
+          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
+            <Users className="size-4" />
+          </span>
+        </div>
 
-              <div className="mt-5">
-                <span className="font-kpi-num block text-[2.45rem] leading-none font-light">
-                  <CountUp value={card.value} />
-                </span>
-                <h3 className="mt-3 text-sm font-medium text-foreground">
-                  {card.title}
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {card.subtitle}
-                </p>
-              </div>
-            </motion.div>
-          );
-        })}
+        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+          <div>
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Cátedras asignadas
+            </p>
+            <p className="font-kpi-num mt-1 text-2xl font-light text-foreground">
+              <CountUp value={summary?.activeAssignments ?? 0} />
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Docentes activos en aula
+            </p>
+          </div>
+          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-sky-500">
+            <BookOpen className="size-4" />
+          </span>
+        </div>
+
+        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+          <div>
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Escenarios base
+            </p>
+            <p className="font-kpi-num mt-1 text-2xl font-light text-foreground">
+              <CountUp value={summary?.baseScenariosCount ?? 0} />
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {data?.scenarios.length ?? 0} prácticas totales
+            </p>
+          </div>
+          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-emerald-500">
+            <FlaskConical className="size-4" />
+          </span>
+        </div>
+
+        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+          <div>
+            <p className="text-[11px] font-medium text-muted-foreground">
+              Inasistencias abiertas
+            </p>
+            <p className="font-kpi-num mt-1 text-2xl font-light text-foreground">
+              <CountUp value={summary?.openAbsencesCount ?? 0} />
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {summary?.incidentsCount ?? 0} incidencias de diario
+            </p>
+          </div>
+          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-amber-500">
+            <AlertCircle className="size-4" />
+          </span>
+        </div>
       </section>
 
-      {/* Navegación por Pestañas */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            {
-              key: "supervision",
-              label: "Supervisión Académica",
-              icon: ClipboardCheck,
-            },
-            {
-              key: "escenarios",
-              label: `Escenarios Prácticos (${data?.scenarios.length ?? 0})`,
-              icon: FlaskConical,
-            },
-            {
-              key: "incidencias",
-              label: `Inasistencias e Incidencias (${
-                (data?.teacherAbsences.length ?? 0) +
-                (data?.diaryIncidents.length ?? 0)
-              })`,
-              icon: AlertCircle,
-            },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.key;
-          return (
+      {/* 3. Selector Interactivo de Año (1.º a 6.º Año Técnico) */}
+      <section
+        aria-label="Filtro por año de estudio"
+        className="siga-glass-surface rounded-[26px] border p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-medium text-foreground">
+              Mapa por Año de Estudio (1.º a 6.º)
+            </h2>
+            <p className="text-[11px] text-muted-foreground">
+              Pulsa un año para filtrar secciones, cátedras y escenarios prácticos.
+            </p>
+          </div>
+          {selectedYearFilter !== "all" && (
             <button
-              key={tab.key}
               type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
-                isActive
-                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "siga-glass-pill text-muted-foreground hover:text-foreground"
-              )}
+              onClick={() => setSelectedYearFilter("all")}
+              className="siga-glass-pill rounded-full border px-3 py-1 text-[11px] font-medium text-primary hover:bg-muted/40 dark:text-[#7dd3fc]"
             >
-              <Icon className="size-3.5" />
-              <span>{tab.label}</span>
+              Ver todos los años
             </button>
-          );
-        })}
+          )}
+        </div>
+
+        <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+          {yearBreakdown.map((item) => {
+            const isSelected = selectedYearFilter === item.yr;
+            return (
+              <button
+                key={item.yr}
+                type="button"
+                onClick={() =>
+                  setSelectedYearFilter((prev) =>
+                    prev === item.yr ? "all" : item.yr
+                  )
+                }
+                className={cn(
+                  "flex flex-col items-start rounded-2xl border p-3 text-left transition",
+                  isSelected
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                    : "siga-glass-inner hover:border-primary/40"
+                )}
+              >
+                <div className="flex w-full items-center justify-between">
+                  <span className="text-xs font-semibold">
+                    {item.yr}.º Año
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[10px] font-medium",
+                      isSelected
+                        ? "bg-white/20 text-white"
+                        : "bg-primary/10 text-primary dark:text-[#7dd3fc]"
+                    )}
+                  >
+                    {item.sectionsCount} sec.
+                  </span>
+                </div>
+                <div
+                  className={cn(
+                    "mt-2 flex w-full items-center justify-between text-[11px]",
+                    isSelected ? "text-sky-100" : "text-muted-foreground"
+                  )}
+                >
+                  <span>{item.enrolled} alum.</span>
+                  <span>{item.scenariosCount} práct.</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 4. Pestañas + Buscador en Vivo */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              {
+                key: "supervision",
+                label: "Supervisión Académica",
+                icon: ClipboardCheck,
+              },
+              {
+                key: "escenarios",
+                label: `Escenarios Prácticos (${filteredScenarios.length})`,
+                icon: FlaskConical,
+              },
+              {
+                key: "incidencias",
+                label: `Inasistencias e Incidencias (${
+                  (data?.teacherAbsences.length ?? 0) +
+                  (data?.diaryIncidents.length ?? 0)
+                })`,
+                icon: AlertCircle,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
+                  isActive
+                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                    : "siga-glass-pill text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon className="size-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar docente, materia o práctica..."
+            className="siga-glass-inner h-9 w-full rounded-full border pr-3 pl-8 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+          />
+        </div>
       </div>
 
       {/* TAB 1: SUPERVISIÓN ACADÉMICA */}
       {activeTab === "supervision" && (
         <div className="space-y-5">
-          <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
-            <h2 className="text-base font-medium text-foreground">
-              Secciones de la Mención
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Matrícula activa y capacidad instalada por año de estudio.
-            </p>
+          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-medium text-foreground">
+                  Secciones de {data?.selectedMencion?.name ?? "la mención"}
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Matrícula activa y capacidad instalada
+                  {selectedYearFilter !== "all"
+                    ? ` · Filtrado en ${selectedYearFilter}.º Año`
+                    : ""}
+                  .
+                </p>
+              </div>
+            </div>
 
-            {!data || data.sections.length === 0 ? (
-              <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
-                No hay secciones registradas para esta mención en el período
-                actual.
+            {filteredSections.length === 0 ? (
+              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+                No hay secciones registradas para este filtro.
               </div>
             ) : (
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {data.sections.map((sec) => (
-                  <div
-                    key={sec.sectionId}
-                    className="siga-glass-inner flex items-center justify-between rounded-2xl border px-4 py-3"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        {sec.gradeYear}.º Año &quot;{sec.sectionLetter}&quot;
-                      </p>
+                {filteredSections.map((sec) => {
+                  const pct = Math.min(
+                    100,
+                    Math.round(
+                      (sec.enrolledCount / Math.max(sec.capacity, 1)) * 100
+                    )
+                  );
+                  return (
+                    <div
+                      key={sec.sectionId}
+                      className="siga-glass-inner flex flex-col gap-2 rounded-2xl border px-4 py-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium text-foreground">
+                          {sec.gradeYear}.º Año &quot;{sec.sectionLetter}&quot;
+                        </p>
+                        <span className="text-xs font-semibold tabular-nums text-primary dark:text-[#7dd3fc]">
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                       <p className="text-[11px] text-muted-foreground">
-                        {sec.enrolledCount} de {sec.capacity} cupos
+                        {sec.enrolledCount} de {sec.capacity} cupos ocupados
                       </p>
                     </div>
-                    <span className="siga-glass-pill rounded-full border px-2.5 py-0.5 text-xs font-medium text-primary dark:text-[#7dd3fc]">
-                      {Math.round(
-                        (sec.enrolledCount / Math.max(sec.capacity, 1)) * 100
-                      )}
-                      %
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
 
-          <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
+          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
             <h2 className="text-base font-medium text-foreground">
               Avance Docente y Planes de Evaluación
             </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Seguimiento de carga académica de las cátedras de tu mención.
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Seguimiento de carga académica de las cátedras de la mención.
             </p>
 
-            {!data || data.assignments.length === 0 ? (
-              <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                No hay cátedras asignadas para esta mención en el período
-                vigente.
+            {filteredAssignments.length === 0 ? (
+              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                No hay cátedras asignadas que coincidan con el filtro actual.
               </div>
             ) : (
               <div className="mt-4 overflow-x-auto">
@@ -690,7 +766,7 @@ export function MencionCoordinationView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
-                    {data.assignments.map((row) => (
+                    {filteredAssignments.map((row) => (
                       <tr key={row.assignmentId} className="hover:bg-muted/20">
                         <td className="py-3 pr-4 font-medium text-foreground">
                           {row.teacherName}
@@ -707,7 +783,7 @@ export function MencionCoordinationView({
                               row.planStatus}
                           </span>
                         </td>
-                        <td className="py-3 text-right font-medium text-foreground">
+                        <td className="py-3 text-right font-medium tabular-nums text-foreground">
                           {row.gradedCount}/{row.enrolledCount}
                         </td>
                       </tr>
@@ -722,13 +798,13 @@ export function MencionCoordinationView({
 
       {/* TAB 2: CATÁLOGO DE ESCENARIOS PRÁCTICOS */}
       {activeTab === "escenarios" && (
-        <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
+        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-medium text-foreground">
-                Catálogo de Escenarios Prácticos
+                Taller de Escenarios Prácticos
               </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Estandariza los ejercicios base para los laboratorios de{" "}
                 {data?.selectedMencion?.name ?? "la mención"}.
               </p>
@@ -736,7 +812,7 @@ export function MencionCoordinationView({
 
             <button
               type="button"
-              onClick={() => setShowNewScenarioForm((v) => !v)}
+              onClick={() => setShowNewScenarioForm(true)}
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90"
             >
               <Plus className="size-3.5" />
@@ -744,123 +820,186 @@ export function MencionCoordinationView({
             </button>
           </div>
 
-          {showNewScenarioForm && (
-            <form
-              onSubmit={handleCreateScenario}
-              className="siga-glass-inner mt-5 space-y-4 rounded-2xl border p-4 sm:p-5"
-            >
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Dialog
+            open={showNewScenarioForm}
+            onOpenChange={setShowNewScenarioForm}
+          >
+            <DialogContent className="siga-glass-surface max-w-xl rounded-[28px] border p-6 backdrop-blur-2xl sm:p-7">
+              <DialogHeader>
+                <div className="mb-1 flex items-center gap-2">
+                  <span className="siga-glass-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
+                    <FlaskConical className="size-3" />
+                    {data?.selectedMencion?.name ?? "Mención Técnica"}
+                  </span>
+                  {selectedYearFilter !== "all" && (
+                    <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
+                      {selectedYearFilter}.º Año
+                    </span>
+                  )}
+                </div>
+                <DialogTitle className="text-lg font-medium text-foreground">
+                  Nuevo escenario práctico
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  Configura la consigna y el entorno de laboratorio para los
+                  estudiantes de {data?.selectedMencion?.name ?? "la mención"}.
+                </DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={handleCreateScenario} className="mt-2 space-y-4">
+                {/* Año de estudio dinámico */}
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-foreground">
+                  <span className="mb-1.5 block text-xs font-medium text-foreground">
                     Año de estudio
-                  </label>
-                  <select
-                    value={gradeYear}
-                    onChange={(e) => setGradeYear(Number(e.target.value))}
-                    className="h-9 w-full rounded-xl border border-border/70 bg-background/80 px-3 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    {[1, 2, 3, 4, 5, 6].map((yr) => (
-                      <option key={yr} value={yr}>
-                        {yr}.º Año
-                      </option>
-                    ))}
-                  </select>
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(selectedYearFilter !== "all"
+                      ? [selectedYearFilter]
+                      : [1, 2, 3, 4, 5, 6]
+                    ).map((yr) => {
+                      const activeYr =
+                        selectedYearFilter !== "all"
+                          ? selectedYearFilter
+                          : gradeYear;
+                      const isSel = activeYr === yr;
+                      return (
+                        <button
+                          key={yr}
+                          type="button"
+                          onClick={() => setGradeYear(yr)}
+                          className={cn(
+                            "rounded-xl border px-3 py-1.5 text-xs font-medium transition",
+                            isSel
+                              ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                              : "siga-glass-inner text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {yr}.º Año
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium text-foreground">
+                {/* Entornos dinámicos según la mención */}
+                <div>
+                  <span className="mb-1.5 block text-xs font-medium text-foreground">
                     Entorno de laboratorio
-                  </label>
-                  <select
-                    value={toolType}
-                    onChange={(e) => setToolType(e.target.value as LabToolType)}
-                    className="h-9 w-full rounded-xl border border-border/70 bg-background/80 px-3 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    {LAB_TOOL_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {LAB_TOOL_TYPE_LABELS[t]}
-                      </option>
-                    ))}
-                  </select>
+                  </span>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {getToolsForMencion(data?.selectedMencion?.code).map(
+                      (t) => {
+                        const isSel = toolType === t;
+                        const shortLabel = (
+                          LAB_TOOL_TYPE_LABELS[t] ?? t
+                        ).split("·")[1]?.trim() ?? t;
+                        return (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setToolType(t)}
+                            className={cn(
+                              "flex items-center justify-center rounded-xl border px-3 py-2 text-center text-xs font-medium transition",
+                              isSel
+                                ? "border-primary bg-primary/15 text-primary ring-1 ring-primary/40 dark:text-[#7dd3fc]"
+                                : "siga-glass-inner text-muted-foreground hover:text-foreground"
+                            )}
+                          >
+                            {shortLabel}
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-foreground">
-                  Título del escenario práctico
-                </label>
-                <input
-                  type="text"
-                  required
-                  minLength={4}
-                  maxLength={140}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ej. Consulta de inventario y control de stock"
-                  className="h-9 w-full rounded-xl border border-border/70 bg-background/80 px-3 text-xs text-foreground outline-none focus:border-primary"
-                />
-              </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-foreground">
+                    Título del escenario práctico
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={4}
+                    maxLength={140}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Ej. Circuito turístico del Parque La Llovizna"
+                    className="siga-glass-inner h-10 w-full rounded-xl border px-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+                  />
+                </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-foreground">
-                  Consigna e instrucciones para el estudiante
-                </label>
-                <textarea
-                  required
-                  minLength={10}
-                  maxLength={2000}
-                  rows={3}
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
-                  placeholder="Describe los pasos, criterios de evaluación y entregables esperados..."
-                  className="w-full rounded-xl border border-border/70 bg-background/80 p-3 text-xs text-foreground outline-none focus:border-primary"
-                />
-              </div>
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-xs font-medium text-foreground">
+                      Consigna e instrucciones
+                    </label>
+                    <span className="text-[10px] tabular-nums text-muted-foreground">
+                      {instructions.length}/2000
+                    </span>
+                  </div>
+                  <textarea
+                    required
+                    minLength={10}
+                    maxLength={2000}
+                    rows={4}
+                    value={instructions}
+                    onChange={(e) => setInstructions(e.target.value)}
+                    placeholder="Describe los pasos, criterios de evaluación y entregables esperados..."
+                    className="siga-glass-inner w-full rounded-xl border p-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+                  />
+                </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="inline-flex items-center gap-2 text-xs text-foreground">
+                <label className="siga-glass-inner flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3">
+                  <div>
+                    <span className="block text-xs font-medium text-foreground">
+                      Aprobar como plantilla base
+                    </span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      Disponible de inmediato para todos los docentes de la mención.
+                    </span>
+                  </div>
                   <input
                     type="checkbox"
                     checked={isBaseCatalog}
                     onChange={(e) => setIsBaseCatalog(e.target.checked)}
                     className="size-4 rounded border-border accent-primary"
                   />
-                  <span>Aprobar como escenario base para todos los docentes</span>
                 </label>
 
-                <div className="flex items-center gap-2">
+                <DialogFooter className="gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setShowNewScenarioForm(false)}
-                    className="rounded-full border border-border/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    className="siga-glass-inner rounded-full border px-4 py-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={submittingScenario}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2 text-xs font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:opacity-50"
                   >
                     {submittingScenario && (
                       <Loader2 className="size-3.5 animate-spin" />
                     )}
                     <span>Guardar escenario</span>
                   </button>
-                </div>
-              </div>
-            </form>
-          )}
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
 
-          {!data || data.scenarios.length === 0 ? (
+          {filteredScenarios.length === 0 ? (
             <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-              Aún no hay escenarios prácticos registrados para esta mención.
+              No hay escenarios prácticos que coincidan con el filtro actual.
             </div>
           ) : (
             <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
-              {data.scenarios.map((sc) => (
+              {filteredScenarios.map((sc) => (
                 <div
                   key={sc.id}
-                  className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4"
+                  className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 transition hover:border-primary/40"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
@@ -917,17 +1056,17 @@ export function MencionCoordinationView({
       {/* TAB 3: INCIDENCIAS E INASISTENCIAS DOCENTES */}
       {activeTab === "incidencias" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6 lg:col-span-6">
+          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-6">
             <h2 className="text-base font-medium text-foreground">
               Avisos de Inasistencia Docente
             </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Coordina suplencias o actividades de aula ante ausencias reportadas.
             </p>
 
             {!data || data.teacherAbsences.length === 0 ? (
-              <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
-                No hay avisos de inasistencia registrados en tu mención.
+              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+                No hay avisos de inasistencia registrados en esta mención.
               </div>
             ) : (
               <div className="mt-4 space-y-3">
@@ -997,17 +1136,17 @@ export function MencionCoordinationView({
             )}
           </div>
 
-          <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6 lg:col-span-6">
+          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-6">
             <h2 className="text-base font-medium text-foreground">
               Incidencias en Diario de Clases
             </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Novedades pedagógicas y derivaciones registradas por docentes en
               aula.
             </p>
 
             {!data || data.diaryIncidents.length === 0 ? (
-              <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
                 No se han reportado incidencias recientes en el diario de clases.
               </div>
             ) : (
@@ -1051,4 +1190,3 @@ export function MencionCoordinationView({
     </div>
   );
 }
-
