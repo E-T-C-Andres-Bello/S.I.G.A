@@ -404,8 +404,8 @@ export function StudentAcademicHistoryView({
                 {currentPeriod ? ` · ${currentPeriod.gradeYear}.º Año` : ""}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Haz clic en cualquier asignatura para abrir sus evaluaciones,
-                horario y simulador.
+                Haz clic en cualquier asignatura para abrir sus evaluaciones y
+                horario.
               </p>
             </div>
             {currentPeriod ? (

@@ -10,6 +10,7 @@ import {
   Bell,
   BookOpenCheck,
   BriefcaseBusiness,
+  Building2,
   CalendarCheck2,
   ClipboardCheck,
   ClipboardList,
@@ -182,7 +183,10 @@ function PrismaticCrystalGem({
 }
 
 export interface DashboardSidebarProps {
-  profile: Pick<DashboardUserProfile, "primaryRole" | "accessTier">;
+  profile: Pick<
+    DashboardUserProfile,
+    "primaryRole" | "accessTier" | "currentGradeYear"
+  >;
   expanded?: boolean;
   onToggleExpand?: () => void;
   onNavigate?: () => void;
@@ -280,6 +284,15 @@ export function DashboardSidebar({
           icon: BriefcaseBusiness,
         }
       );
+
+      if ((profile.currentGradeYear ?? 0) >= 5) {
+        items.push({
+          id: "pasantias",
+          label: "Pasantías",
+          href: "/pasantias",
+          icon: Building2,
+        });
+      }
     }
 
     if (
@@ -305,6 +318,12 @@ export function DashboardSidebar({
           label: "Calificaciones",
           href: "/docente/notas",
           icon: FileSpreadsheet,
+        },
+        {
+          id: "pasantias-tutor",
+          label: "Pasantías",
+          href: "/pasantias/tutor",
+          icon: Building2,
         }
       );
     }
@@ -376,7 +395,12 @@ export function DashboardSidebar({
     }
 
     return items;
-  }, [homeHref, isVerifiedWorkspace, profile.primaryRole]);
+  }, [
+    homeHref,
+    isVerifiedWorkspace,
+    profile.currentGradeYear,
+    profile.primaryRole,
+  ]);
 
   const asideRef = React.useRef<HTMLElement | null>(null);
   const [size, setSize] = React.useState({

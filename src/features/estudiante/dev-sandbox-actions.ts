@@ -116,6 +116,7 @@ async function requireQaStudentSession() {
 }
 
 function revalidateStudentRoutes() {
+  revalidatePath("/", "layout");
   revalidatePath("/estudiante");
   revalidatePath("/estudiante/asignaturas");
   revalidatePath("/estudiante/asignaturas", "layout");

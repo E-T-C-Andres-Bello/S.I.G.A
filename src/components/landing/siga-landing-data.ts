@@ -54,7 +54,7 @@ export const ROLE_MODULES: RoleModule[] = [
       "Consulta tus calificaciones por lapso, entrega tus actividades de clase y descarga tus documentos sin hacer filas.",
     features: [
       "Horario interactivo, calendario de evaluaciones y progreso por momento",
-      "Calculadora \"¿Cuánto necesito para aprobar?\" con tus notas reales",
+      "Resumen académico, Ficha Académica en PDF e historial multianual",
       "Carnet digital inteligente para asistencia y trámites del plantel",
       "Tutor de estudio 24/7 entrenado únicamente con las guías de tus profesores",
     ],
@@ -62,7 +62,7 @@ export const ROLE_MODULES: RoleModule[] = [
     previewSubtitle: "Momento Pedagógico Activo",
     previewItems: [
       { label: "Promedio del lapso", value: "17.8 pts · Al día", status: "ok" },
-      { label: "Próxima evaluación", value: "Calculadora activa", status: "accent" },
+      { label: "Resumen académico", value: "Ficha PDF y pensum", status: "accent" },
       { label: "Tutor de Estudio", value: "Disponible con tus guías", status: "neutral" },
       { label: "Carnet Digital", value: "Activo · Verificación QR", status: "ok" },
     ],

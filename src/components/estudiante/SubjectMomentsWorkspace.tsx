@@ -8,7 +8,6 @@ import {
   FileCheck2,
   MessageSquareQuote,
 } from "lucide-react";
-import { StudentGradeSimulator } from "@/components/estudiante/StudentGradeSimulator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,7 +48,6 @@ export interface SubjectMomentsWorkspaceProps {
   gradingScale: "NUMERIC_1_20" | "LITERAL_A_E";
   activeMomentNumber: number | null;
   moments: SubjectMomentDetail[];
-  /** En modo compacto (desplegable), el simulador y la comparativa anual siguen disponibles sin recargar página. */
   showReviewAction?: boolean;
 }
 
@@ -88,15 +86,13 @@ function renderItemStatusBadge(status: SubjectEvaluationItemDetail["itemStatus"]
 
 /**
  * Espacio reutilizable de evaluaciones por Momento Pedagógico (I, II, III y Anual)
- * más mini-simulador MPPE integrado. Usado tanto en tarjetas desplegables como
- * en el expediente completo por asignatura.
+ * para el expediente de cada asignatura.
  */
 export function SubjectMomentsWorkspace({
   accessTier,
   schoolYearName,
   subjectCode,
   subjectName,
-  gradingScale,
   activeMomentNumber,
   moments,
   showReviewAction = true,
@@ -125,8 +121,8 @@ export function SubjectMomentsWorkspace({
         <AlertTitle>Vista previa curricular (acceso provisional)</AlertTitle>
         <AlertDescription>
           <p>
-            Las evaluaciones detalladas, calificaciones y el simulador se
-            desbloquearán automáticamente al vincular tu correo institucional{" "}
+            Las evaluaciones detalladas y calificaciones se desbloquearán
+            automáticamente al vincular tu correo institucional{" "}
             <strong>@etcandresbello.org</strong>.
           </p>
         </AlertDescription>
@@ -337,15 +333,6 @@ export function SubjectMomentsWorkspace({
               </div>
             )}
           </div>
-
-          {gradingScale === "NUMERIC_1_20" ? (
-            <StudentGradeSimulator
-              simulatorSubjects={[mom.simulatorInput]}
-              pendingSubjects={[]}
-              activeMomentName={mom.momentName}
-              embeddedSingleSubject
-            />
-          ) : null}
         </TabsContent>
       ))}
 

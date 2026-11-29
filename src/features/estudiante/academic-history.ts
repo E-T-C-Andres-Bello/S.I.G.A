@@ -1,5 +1,11 @@
-import { computeMppeFinalNumeric } from "./grade-simulator";
 import type { PendingSubjectAttemptSummary } from "./dashboard-data";
+
+/**
+ * Replica el redondeo oficial MPPE: promedio ponderado redondeado al entero más cercano entre 1 y 20.
+ */
+export function computeMppeFinalNumeric(rawWeightedAvg: number): number {
+  return Math.max(1, Math.min(20, Math.round(rawWeightedAvg)));
+}
 
 export type AcademicHistorySubjectStatus =
   | "approved"

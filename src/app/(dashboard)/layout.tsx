@@ -23,6 +23,7 @@ export default async function DashboardLayout({
     primaryRole: profile.primaryRole,
     accessTier: profile.accessTier,
     unreadNotificationsCount: profile.unreadNotificationsCount,
+    currentGradeYear: profile.currentGradeYear,
   };
 
   let devToolbarNode: React.ReactNode = null;

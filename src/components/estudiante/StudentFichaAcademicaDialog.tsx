@@ -62,9 +62,9 @@ export function StudentFichaAcademicaDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[92vh] max-w-4xl flex-col gap-0 overflow-hidden rounded-[26px] border border-border/80 bg-background/95 p-0 shadow-2xl backdrop-blur-xl"
+        className="flex h-[92vh] w-[95vw] max-w-5xl flex-col gap-0 overflow-hidden rounded-[26px] border border-border/80 bg-background/95 p-0 shadow-2xl backdrop-blur-xl sm:max-w-5xl"
       >
-        <DialogHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5 text-left print:hidden">
+        <DialogHeader className="flex shrink-0 flex-row flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5 text-left print:hidden">
           <div>
             <DialogTitle className="text-sm font-semibold text-foreground">
               Ficha Académica — Vista Previa
@@ -116,8 +116,8 @@ export function StudentFichaAcademicaDialog({
         </DialogHeader>
 
         {/* Hoja blanca formal tipo acta lista para imprimir o descargar */}
-        <div className="overflow-y-auto bg-muted/40 p-4 sm:p-6 print:overflow-visible print:bg-white print:p-0">
-          <article className="mx-auto max-w-[780px] rounded-xl border border-slate-200 bg-white p-6 text-slate-950 shadow-sm sm:p-8 print:rounded-none print:border-0 print:shadow-none">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-4 sm:p-6 print:overflow-visible print:bg-white print:p-0">
+          <article className="mx-auto max-w-[880px] rounded-xl border border-slate-200 bg-white p-6 text-slate-950 shadow-sm sm:p-8 print:rounded-none print:border-0 print:shadow-none">
             <header className="flex items-start justify-between gap-4 border-b-2 border-[#102a68] pb-3">
               <div className="flex items-center gap-3">
                 <Image

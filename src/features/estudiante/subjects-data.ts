@@ -7,12 +7,6 @@ import {
   type NeonAuthSessionContext,
 } from "@/lib/db/neon";
 import {
-  analyzeSubjectSimulation,
-  type SimulatorEvaluationItem,
-  type SimulatorOutcomeStatus,
-  type SubjectSimulatorInput,
-} from "./grade-simulator";
-import {
   classifyCurriculumAxis,
   getSubjectProgressionContext,
   resolveCurriculumNodeStatus,
@@ -112,7 +106,6 @@ export interface SubjectMomentDetail {
   evaluatedWeight: number;
   totalWeight: number;
   items: SubjectEvaluationItemDetail[];
-  simulatorInput: SubjectSimulatorInput;
 }
 
 export interface EnrolledSubjectCardData {
@@ -136,8 +129,6 @@ export interface EnrolledSubjectCardData {
   evaluatedItemsCount: number;
   totalItemsCount: number;
   evaluationProgressPercent: number;
-  simulationStatus: SimulatorOutcomeStatus;
-  requiredUniformScore: number | null;
   isPendingRecovery: boolean;
   moments: SubjectMomentDetail[];
   pendingAttempts: PendingSubjectAttemptSummary[];
@@ -486,27 +477,6 @@ function buildMomentsDetailForSubject(params: {
       `${params.enrollmentId}:${params.curriculumSubjectId}:${mom.id}`
     );
 
-    const simulatorItems: SimulatorEvaluationItem[] = detailedItems.map((it) => ({
-      id: it.id,
-      title: it.title,
-      evaluationType: it.evaluationType,
-      weightPercent: it.weightPercent,
-      maxPoints: it.maxPoints,
-      scheduledDate: it.scheduledDate,
-      recordedScore: it.numericScore,
-    }));
-
-    const simulatorInput: SubjectSimulatorInput = {
-      curriculumSubjectId: params.curriculumSubjectId,
-      subjectCode: params.subjectCode,
-      subjectName: params.subjectName,
-      gradingScale: params.gradingScale,
-      passingThreshold: params.passingThreshold,
-      planTitle: plan?.title ?? null,
-      planStatus: plan?.status ?? null,
-      items: simulatorItems,
-    };
-
     return {
       momentoId: mom.id,
       momentNumber: mom.moment_number,
@@ -529,7 +499,6 @@ function buildMomentsDetailForSubject(params: {
       evaluatedWeight: Math.round(evaluatedWeight * 100) / 100,
       totalWeight: Math.round(totalWeight * 100) / 100,
       items: detailedItems,
-      simulatorInput,
     };
   });
 }
@@ -930,7 +899,6 @@ export async function getStudentCurriculumOverviewData(
         calendarEvents: [],
         scheduleBlocks: [],
         teacherAbsenceAlerts: [],
-        simulatorSubjects: [],
         pendingSubjects: [],
         medals: [],
       },
@@ -1017,19 +985,6 @@ export async function getStudentCurriculumOverviewData(
         momentsDetail[0] ??
         null;
 
-      const simAnalysis = activeMomDetail
-        ? analyzeSubjectSimulation(activeMomDetail.simulatorInput)
-        : analyzeSubjectSimulation({
-            curriculumSubjectId: cs.id,
-            subjectCode: subj.code,
-            subjectName: subj.name,
-            gradingScale: subj.grading_scale,
-            passingThreshold: Number(subj.passing_threshold || 10),
-            planTitle: null,
-            planStatus: null,
-            items: [],
-          });
-
       const evaluatedItemsCount = activeMomDetail
         ? activeMomDetail.items.filter((i) => i.itemStatus === "graded").length
         : 0;
@@ -1065,16 +1020,14 @@ export async function getStudentCurriculumOverviewData(
         activeMomentNumber: activeMoment?.moment_number ?? null,
         activeMomentName: activeMoment?.name ?? null,
         activeMomentGradeNumeric:
-          activeMomDetail?.finalGrade?.finalNumeric ??
-          simAnalysis.currentMppeNumeric ??
-          null,
+          activeMomDetail?.finalGrade?.finalNumeric ?? null,
         activeMomentGradeLiteral:
           activeMomDetail?.finalGrade?.finalLiteral ?? null,
         evaluatedItemsCount,
         totalItemsCount,
-        evaluationProgressPercent: Math.round(simAnalysis.evaluatedWeight),
-        simulationStatus: simAnalysis.status,
-        requiredUniformScore: simAnalysis.requiredUniformScore,
+        evaluationProgressPercent: Math.round(
+          activeMomDetail?.evaluatedWeight ?? 0
+        ),
         isPendingRecovery: pendingRecoverySubjectIds.has(cs.id),
         moments: momentsDetail,
         pendingAttempts: mapPendingAttemptsForSubject(pendingAttempts, subj.code),
@@ -1277,7 +1230,6 @@ export async function getStudentCurriculumOverviewData(
     calendarEvents: [],
     scheduleBlocks: [],
     teacherAbsenceAlerts: [],
-    simulatorSubjects: [],
     pendingSubjects: [],
     medals: [],
   };

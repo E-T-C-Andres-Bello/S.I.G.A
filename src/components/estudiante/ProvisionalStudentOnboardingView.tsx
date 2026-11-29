@@ -229,8 +229,9 @@ export function ProvisionalStudentOnboardingView({
               Por seguridad K12, en modo provisional solo puedes consultar tu
               ficha de inscripción, registrar un correo de recuperación y
               solicitar la activación. Al vincular tu correo institucional de
-              Google Workspace desbloquearás notas, simulador, horario, Carnet
-              QR, Aula Virtual, Tutor IA, menciones y trámites escolares.
+              Google Workspace desbloquearás notas, horario, historial
+              académico, Carnet QR, Aula Virtual, Tutor IA, menciones y
+              trámites escolares.
             </p>
           </div>
 

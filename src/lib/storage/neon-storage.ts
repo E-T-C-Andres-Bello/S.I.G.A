@@ -1,5 +1,6 @@
 import { Files } from "files-sdk";
 import { neon } from "files-sdk/neon";
+import { INTERNSHIP_REPORT_KEY_REGEX } from "@/lib/validators/pasantias";
 import { TRAMITE_RECEIPT_KEY_REGEX } from "@/lib/validators/tramites-aranceles";
 
 if (typeof window !== "undefined") {
@@ -239,6 +240,93 @@ export async function downloadTramiteReceiptFromNeonStorage(
       ok: false,
       status: 404,
       message: "No se encontró el archivo del comprobante solicitado.",
+    };
+  }
+}
+
+/**
+ * Sube un borrador PDF del Informe Final de Pasantías al bucket privado `uploads`.
+ */
+export async function uploadInternshipReportPdfToNeonStorage(params: {
+  placementId: string;
+  versionHint: number;
+  fileUuid: string;
+  bytes: Buffer;
+}): Promise<{ ok: true; storageKey: string } | { ok: false; message: string }> {
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      message:
+        "El servicio de almacenamiento de informes aún no está habilitado en este entorno.",
+    };
+  }
+
+  const key = `pasantias/${params.placementId}/v${params.versionHint}-${params.fileUuid}.pdf`;
+  if (!INTERNSHIP_REPORT_KEY_REGEX.test(key)) {
+    return {
+      ok: false,
+      message: "No se pudo generar un identificador válido para el informe PDF.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.upload(key, params.bytes, {
+      contentType: "application/pdf",
+    });
+    return { ok: true, storageKey: key };
+  } catch (error) {
+    console.error("[neon-storage] Error subiendo informe de pasantías:", error);
+    return {
+      ok: false,
+      message: "No se pudo guardar el borrador PDF en este momento.",
+    };
+  }
+}
+
+/**
+ * Descarga un borrador PDF privado del Informe Final de Pasantías desde `uploads`.
+ * Debe invocarse únicamente después de validar autorización vía RLS.
+ */
+export async function downloadInternshipReportPdfFromNeonStorage(
+  storageKey: string
+): Promise<
+  | { ok: true; bytes: Buffer; contentType: string }
+  | { ok: false; status: number; message: string }
+> {
+  if (!INTERNSHIP_REPORT_KEY_REGEX.test(storageKey)) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Identificador de documento inválido.",
+    };
+  }
+
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      message: "El servicio de descarga de informes no está disponible temporalmente.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    const stored = await files.download(storageKey);
+    const arrayBuffer = await stored.arrayBuffer();
+    return {
+      ok: true,
+      bytes: Buffer.from(arrayBuffer),
+      contentType: stored.contentType || "application/pdf",
+    };
+  } catch (error) {
+    console.error("[neon-storage] Error descargando informe de pasantías:", error);
+    return {
+      ok: false,
+      status: 404,
+      message: "No se encontró el archivo PDF del informe solicitado.",
     };
   }
 }

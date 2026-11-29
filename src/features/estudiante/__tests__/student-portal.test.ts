@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  analyzeSubjectSimulation,
-  computeMppeFinalNumeric,
-  simulateSubjectWhatIf,
-} from "../grade-simulator";
-import {
   classifyCurriculumAxis,
   formatCurriculumWorkload,
   getSubjectProgressionContext,
@@ -49,6 +44,7 @@ import {
   buildRemainingCurriculumRows,
   buildStudentAcademicHistory,
   computeEfficiencyIndex,
+  computeMppeFinalNumeric,
   computeTechnicalCoreAverage,
   formatMppeGradeInWords,
   formatPromedioDisplay,
@@ -73,140 +69,6 @@ test("computeMppeFinalNumeric clamps and rounds according to MPPE scale 1-20", (
   assert.equal(computeMppeFinalNumeric(9.5), 10);
   assert.equal(computeMppeFinalNumeric(15.6), 16);
   assert.equal(computeMppeFinalNumeric(24), 20);
-});
-
-test("analyzeSubjectSimulation calculates achievable target across pending items", () => {
-  const analysis = analyzeSubjectSimulation({
-    curriculumSubjectId: "cs-1",
-    subjectCode: "MAT-5",
-    subjectName: "Matemática",
-    gradingScale: "NUMERIC_1_20",
-    passingThreshold: 10,
-    planTitle: "Plan I Momento",
-    planStatus: "published",
-    items: [
-      {
-        id: "i1",
-        title: "Prueba 1",
-        evaluationType: "classroom_activity",
-        weightPercent: 50,
-        maxPoints: 20,
-        scheduledDate: "2026-10-15",
-        recordedScore: 8,
-      },
-      {
-        id: "i2",
-        title: "Proyecto",
-        evaluationType: "project",
-        weightPercent: 50,
-        maxPoints: 20,
-        scheduledDate: "2026-11-20",
-        recordedScore: null,
-      },
-    ],
-  });
-
-  assert.equal(analysis.status, "achievable");
-  assert.equal(analysis.earnedWeightedPoints, 4);
-  assert.equal(analysis.pendingWeight, 50);
-  assert.equal(analysis.requiredUniformScore, 12);
-});
-
-test("analyzeSubjectSimulation identifies secured and unreachable states accurately", () => {
-  const secured = analyzeSubjectSimulation({
-    curriculumSubjectId: "cs-2",
-    subjectCode: "TEL-5",
-    subjectName: "Redes",
-    gradingScale: "NUMERIC_1_20",
-    passingThreshold: 10,
-    planTitle: "Plan",
-    planStatus: "published",
-    items: [
-      {
-        id: "a",
-        title: "Lab 1",
-        evaluationType: "lab_mention",
-        weightPercent: 60,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: 18,
-      },
-      {
-        id: "b",
-        title: "Lab 2",
-        evaluationType: "lab_mention",
-        weightPercent: 40,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: null,
-      },
-    ],
-  });
-  assert.equal(secured.status, "secured");
-  assert.equal(secured.requiredUniformScore, 0);
-
-  const unreachable = analyzeSubjectSimulation({
-    curriculumSubjectId: "cs-3",
-    subjectCode: "FIS-5",
-    subjectName: "Física",
-    gradingScale: "NUMERIC_1_20",
-    passingThreshold: 10,
-    planTitle: "Plan",
-    planStatus: "published",
-    items: [
-      {
-        id: "c",
-        title: "Parcial",
-        evaluationType: "classroom_activity",
-        weightPercent: 80,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: 2,
-      },
-      {
-        id: "d",
-        title: "Final",
-        evaluationType: "exam_online",
-        weightPercent: 20,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: null,
-      },
-    ],
-  });
-  assert.equal(unreachable.status, "unreachable");
-  assert.equal(unreachable.maxPossibleWeightedAvg, 5.6);
-});
-
-test("simulateSubjectWhatIf combines official scores with hypothetical values", () => {
-  const result = simulateSubjectWhatIf(
-    [
-      {
-        id: "i1",
-        title: "Evaluación 1",
-        evaluationType: "classroom_activity",
-        weightPercent: 40,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: 10,
-      },
-      {
-        id: "i2",
-        title: "Evaluación 2",
-        evaluationType: "project",
-        weightPercent: 60,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: null,
-      },
-    ],
-    { i2: 14 },
-    10
-  );
-
-  assert.equal(result.projectedRawAvg, 12.4);
-  assert.equal(result.projectedMppeFinal, 12);
-  assert.equal(result.willApprove, true);
 });
 
 test("computeStudentMedals only unlocks achievements backed by real metrics", () => {

@@ -38,6 +38,7 @@ export type ShellUserProfile = Pick<
   | "primaryRole"
   | "accessTier"
   | "unreadNotificationsCount"
+  | "currentGradeYear"
 >;
 
 export interface DashboardShellProps {
