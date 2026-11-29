@@ -221,10 +221,45 @@ function buildOfficialBodyParagraph(
   if (documentType === "constancia_inscripcion") {
     return `${baseIntro}, figura formalmente INSCRITO en esta institución para el período escolar ${student.schoolYearName ?? "vigente"}${academicClause}.`;
   }
+  if (documentType === "boletin_momento") {
+    return `${baseIntro}, ha obtenido el registro oficial de calificaciones del Momento Pedagógico correspondiente al período escolar ${student.schoolYearName ?? "vigente"}${academicClause}.`;
+  }
   if (documentType === "certificacion_notas") {
     return `${baseIntro}, posee registro oficial de calificaciones consolidado en el Sistema Integral de Gestión Académica (S.I.G.A.) correspondiente al período escolar ${student.schoolYearName ?? "vigente"}${academicClause}.`;
   }
   return `${baseIntro}, figura registrado como estudiante regular activo en el Sistema Integral de Gestión Académica (S.I.G.A.) para el período escolar ${student.schoolYearName ?? "vigente"}${academicClause}.`;
+}
+
+interface SnapshotGradeItem {
+  asignatura: string;
+  calificacion: string;
+  observacion?: string;
+}
+
+function extractSnapshotGrades(
+  snapshot: Record<string, unknown>
+): SnapshotGradeItem[] {
+  const rawList = snapshot.calificaciones ?? snapshot.materias;
+  if (!Array.isArray(rawList)) return [];
+  const items: SnapshotGradeItem[] = [];
+  for (const entry of rawList) {
+    if (!entry || typeof entry !== "object") continue;
+    const rec = entry as Record<string, unknown>;
+    const name = String(
+      rec.asignatura ?? rec.subjectName ?? rec.nombre ?? ""
+    ).trim();
+    const grade = String(
+      rec.calificacion ?? rec.nota ?? rec.final_numeric ?? rec.final_literal ?? "—"
+    ).trim();
+    const obs =
+      typeof rec.observacion === "string" && rec.observacion.trim().length > 0
+        ? rec.observacion.trim()
+        : undefined;
+    if (name.length > 0) {
+      items.push({ asignatura: name, calificacion: grade, observacion: obs });
+    }
+  }
+  return items;
 }
 
 function OfficialDocumentLayout({
@@ -243,11 +278,15 @@ function OfficialDocumentLayout({
   const docTitle =
     OFFICIAL_DOCUMENT_TYPE_LABELS[doc.documentType] ??
     "Documento Oficial S.I.G.A.";
+  const snapshotGrades = extractSnapshotGrades(doc.payloadSnapshot);
   const snapshotEntries = Object.entries(doc.payloadSnapshot).filter(
     ([key, value]) =>
-      !["cedula", "phone", "address", "estudiante"].includes(key) &&
+      !["cedula", "phone", "address", "estudiante", "calificaciones", "materias"].includes(
+        key
+      ) &&
       value !== null &&
       value !== undefined &&
+      typeof value !== "object" &&
       String(value).trim().length > 0
   );
 
@@ -307,6 +346,31 @@ function OfficialDocumentLayout({
             </View>
           ))}
         </View>
+
+        {snapshotGrades.length > 0 ? (
+          <View style={styles.infoCard}>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoValue}>Área de Formación</Text>
+              <Text style={styles.infoValue}>Calificación</Text>
+            </View>
+            {snapshotGrades.map((g, idx) => (
+              <View
+                key={`${g.asignatura}-${idx}`}
+                style={
+                  idx === snapshotGrades.length - 1
+                    ? styles.infoRowLast
+                    : styles.infoRow
+                }
+              >
+                <Text style={styles.infoLabel}>
+                  {g.asignatura}
+                  {g.observacion ? ` · ${g.observacion}` : ""}
+                </Text>
+                <Text style={styles.infoValue}>{g.calificacion}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         <Text style={styles.bodyParagraph}>
           Documento emitido electrónicamente por el sistema académico

@@ -103,9 +103,9 @@ export function StudentSubjectDetailView({
       >
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link href="/estudiante/asignaturas" prefetch={true}>
+            <Link href="/estudiante/historial" prefetch={true}>
               <ArrowLeft data-icon="inline-start" />
-              Asignaturas y Pensum
+              Resumen Académico
             </Link>
           </Button>
           <span aria-hidden="true">/</span>

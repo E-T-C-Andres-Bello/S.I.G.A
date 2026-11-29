@@ -10,447 +10,510 @@ import {
   pdf,
 } from "@react-pdf/renderer";
 import { loadLogoAsPngDataUrl } from "@/components/pdf/OfficialDocumentPdf";
-import {
-  formatPromedioDisplay,
-  getHistorySubjectStatusLabel,
-  type AcademicHistoryMomentValue,
-} from "@/features/estudiante/academic-history";
-import type { StudentCurriculumOverviewData } from "@/features/estudiante/subjects-data";
+import { formatPromedioDisplay } from "@/features/estudiante/academic-history";
+import type { StudentAcademicHistoryPageData } from "@/features/estudiante/academic-history-data";
 
 const styles = StyleSheet.create({
   page: {
-    paddingTop: 32,
-    paddingBottom: 38,
-    paddingHorizontal: 34,
+    paddingTop: 28,
+    paddingBottom: 46,
+    paddingHorizontal: 32,
     fontFamily: "Helvetica",
-    fontSize: 9,
+    fontSize: 8.5,
     color: "#0f172a",
     backgroundColor: "#ffffff",
   },
   header: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     borderBottomWidth: 1.5,
-    borderBottomColor: "#1c47c4",
-    paddingBottom: 9,
-    marginBottom: 12,
+    borderBottomColor: "#102a68",
+    paddingBottom: 8,
+    marginBottom: 10,
     gap: 10,
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    flex: 1,
   },
   logo: {
     width: 38,
     height: 38,
   },
-  headerTextBlock: {
-    flex: 1,
-  },
-  ministryText: {
-    fontSize: 7.5,
-    color: "#475569",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  schoolName: {
-    fontSize: 11.5,
-    fontFamily: "Helvetica-Bold",
-    color: "#0b1d59",
-    marginTop: 2,
-  },
-  schoolMeta: {
-    fontSize: 7.5,
-    color: "#475569",
-    marginTop: 1.5,
-  },
-  badge: {
-    backgroundColor: "#e8eefb",
-    color: "#1c47c4",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    fontSize: 7.5,
-    fontFamily: "Helvetica-Bold",
-  },
-  title: {
-    fontSize: 13,
-    fontFamily: "Helvetica-Bold",
-    color: "#090d16",
-    marginBottom: 3,
-  },
-  subtitle: {
+  headerTitleLine: {
     fontSize: 8.5,
-    color: "#475569",
-    marginBottom: 12,
-  },
-  kpiRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 14,
-  },
-  kpiCard: {
-    flex: 1,
-    borderWidth: 0.75,
-    borderColor: "#cbd5e1",
-    borderRadius: 5,
-    padding: 8,
-    backgroundColor: "#f8fafc",
-  },
-  kpiLabel: {
-    fontSize: 7.5,
-    color: "#475569",
-    marginBottom: 3,
-  },
-  kpiValue: {
-    fontSize: 12.5,
     fontFamily: "Helvetica-Bold",
-    color: "#0b1d59",
+    color: "#0f172a",
+    textTransform: "uppercase",
+    lineHeight: 1.25,
   },
-  kpiSub: {
-    fontSize: 7,
-    color: "#64748b",
-    marginTop: 2,
-  },
-  periodBlock: {
-    borderWidth: 0.75,
-    borderColor: "#cbd5e1",
-    borderRadius: 5,
-    padding: 8,
-    marginBottom: 10,
-    backgroundColor: "#ffffff",
-  },
-  periodHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderBottomWidth: 0.6,
-    borderBottomColor: "#cbd5e1",
-    paddingBottom: 5,
-    marginBottom: 5,
-  },
-  periodTitle: {
+  headerSchoolLine: {
     fontSize: 9.5,
     fontFamily: "Helvetica-Bold",
-    color: "#0b1d59",
+    color: "#102a68",
+    textTransform: "uppercase",
+    marginTop: 1,
   },
-  periodMeta: {
+  headerSubLine: {
     fontSize: 8,
     fontFamily: "Helvetica-Bold",
-    color: "#1c47c4",
+    color: "#334155",
+    textTransform: "uppercase",
+    marginTop: 1,
+  },
+  headerDocType: {
+    fontSize: 9,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+    textTransform: "uppercase",
+    marginTop: 2,
+  },
+  headerRight: {
+    alignItems: "flex-end",
+    minWidth: 74,
+  },
+  headerMeta: {
+    fontSize: 8,
+    fontFamily: "Helvetica-Bold",
+    color: "#1e293b",
+  },
+  headerPageNum: {
+    fontSize: 7.5,
+    color: "#475569",
+    marginTop: 2,
+  },
+  idBlock: {
+    marginBottom: 10,
+    paddingBottom: 6,
+    borderBottomWidth: 0.75,
+    borderBottomColor: "#94a3b8",
+  },
+  idRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 3,
+    gap: 10,
+  },
+  idPair: {
+    flexDirection: "row",
+    gap: 4,
+  },
+  idLabel: {
+    fontSize: 8,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+    textTransform: "uppercase",
+  },
+  idValue: {
+    fontSize: 8,
+    color: "#1e293b",
+  },
+  tableSuperHeader: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: 1,
+  },
+  califGroupHead: {
+    width: "26%",
+    textAlign: "center",
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+    textTransform: "uppercase",
   },
   tableHead: {
     flexDirection: "row",
-    borderBottomWidth: 0.6,
-    borderBottomColor: "#cbd5e1",
+    borderBottomWidth: 1,
+    borderBottomColor: "#0f172a",
+    borderStyle: "dashed",
     paddingBottom: 3,
-    marginBottom: 2,
-    backgroundColor: "#f8fafc",
-    paddingVertical: 3,
+    marginBottom: 4,
+  },
+  colPeriodH: {
+    width: "14%",
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+  },
+  colCodeH: {
+    width: "11%",
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+  },
+  colSubjectH: {
+    width: "41%",
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+  },
+  colHoursH: {
+    width: "8%",
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+    textAlign: "center",
+  },
+  colWordsH: {
+    width: "18%",
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+  },
+  colNumH: {
+    width: "8%",
+    fontSize: 7.5,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+    textAlign: "right",
   },
   tableRow: {
     flexDirection: "row",
-    paddingVertical: 3,
-    borderBottomWidth: 0.4,
-    borderBottomColor: "#e2e8f0",
+    paddingVertical: 1.8,
   },
-  colArea: {
-    width: "44%",
-    fontSize: 8,
-    color: "#0f172a",
-    paddingRight: 4,
-  },
-  colAreaHead: {
-    width: "44%",
+  colPeriod: {
+    width: "14%",
     fontSize: 7.5,
     fontFamily: "Helvetica-Bold",
-    color: "#475569",
+    color: "#1e293b",
     paddingRight: 4,
   },
-  colMoment: {
-    width: "10%",
-    fontSize: 8,
-    textAlign: "center",
+  colPeriodSub: {
+    fontSize: 6.5,
+    fontFamily: "Helvetica",
+    color: "#64748b",
+  },
+  colCode: {
+    width: "11%",
+    fontSize: 7.5,
     color: "#334155",
   },
-  colMomentHead: {
-    width: "10%",
+  colSubject: {
+    width: "41%",
+    fontSize: 7.5,
+    color: "#0f172a",
+    textTransform: "uppercase",
+    paddingRight: 4,
+  },
+  colHours: {
+    width: "8%",
+    fontSize: 7.5,
+    color: "#334155",
+    textAlign: "center",
+  },
+  colWords: {
+    width: "18%",
+    fontSize: 7.5,
+    color: "#0f172a",
+  },
+  colNum: {
+    width: "8%",
     fontSize: 7.5,
     fontFamily: "Helvetica-Bold",
-    textAlign: "center",
-    color: "#475569",
-  },
-  colDef: {
-    width: "12%",
-    fontSize: 8,
-    fontFamily: "Helvetica-Bold",
-    textAlign: "center",
-    color: "#0b1d59",
-  },
-  colDefHead: {
-    width: "12%",
-    fontSize: 7.5,
-    fontFamily: "Helvetica-Bold",
-    textAlign: "center",
-    color: "#475569",
-  },
-  colStatus: {
-    width: "14%",
-    fontSize: 7.5,
-    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
     textAlign: "right",
-    color: "#1c47c4",
   },
-  colStatusHead: {
-    width: "14%",
-    fontSize: 7.5,
+  subtotalBar: {
+    borderTopWidth: 0.75,
+    borderBottomWidth: 1,
+    borderColor: "#334155",
+    borderStyle: "dashed",
+    paddingVertical: 3,
+    marginTop: 2,
+    marginBottom: 6,
+    flexDirection: "row",
+    justifyContent: "flex-end",
+  },
+  subtotalText: {
+    fontSize: 7.8,
     fontFamily: "Helvetica-Bold",
-    textAlign: "right",
-    color: "#475569",
+    color: "#0f172a",
   },
-  pendingSection: {
+  emptyBox: {
     borderWidth: 0.75,
-    borderColor: "#f59e0b",
-    borderRadius: 5,
-    padding: 8,
-    marginTop: 4,
-    marginBottom: 8,
-    backgroundColor: "#fffbeb",
+    borderColor: "#94a3b8",
+    borderStyle: "dashed",
+    padding: 16,
+    marginVertical: 12,
+    textAlign: "center",
+    fontSize: 8.5,
+    color: "#475569",
   },
-  pendingTitle: {
-    fontSize: 9,
-    fontFamily: "Helvetica-Bold",
-    color: "#92400e",
-    marginBottom: 4,
+  totalsBlock: {
+    marginTop: 14,
+    width: "58%",
   },
-  pendingRow: {
+  totalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 2.5,
-    borderBottomWidth: 0.4,
-    borderBottomColor: "#fde68a",
+    paddingVertical: 2,
+    borderBottomWidth: 0.5,
+    borderBottomColor: "#cbd5e1",
+    borderStyle: "dotted",
   },
-  footerNote: {
-    marginTop: 10,
+  totalLabel: {
+    fontSize: 8,
+    fontFamily: "Helvetica-Bold",
+    color: "#0f172a",
+    textTransform: "uppercase",
+  },
+  totalValue: {
+    fontSize: 8,
+    fontFamily: "Helvetica-Bold",
+    color: "#102a68",
+  },
+  formulaNote: {
+    marginTop: 4,
+    fontSize: 7,
+    color: "#475569",
+  },
+  footer: {
+    position: "absolute",
+    left: 32,
+    right: 32,
+    bottom: 18,
     borderTopWidth: 0.75,
-    borderTopColor: "#cbd5e1",
-    paddingTop: 7,
-    fontSize: 7.5,
-    color: "#64748b",
-    lineHeight: 1.4,
+    borderTopColor: "#64748b",
+    paddingTop: 4,
+  },
+  footerBold: {
+    fontSize: 7,
+    fontFamily: "Helvetica-Bold",
+    color: "#1e293b",
+  },
+  footerText: {
+    fontSize: 6.8,
+    color: "#475569",
+    marginTop: 1,
   },
 });
 
-function formatMomentCell(m: AcademicHistoryMomentValue | null): string {
-  if (!m) return "—";
-  if (m.numeric !== null) return String(m.numeric);
-  if (m.literal) return m.literal;
-  return "—";
-}
-
-function AcademicRecordDocumentLayout({
+function FichaAcademicaDocumentLayout({
   data,
-  generatedAt,
+  generatedDate,
   logoDataUrl,
 }: {
-  data: StudentCurriculumOverviewData;
-  generatedAt: string;
+  data: StudentAcademicHistoryPageData;
+  generatedDate: string;
   logoDataUrl: string | null;
 }) {
-  const { academicHistory } = data;
+  const { general, fichaAcademica } = data;
 
   return (
-    <Document title={`Récord Académico - ${data.studentFullName}`}>
+    <Document title={`Ficha Académica - ${general.fullName}`}>
       <Page size="LETTER" style={styles.page}>
-        <View style={styles.header}>
-          {logoDataUrl ? (
-            <PdfImage src={logoDataUrl} style={styles.logo} />
-          ) : null}
-          <View style={styles.headerTextBlock}>
-            <Text style={styles.ministryText}>
-              República Bolivariana de Venezuela · MPPE
-            </Text>
-            <Text style={styles.schoolName}>
-              Escuela Técnica Comercial &ldquo;Andrés Bello&rdquo;
-            </Text>
-            <Text style={styles.schoolMeta}>
-              Unare II, Puerto Ordaz, Estado Bolívar · Código DEA: OD01340701
-            </Text>
-          </View>
-          <Text style={styles.badge}>RÉCORD ACADÉMICO</Text>
-        </View>
-
-        <Text style={styles.title}>
-          Historial de Calificaciones y Promedio General
-        </Text>
-        <Text style={styles.subtitle}>
-          Estudiante: {data.studentFullName} ({data.cedulaDisplay})
-          {data.hasEnrollment && data.gradeYear
-            ? ` · Matrícula vigente: ${data.gradeYear}.º Año Sección ${data.sectionLetter ?? "—"} · Mención ${data.mencionName ?? "Técnica"}`
-            : ""}
-          {` · Emitido el ${generatedAt}`}
-        </Text>
-
-        {/* Resumen de 4 indicadores */}
-        <View style={styles.kpiRow}>
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Promedio general acumulado</Text>
-            <Text style={styles.kpiValue}>
-              {academicHistory.overallCumulativeAverage !== null
-                ? `${formatPromedioDisplay(academicHistory.overallCumulativeAverage)} / 20`
-                : "Sin notas"}
-            </Text>
-            <Text style={styles.kpiSub}>
-              {academicHistory.overallEvaluatedNumericCount} área(s) evaluada(s)
-            </Text>
-          </View>
-
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Promedio del año actual</Text>
-            <Text style={styles.kpiValue}>
-              {academicHistory.currentYearAverage !== null
-                ? `${formatPromedioDisplay(academicHistory.currentYearAverage)} / 20`
-                : "Sin notas"}
-            </Text>
-            <Text style={styles.kpiSub}>
-              {academicHistory.currentYearLabel ?? "Sin matrícula vigente"}
-            </Text>
-          </View>
-
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Áreas aprobadas</Text>
-            <Text style={styles.kpiValue}>
-              {academicHistory.totalApprovedSubjectsCount} /{" "}
-              {academicHistory.totalTrackedSubjectsCount}
-            </Text>
-            <Text style={styles.kpiSub}>Trayectoria registrada</Text>
-          </View>
-
-          <View style={styles.kpiCard}>
-            <Text style={styles.kpiLabel}>Materias pendientes</Text>
-            <Text style={styles.kpiValue}>
-              {academicHistory.pendingRecoveryCount}
-            </Text>
-            <Text style={styles.kpiSub}>
-              {academicHistory.pendingRecoveryCount === 0
-                ? "Al día sin arrastres"
-                : "En recuperación"}
-            </Text>
-          </View>
-        </View>
-
-        {/* Tablas por período escolar */}
-        {academicHistory.periods.map((period) => (
-          <View key={period.enrollmentId} style={styles.periodBlock} wrap={false}>
-            <View style={styles.periodHeader}>
-              <Text style={styles.periodTitle}>
-                {period.schoolYearName} · {period.gradeYear}.º Año
-                {period.sectionLetter ? ` Sección ${period.sectionLetter}` : ""}
-                {period.mencionName ? ` · Mención ${period.mencionName}` : ""} (
-                {period.enrollmentStatusLabel})
+        {/* Membrete institucional repetido en cada página */}
+        <View style={styles.header} fixed>
+          <View style={styles.headerLeft}>
+            {logoDataUrl ? (
+              <PdfImage src={logoDataUrl} style={styles.logo} />
+            ) : null}
+            <View>
+              <Text style={styles.headerTitleLine}>
+                República Bolivariana de Venezuela · MPPE
               </Text>
-              <Text style={styles.periodMeta}>
-                Promedio:{" "}
-                {period.periodAverage !== null
-                  ? `${formatPromedioDisplay(period.periodAverage)} pts`
+              <Text style={styles.headerSchoolLine}>
+                Escuela Técnica Comercial &ldquo;Andrés Bello&rdquo;
+              </Text>
+              <Text style={styles.headerSubLine}>
+                Coordinación de Control de Estudios y Evaluación
+              </Text>
+              <Text style={styles.headerDocType}>Ficha Académica</Text>
+            </View>
+          </View>
+          <View style={styles.headerRight}>
+            <Text style={styles.headerMeta}>{generatedDate}</Text>
+            <Text
+              style={styles.headerPageNum}
+              render={({ pageNumber, totalPages }) =>
+                `Pág ${pageNumber} de ${totalPages}`
+              }
+            />
+          </View>
+        </View>
+
+        {/* Bloque de identificación */}
+        <View style={styles.idBlock} fixed>
+          <View style={styles.idRow}>
+            <View style={styles.idPair}>
+              <Text style={styles.idLabel}>Cédula:</Text>
+              <Text style={styles.idValue}>{general.cedulaDisplay}</Text>
+            </View>
+            <View style={styles.idPair}>
+              <Text style={styles.idLabel}>Nombre:</Text>
+              <Text style={styles.idValue}>{general.formalFullName}</Text>
+            </View>
+          </View>
+          <View style={styles.idRow}>
+            <View style={styles.idPair}>
+              <Text style={styles.idLabel}>Plantel:</Text>
+              <Text style={styles.idValue}>
+                Unare II, Puerto Ordaz · DEA {general.deaCode}
+              </Text>
+            </View>
+            <View style={styles.idPair}>
+              <Text style={styles.idLabel}>Expediente:</Text>
+              <Text style={styles.idValue}>{general.expedienteCode}</Text>
+            </View>
+            <View style={styles.idPair}>
+              <Text style={styles.idLabel}>Nivel:</Text>
+              <Text style={styles.idValue}>
+                {general.gradeYear
+                  ? `${general.gradeYear}.º Año${general.sectionLetter ? ` · Sec. ${general.sectionLetter}` : ""}`
                   : "—"}
-                {` · ${period.passedCount}/${period.totalSubjects} aprob.`}
               </Text>
             </View>
-
-            <View style={styles.tableHead}>
-              <Text style={styles.colAreaHead}>Área de formación</Text>
-              <Text style={styles.colMomentHead}>I Mom.</Text>
-              <Text style={styles.colMomentHead}>II Mom.</Text>
-              <Text style={styles.colMomentHead}>III Mom.</Text>
-              <Text style={styles.colDefHead}>Definitiva</Text>
-              <Text style={styles.colStatusHead}>Estado</Text>
-            </View>
-
-            {period.subjects.map((sub) => {
-              const defLabel =
-                sub.definitiveNumeric !== null
-                  ? `${sub.definitiveNumeric} pts`
-                  : sub.definitiveLiteral
-                    ? `Lit. ${sub.definitiveLiteral}`
-                    : "—";
-              return (
-                <View key={sub.curriculumSubjectId} style={styles.tableRow}>
-                  <Text style={styles.colArea}>{sub.subjectName}</Text>
-                  <Text style={styles.colMoment}>
-                    {formatMomentCell(sub.moment1)}
-                  </Text>
-                  <Text style={styles.colMoment}>
-                    {formatMomentCell(sub.moment2)}
-                  </Text>
-                  <Text style={styles.colMoment}>
-                    {formatMomentCell(sub.moment3)}
-                  </Text>
-                  <Text style={styles.colDef}>{defLabel}</Text>
-                  <Text style={styles.colStatus}>
-                    {getHistorySubjectStatusLabel(sub.status)}
-                  </Text>
-                </View>
-              );
-            })}
           </View>
-        ))}
-
-        {/* Materias pendientes (si aplica) */}
-        {academicHistory.pendingAttempts.length > 0 ? (
-          <View style={styles.pendingSection} wrap={false}>
-            <Text style={styles.pendingTitle}>
-              Historial de Materias Pendientes / Recuperación
+          <View style={styles.idPair}>
+            <Text style={styles.idLabel}>Mención Técnica:</Text>
+            <Text style={styles.idValue}>
+              {general.mencionName
+                ? `${general.mencionName}${general.mencionSpecialty ? ` (${general.mencionSpecialty})` : ""}`
+                : "Sin mención asignada"}
             </Text>
-            {academicHistory.pendingAttempts.map((att) => (
-              <View key={att.id} style={styles.pendingRow}>
-                <Text style={{ fontSize: 8, color: "#0f172a", width: "52%" }}>
-                  {att.subjectName} ({att.subjectCode})
-                </Text>
-                <Text style={{ fontSize: 8, color: "#475569", width: "22%" }}>
-                  Intento #{att.attemptNumber} · {att.examDate}
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 8,
-                    fontFamily: "Helvetica-Bold",
-                    color: att.passed ? "#047857" : "#b45309",
-                    width: "26%",
-                    textAlign: "right",
-                  }}
-                >
-                  {att.finalNumeric}/20 ·{" "}
-                  {att.passed ? "Aprobada" : "En recuperación"}
+          </View>
+        </View>
+
+        {/* Encabezado de tabla cronológica */}
+        <View style={styles.tableSuperHeader} fixed>
+          <Text style={styles.califGroupHead}>Calificaciones</Text>
+        </View>
+        <View style={styles.tableHead} fixed>
+          <Text style={styles.colPeriodH}>PERÍODO</Text>
+          <Text style={styles.colCodeH}>CÓDIGO</Text>
+          <Text style={styles.colSubjectH}>ÁREA DE FORMACIÓN</Text>
+          <Text style={styles.colHoursH}>HORAS</Text>
+          <Text style={styles.colWordsH}>LETRAS</Text>
+          <Text style={styles.colNumH}>NÚMEROS</Text>
+        </View>
+
+        {fichaAcademica.sections.length === 0 ? (
+          <Text style={styles.emptyBox}>
+            Aún no existen calificaciones registradas en el expediente del
+            estudiante.
+          </Text>
+        ) : (
+          fichaAcademica.sections.map((section) => (
+            <View key={section.key} wrap={false}>
+              {section.rows.map((row, idx) => (
+                <View key={row.key} style={styles.tableRow}>
+                  <View style={styles.colPeriod}>
+                    {idx === 0 ? (
+                      <>
+                        <Text>{section.periodLabel}</Text>
+                        <Text style={styles.colPeriodSub}>
+                          {section.gradeYearLabel}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text> </Text>
+                    )}
+                  </View>
+                  <Text style={styles.colCode}>{row.subjectCode}</Text>
+                  <Text style={styles.colSubject}>{row.subjectName}</Text>
+                  <Text style={styles.colHours}>{row.workloadLabel}</Text>
+                  <Text style={styles.colWords}>{row.gradeInWords}</Text>
+                  <Text style={styles.colNum}>{row.gradeNumberLabel}</Text>
+                </View>
+              ))}
+              <View style={styles.subtotalBar}>
+                <Text style={styles.subtotalText}>
+                  ÁREAS APROBADAS: {section.approvedCount} /{" "}
+                  {section.totalCount}
+                  {section.periodAverage !== null
+                    ? `    ·    PROMEDIO DEL PERÍODO: ${formatPromedioDisplay(section.periodAverage)}`
+                    : ""}
                 </Text>
               </View>
-            ))}
-          </View>
-        ) : null}
+            </View>
+          ))
+        )}
 
-        <Text style={styles.footerNote}>
-          Documento informativo de consulta estudiantil generado en el navegador
-          desde S.I.G.A. Para certificaciones de notas con firma oficial y
-          código QR verificable, solicítelas en la sección Trámites ante Control
-          de Estudios y Secretaría.
-        </Text>
+        {/* Bloque final de totales */}
+        <View style={styles.totalsBlock} wrap={false}>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Total áreas cursadas</Text>
+            <Text style={styles.totalValue}>
+              {fichaAcademica.totalTakenCount}
+            </Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Total áreas aprobadas</Text>
+            <Text style={styles.totalValue}>
+              {fichaAcademica.totalApprovedCount}
+            </Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Promedio general acumulado</Text>
+            <Text style={styles.totalValue}>
+              {fichaAcademica.overallAverage !== null
+                ? `${formatPromedioDisplay(fichaAcademica.overallAverage)} / 20`
+                : "—"}
+            </Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>
+              Promedio de la mención (técnicas)
+            </Text>
+            <Text style={styles.totalValue}>
+              {fichaAcademica.technicalCoreAverage !== null
+                ? `${formatPromedioDisplay(fichaAcademica.technicalCoreAverage)} / 20`
+                : "—"}
+            </Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Índice de eficiencia (*)</Text>
+            <Text style={styles.totalValue}>
+              {fichaAcademica.efficiencyIndex !== null
+                ? fichaAcademica.efficiencyIndex.toFixed(2)
+                : "—"}
+            </Text>
+          </View>
+          <Text style={styles.formulaNote}>
+            (*) Índice de Eficiencia = Total Áreas Aprobadas / Total Áreas
+            Cursadas
+          </Text>
+        </View>
+
+        {/* Pie de página fijo */}
+        <View style={styles.footer} fixed>
+          <Text style={styles.footerBold}>
+            Documento informativo de consulta estudiantil — No sustituye la
+            Certificación Oficial con sello y código QR.
+          </Text>
+          <Text style={styles.footerText}>
+            E.T.C. &ldquo;Andrés Bello&rdquo; · Av. Guarapiche, Sector II de
+            Unare II, Puerto Ordaz, Estado Bolívar · Código DEA{" "}
+            {general.deaCode} · S.I.G.A.
+          </Text>
+        </View>
       </Page>
     </Document>
   );
 }
 
 /**
- * Genera y descarga el Récord Académico e Historial de Calificaciones en PDF
- * desde el navegador (`0 MB` en servidor).
+ * Genera y descarga la Ficha Académica (récord cronológico de áreas cursadas)
+ * en PDF desde el navegador (`0 MB` en servidor).
  */
-export async function downloadAcademicRecordPdf(
-  data: StudentCurriculumOverviewData
+export async function downloadFichaAcademicaPdf(
+  data: StudentAcademicHistoryPageData
 ): Promise<void> {
   const logoDataUrl = await loadLogoAsPngDataUrl();
-  const generatedAt = new Intl.DateTimeFormat("es-VE", {
+  const generatedDate = new Intl.DateTimeFormat("es-VE", {
     timeZone: "America/Caracas",
-    dateStyle: "medium",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
   }).format(new Date());
 
   const blob = await pdf(
-    <AcademicRecordDocumentLayout
+    <FichaAcademicaDocumentLayout
       data={data}
-      generatedAt={generatedAt}
+      generatedDate={generatedDate}
       logoDataUrl={logoDataUrl}
     />
   ).toBlob();
@@ -458,8 +521,8 @@ export async function downloadAcademicRecordPdf(
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = objectUrl;
-  const safeCedula = data.cedulaDisplay.replace(/[^A-Za-z0-9]/g, "");
-  link.download = `SIGA-Record-Academico-${safeCedula || "Estudiante"}.pdf`;
+  const safeCedula = data.general.cedulaDisplay.replace(/[^A-Za-z0-9]/g, "");
+  link.download = `SIGA-Ficha-Academica-${safeCedula || "Estudiante"}.pdf`;
   document.body.appendChild(link);
   link.click();
   link.remove();

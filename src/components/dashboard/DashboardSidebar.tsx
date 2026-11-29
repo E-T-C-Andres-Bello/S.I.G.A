@@ -256,9 +256,9 @@ export function DashboardSidebar({
     if (profile.primaryRole === "estudiante" && isVerifiedWorkspace) {
       items.push(
         {
-          id: "asignaturas",
-          label: "Asignaturas y Pensum",
-          href: "/estudiante/asignaturas",
+          id: "resumen-academico",
+          label: "Resumen Académico",
+          href: "/estudiante/historial",
           icon: BookOpenCheck,
         },
         {
