@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -240,7 +240,7 @@ export function ControlEstudiosInscripcionesView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
       {!embedded && (
-        <header className="siga-glass-surface flex flex-col gap-3 rounded-[26px] border p-5 sm:flex-row sm:items-center sm:justify-between">
+        <header className="siga-surface flex flex-col gap-3 rounded-[26px] border p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
               <UserPlus className="size-3.5" />
@@ -251,7 +251,7 @@ export function ControlEstudiosInscripcionesView({
             </h1>
           </div>
           {data.activeSchoolYear && (
-            <span className="siga-glass-pill rounded-full border px-3.5 py-1.5 text-xs font-medium text-foreground">
+            <span className="siga-pill rounded-full border px-3.5 py-1.5 text-xs font-medium text-foreground">
               Período: {data.activeSchoolYear.name}
             </span>
           )}
@@ -276,7 +276,7 @@ export function ControlEstudiosInscripcionesView({
                 "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
                 tab === t.key
                   ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "siga-glass-pill text-muted-foreground hover:text-foreground"
+                  : "siga-pill text-muted-foreground hover:text-foreground"
               )}
             >
               <Icon className="size-3.5" />
@@ -289,7 +289,7 @@ export function ControlEstudiosInscripcionesView({
       {/* TAB 1: INSCRIPCIÓN + OCR */}
       {tab === "inscribir" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
             <div className="flex items-center gap-2">
               <ScanLine className="size-4 text-primary" />
               <h2 className="text-base font-medium text-foreground">
@@ -312,14 +312,14 @@ export function ControlEstudiosInscripcionesView({
                       | "boletin_previo"
                   )
                 }
-                className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
               >
                 <option value="cedula">Cédula de Identidad</option>
                 <option value="partida_nacimiento">Partida de Nacimiento</option>
                 <option value="boletin_previo">Boletín / Certificación Previa</option>
               </select>
 
-              <label className="siga-glass-inner flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-center transition hover:border-primary/50">
+              <label className="siga-subsurface flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-center transition hover:border-primary/50">
                 {ocrScanning ? (
                   <Loader2 className="size-6 animate-spin text-primary" />
                 ) : (
@@ -346,7 +346,7 @@ export function ControlEstudiosInscripcionesView({
 
           <form
             onSubmit={handleEnroll}
-            className="siga-glass-surface space-y-4 rounded-[26px] border p-5 sm:p-6 lg:col-span-8"
+            className="siga-surface space-y-4 rounded-[26px] border p-5 sm:p-6 lg:col-span-8"
           >
             <h2 className="text-base font-medium text-foreground">
               Ficha de Inscripción Estudiantil
@@ -361,7 +361,7 @@ export function ControlEstudiosInscripcionesView({
                   required
                   value={sectionId}
                   onChange={(e) => setSectionId(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   {data.sections.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -384,7 +384,7 @@ export function ControlEstudiosInscripcionesView({
                         | "transfer_equivalence"
                     )
                   }
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   <option value="new_entry">Nuevo ingreso</option>
                   <option value="regular">Regular</option>
@@ -405,7 +405,7 @@ export function ControlEstudiosInscripcionesView({
                   placeholder="V12345678"
                   value={cedula}
                   onChange={(e) => setCedula(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 />
               </div>
               <div>
@@ -416,7 +416,7 @@ export function ControlEstudiosInscripcionesView({
                   required
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 />
               </div>
               <div>
@@ -427,7 +427,7 @@ export function ControlEstudiosInscripcionesView({
                   required
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 />
               </div>
               <div>
@@ -438,7 +438,7 @@ export function ControlEstudiosInscripcionesView({
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 />
               </div>
             </div>
@@ -448,19 +448,19 @@ export function ControlEstudiosInscripcionesView({
                 placeholder="Contacto de emergencia / Representante"
                 value={emergencyName}
                 onChange={(e) => setEmergencyName(e.target.value)}
-                className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+                className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
               />
               <input
                 placeholder="Teléfono emergencia"
                 value={emergencyPhone}
                 onChange={(e) => setEmergencyPhone(e.target.value)}
-                className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+                className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
               />
               <input
                 placeholder="Parentesco (Madre, Padre...)"
                 value={emergencyRelation}
                 onChange={(e) => setEmergencyRelation(e.target.value)}
-                className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+                className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
               />
             </div>
 
@@ -480,7 +480,7 @@ export function ControlEstudiosInscripcionesView({
 
       {/* TAB 2: NÓMINA Y ACCESO PROVISIONAL */}
       {tab === "nomina" && (
-        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-medium text-foreground">
@@ -498,7 +498,7 @@ export function ControlEstudiosInscripcionesView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar por nombre, cédula..."
-                className="siga-glass-inner h-9 w-full rounded-full border pr-3 pl-8 text-xs outline-none"
+                className="siga-subsurface h-9 w-full rounded-full border pr-3 pl-8 text-xs outline-none"
               />
             </div>
           </div>
@@ -527,7 +527,7 @@ export function ControlEstudiosInscripcionesView({
                       {st.sectionLabel}
                     </td>
                     <td className="py-2.5 pr-4">
-                      <span className="siga-glass-inner rounded-full border px-2.5 py-0.5 text-[11px]">
+                      <span className="siga-subsurface rounded-full border px-2.5 py-0.5 text-[11px]">
                         {ACCESS_TIER_LABELS[st.accessTier] ?? st.accessTier}
                       </span>
                     </td>
@@ -569,7 +569,7 @@ export function ControlEstudiosInscripcionesView({
 
       {/* TAB 3: PROSECUCIÓN POR LOTES */}
       {tab === "prosecucion" && (
-        <div className="siga-glass-surface space-y-4 rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface space-y-4 rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -579,7 +579,7 @@ export function ControlEstudiosInscripcionesView({
                 <select
                   value={sourceSecId}
                   onChange={(e) => setSourceSecId(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   {data.sections.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -596,7 +596,7 @@ export function ControlEstudiosInscripcionesView({
                   disabled={graduateMode}
                   value={targetSecId}
                   onChange={(e) => setTargetSecId(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none disabled:opacity-50"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none disabled:opacity-50"
                 >
                   {data.sections.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -607,7 +607,7 @@ export function ControlEstudiosInscripcionesView({
               </div>
             </div>
 
-            <label className="siga-glass-inner inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs">
+            <label className="siga-subsurface inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs">
               <input
                 type="checkbox"
                 checked={graduateMode}
@@ -629,7 +629,7 @@ export function ControlEstudiosInscripcionesView({
           </div>
 
           {sourceStudents.length === 0 ? (
-            <div className="siga-glass-inner rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+            <div className="siga-subsurface rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
               No hay estudiantes activos en la sección origen seleccionada.
             </div>
           ) : (
@@ -639,7 +639,7 @@ export function ControlEstudiosInscripcionesView({
                 return (
                   <label
                     key={st.enrollmentId}
-                    className="siga-glass-inner flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs"
+                    className="siga-subsurface flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs"
                   >
                     <input
                       type="checkbox"

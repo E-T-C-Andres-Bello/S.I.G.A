@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
@@ -107,7 +107,7 @@ export function InternshipCompaniesDirectoryTab({
 
   return (
     <div className="space-y-5">
-      <div className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+      <div className="siga-surface rounded-[20px] border p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-foreground">
@@ -199,7 +199,7 @@ export function InternshipCompaniesDirectoryTab({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="siga-glass-surface rounded-[24px] border p-8">
+        <div className="siga-surface rounded-[20px] border p-8">
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -219,7 +219,7 @@ export function InternshipCompaniesDirectoryTab({
           {filtered.map((company) => (
             <article
               key={company.id}
-              className="siga-glass-surface flex flex-col justify-between gap-4 rounded-[22px] border p-5 transition-colors hover:border-primary/35"
+              className="siga-surface flex flex-col justify-between gap-4 rounded-[22px] border p-5 transition-colors hover:border-primary/35"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -346,7 +346,7 @@ export function InternshipGuidesAndFormatsTab({
 
   if (manuals.length === 0 && formats.length === 0) {
     return (
-      <div className="siga-glass-surface rounded-[24px] border p-8">
+      <div className="siga-surface rounded-[20px] border p-8">
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -366,7 +366,7 @@ export function InternshipGuidesAndFormatsTab({
   return (
     <div className="space-y-6">
       {/* 1. Manuales Oficiales y Formatos Pre-llenados */}
-      <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+      <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold tracking-tight text-foreground">
             Manuales Oficiales y Formatos Descargables
@@ -383,7 +383,7 @@ export function InternshipGuidesAndFormatsTab({
             {manuals.map((manual) => (
               <div
                 key={manual.id}
-                className="siga-glass-inner flex flex-col justify-between gap-4 rounded-2xl border p-4"
+                className="siga-subsurface flex flex-col justify-between gap-4 rounded-2xl border p-4"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -467,7 +467,7 @@ export function InternshipGuidesAndFormatsTab({
                 return (
                   <div
                     key={fmt.id}
-                    className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4"
+                    className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4"
                   >
                     <div>
                       <div className="flex items-center gap-2 text-primary dark:text-sky-300">
@@ -565,7 +565,7 @@ export function InternshipBrandGuidelinesTab({
 
   if (brandAssets.length === 0) {
     return (
-      <div className="siga-glass-surface rounded-[24px] border p-8">
+      <div className="siga-surface rounded-[20px] border p-8">
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -584,7 +584,7 @@ export function InternshipBrandGuidelinesTab({
 
   return (
     <div className="space-y-5">
-      <div className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+      <div className="siga-surface rounded-[20px] border p-5 sm:p-6">
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold tracking-tight text-foreground">
             Logotipos Oficiales y Lineamientos de Uso (Brand Guidelines)
@@ -604,7 +604,7 @@ export function InternshipBrandGuidelinesTab({
           return (
             <article
               key={asset.id}
-              className="siga-glass-surface flex flex-col justify-between gap-5 rounded-[24px] border p-5"
+              className="siga-surface flex flex-col justify-between gap-5 rounded-[20px] border p-5"
             >
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-3">
@@ -674,7 +674,7 @@ export function InternshipBrandGuidelinesTab({
                               handleCopyHex(swatch.hex, swatch.name)
                             }
                             title={`${swatch.name} — ${swatch.usage}`}
-                            className="siga-glass-inner inline-flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-xs transition-colors hover:border-primary/45"
+                            className="siga-subsurface inline-flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1 text-xs transition-colors hover:border-primary/45"
                           >
                             <span
                               aria-hidden="true"

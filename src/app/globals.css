@@ -600,246 +600,126 @@ body {
   }
 }
 
-/* ==================== 9. DASHBOARD GLASSMORPHISM, PALETAS DE COLOR Y DOCK LÍQUIDO ==================== */
+/* ==================== 9. SISTEMA DE DISEÑO LIGERO S.I.G.A. (MOTOR DINÁMICO COLOR-MIX) ==================== */
 :root {
-  --siga-glass-alpha: 0.58;
-  --siga-glass-blur: 18px;
-  --siga-glass-border-alpha: 0.62;
-  --ab-radar: #1c47c4;
-  --ab-rev-a: #38bdf8;
-  --ab-rev-b: #1c47c4;
+  --siga-accent: #1c47c4;
 
-  /* Paleta por defecto: Cobalto Andrés Bello */
-  --siga-p-rgb: 28, 71, 196;
-  --siga-a-rgb: 56, 189, 248;
-  --siga-s-rgb: 99, 102, 241;
-  --siga-deep-rgb: 11, 29, 89;
-  --siga-bg-1: #d8e6fa;
-  --siga-bg-2: #c4daf6;
-  --siga-bg-3: #dfebfc;
-  --siga-dbg-1: #020617;
-  --siga-dbg-2: #07122e;
-  --siga-dbg-3: #040b21;
-  --siga-hero-a: 22, 58, 172;
-  --siga-hero-b: 11, 31, 102;
-  --siga-hero-border: rgba(186, 230, 253, 0.42);
-  --siga-glow-from: #1c47c4;
-  --siga-glow-to: #102a7a;
+  /* Escala tonal dinámica derivada de --siga-accent (acepta cualquier hex #RRGGBB) */
+  --fy-950: color-mix(in srgb, var(--siga-accent) 46%, #000000);
+  --fy-800: color-mix(in srgb, var(--siga-accent) 76%, #000000);
+  --fy-700: var(--siga-accent);
+  --fy-600: color-mix(in oklab, var(--siga-accent) 86%, #ffffff);
+  --fy-400: color-mix(in oklab, var(--siga-accent) 60%, #ffffff);
+  --fy-100: color-mix(in oklab, var(--siga-accent) 13%, #ffffff);
+
+  --fy-faint: #6c737f;
+  --fy-hatch: #8d96a5;
+  --fy-text: var(--fy-800);
+  --fy-mark: var(--fy-700);
+  --fy-strong: var(--fy-950);
+  --fy-line: var(--fy-950);
+  --fy-soft: var(--fy-100);
+  --fy-mark-bg: color-mix(in oklab, var(--siga-accent) 20%, #ffffff);
+
+  --fy-amber: #b06d0a;
+  --fy-amber-bg: #fdf3e2;
+  --fy-rose: #c23b3b;
+  --fy-rose-bg: #fdeceb;
+  --fy-emerald: #15803d;
+  --fy-emerald-bg: #e7f7ed;
+
+  --fy-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 8px 24px -12px rgb(15 23 42 / 0.1);
+  --fy-pop:
+    0 0 0 1px var(--border),
+    0 24px 60px -20px rgb(15 23 42 / 0.32);
+  --fy-deep: color-mix(in srgb, var(--fy-950) 55%, #000000);
+  --fy-swirl: color-mix(in srgb, var(--fy-400) 24%, transparent);
 }
 
 .dark {
-  --siga-glass-alpha: 0.48;
-  --siga-glass-blur: 18px;
-  --siga-glass-border-alpha: 0.16;
-  --ab-radar: #38bdf8;
-  --ab-rev-a: #38bdf8;
-  --ab-rev-b: #60a5fa;
-  --siga-hero-border: rgba(125, 211, 252, 0.28);
+  --fy-faint: #8c96a6;
+  --fy-hatch: #5e6a7c;
+  --fy-text: var(--fy-400);
+  --fy-mark: var(--fy-400);
+  --fy-strong: color-mix(in oklab, var(--fy-400) 38%, #eef2f8);
+  --fy-line: color-mix(in oklab, var(--fy-400) 60%, transparent);
+  --fy-soft: color-mix(in oklab, var(--siga-accent) 24%, #151b24);
+  --fy-mark-bg: color-mix(in oklab, var(--siga-accent) 42%, transparent);
+
+  --fy-amber: #f0b45a;
+  --fy-amber-bg: rgb(240 180 90 / 0.13);
+  --fy-rose: #f39191;
+  --fy-rose-bg: rgb(243 145 145 / 0.13);
+  --fy-emerald: #4ade80;
+  --fy-emerald-bg: rgb(74 222 128 / 0.13);
+
+  --fy-shadow:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 14px 30px -16px rgb(0 0 0 / 0.68);
+  --fy-pop:
+    0 0 0 1px var(--border),
+    0 24px 60px -20px rgb(0 0 0 / 0.8);
 }
 
-/* Paleta 2: Esmeralda Orinoco */
-:root[data-siga-palette="orinoco"] {
-  --primary: #0f766e;
-  --primary-foreground: #ffffff;
-  --ring: #0f766e;
-  --accent: #e6f7f5;
-  --accent-foreground: #0f766e;
-  --ab-radar: #0f766e;
-  --ab-rev-a: #34d399;
-  --ab-rev-b: #0f766e;
-  --siga-spin-rgb: 15, 118, 110;
-  --siga-p-rgb: 15, 118, 110;
-  --siga-a-rgb: 52, 211, 153;
-  --siga-s-rgb: 20, 184, 166;
-  --siga-deep-rgb: 6, 78, 59;
-  --siga-bg-1: #d9f3ee;
-  --siga-bg-2: #c5ebe5;
-  --siga-bg-3: #e3f7f3;
-  --siga-dbg-1: #021412;
-  --siga-dbg-2: #062522;
-  --siga-dbg-3: #031917;
-  --siga-hero-a: 13, 110, 102;
-  --siga-hero-b: 6, 68, 56;
-  --siga-hero-border: rgba(167, 243, 208, 0.44);
-  --siga-glow-from: #0f766e;
-  --siga-glow-to: #064e3b;
+/* Encapsulamiento del sistema sólido de 3 superficies (no altera Landing ni Aula Virtual) */
+.siga-app-shell,
+.siga-portal {
+  --background: color-mix(in srgb, var(--siga-accent) 4%, #e9ebee);
+  --muted: color-mix(in srgb, var(--siga-accent) 2%, #f5f6f8);
+  --card: #fdfdfe;
+  --card-foreground: #121721;
+  --foreground: #121721;
+  --popover: #fdfdfe;
+  --popover-foreground: #121721;
+  --muted-foreground: #616977;
+  --border: color-mix(in srgb, var(--siga-accent) 6%, #e1e5ec);
+  --input: color-mix(in srgb, var(--siga-accent) 10%, #d4dae4);
+  --ring: var(--fy-600);
+  --primary: var(--fy-700);
+  --primary-foreground: #f4f7fc;
+  --secondary: var(--muted);
+  --secondary-foreground: #121721;
+  --accent: var(--fy-soft);
+  --accent-foreground: var(--fy-text);
+
+  font-family:
+    var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
 }
 
-.dark[data-siga-palette="orinoco"] {
-  --primary: #2dd4bf;
-  --primary-foreground: #021412;
-  --ring: #2dd4bf;
-  --accent: #09322e;
-  --accent-foreground: #5eead4;
-  --ab-radar: #2dd4bf;
-  --ab-rev-a: #34d399;
-  --ab-rev-b: #2dd4bf;
-  --siga-spin-rgb: 45, 212, 191;
-  --siga-hero-border: rgba(94, 234, 212, 0.3);
+.siga-app-shell {
+  background: var(--background);
 }
 
-/* Paleta 3: Índigo Nebulosa */
-:root[data-siga-palette="nebula"] {
-  --primary: #4f46e5;
-  --primary-foreground: #ffffff;
-  --ring: #4f46e5;
-  --accent: #ede9fe;
-  --accent-foreground: #4f46e5;
-  --ab-radar: #4f46e5;
-  --ab-rev-a: #a78bfa;
-  --ab-rev-b: #4f46e5;
-  --siga-spin-rgb: 79, 70, 229;
-  --siga-p-rgb: 79, 70, 229;
-  --siga-a-rgb: 167, 139, 250;
-  --siga-s-rgb: 192, 132, 252;
-  --siga-deep-rgb: 46, 16, 101;
-  --siga-bg-1: #e4e1fb;
-  --siga-bg-2: #d6cff8;
-  --siga-bg-3: #ece9fc;
-  --siga-dbg-1: #070417;
-  --siga-dbg-2: #140c33;
-  --siga-dbg-3: #0b0721;
-  --siga-hero-a: 67, 56, 202;
-  --siga-hero-b: 46, 16, 101;
-  --siga-hero-border: rgba(221, 214, 254, 0.44);
-  --siga-glow-from: #4f46e5;
-  --siga-glow-to: #312e81;
-}
-
-.dark[data-siga-palette="nebula"] {
-  --primary: #818cf8;
-  --primary-foreground: #070417;
-  --ring: #818cf8;
-  --accent: #1e1548;
-  --accent-foreground: #c4b5fd;
-  --ab-radar: #a78bfa;
-  --ab-rev-a: #c084fc;
-  --ab-rev-b: #818cf8;
-  --siga-spin-rgb: 167, 139, 250;
-  --siga-hero-border: rgba(196, 181, 253, 0.3);
-}
-
-/* Paleta 4: Ámbar Guayana */
-:root[data-siga-palette="aurum"] {
-  --primary: #b45309;
-  --primary-foreground: #ffffff;
-  --ring: #b45309;
-  --accent: #fef3c7;
-  --accent-foreground: #92400e;
-  --ab-radar: #b45309;
-  --ab-rev-a: #fbbf24;
-  --ab-rev-b: #d97706;
-  --siga-spin-rgb: 180, 83, 9;
-  --siga-p-rgb: 180, 83, 9;
-  --siga-a-rgb: 251, 191, 36;
-  --siga-s-rgb: 245, 158, 11;
-  --siga-deep-rgb: 69, 26, 3;
-  --siga-bg-1: #faecd6;
-  --siga-bg-2: #f4dfc0;
-  --siga-bg-3: #fcf3e3;
-  --siga-dbg-1: #120902;
-  --siga-dbg-2: #241305;
-  --siga-dbg-3: #180c03;
-  --siga-hero-a: 154, 68, 12;
-  --siga-hero-b: 76, 30, 6;
-  --siga-hero-border: rgba(253, 230, 138, 0.44);
-  --siga-glow-from: #b45309;
-  --siga-glow-to: #78350f;
-}
-
-.dark[data-siga-palette="aurum"] {
-  --primary: #f59e0b;
-  --primary-foreground: #120902;
-  --ring: #f59e0b;
-  --accent: #361d07;
-  --accent-foreground: #fcd34d;
-  --ab-radar: #fbbf24;
-  --ab-rev-a: #fcd34d;
-  --ab-rev-b: #f59e0b;
-  --siga-spin-rgb: 251, 191, 36;
-  --siga-hero-border: rgba(252, 211, 77, 0.3);
-}
-
-/* Paleta 5: Rubí Escarlata */
-:root[data-siga-palette="carmesi"] {
-  --primary: #be123c;
-  --primary-foreground: #ffffff;
-  --ring: #be123c;
-  --accent: #ffe4e6;
-  --accent-foreground: #9f1239;
-  --ab-radar: #be123c;
-  --ab-rev-a: #fb7185;
-  --ab-rev-b: #e11d48;
-  --siga-spin-rgb: 190, 18, 60;
-  --siga-p-rgb: 190, 18, 60;
-  --siga-a-rgb: 251, 113, 133;
-  --siga-s-rgb: 244, 114, 182;
-  --siga-deep-rgb: 76, 5, 25;
-  --siga-bg-1: #fadde4;
-  --siga-bg-2: #f4cad5;
-  --siga-bg-3: #fce7ec;
-  --siga-dbg-1: #140309;
-  --siga-dbg-2: #280814;
-  --siga-dbg-3: #1a050d;
-  --siga-hero-a: 159, 18, 57;
-  --siga-hero-b: 76, 5, 25;
-  --siga-hero-border: rgba(254, 205, 211, 0.44);
-  --siga-glow-from: #be123c;
-  --siga-glow-to: #881337;
-}
-
-.dark[data-siga-palette="carmesi"] {
-  --primary: #fb7185;
-  --primary-foreground: #140309;
-  --ring: #fb7185;
-  --accent: #3b0a1c;
-  --accent-foreground: #fda4af;
-  --ab-radar: #fb7185;
-  --ab-rev-a: #fda4af;
-  --ab-rev-b: #f43f5e;
-  --siga-spin-rgb: 251, 113, 133;
-  --siga-hero-border: rgba(253, 164, 175, 0.3);
-}
-
-/* Paleta 6: Obsidiana Titanio */
-:root[data-siga-palette="grafito"] {
-  --primary: #1e293b;
-  --primary-foreground: #ffffff;
-  --ring: #334155;
-  --accent: #e2e8f0;
-  --accent-foreground: #0f172a;
-  --ab-radar: #334155;
-  --ab-rev-a: #64748b;
-  --ab-rev-b: #1e293b;
-  --siga-spin-rgb: 51, 65, 85;
-  --siga-p-rgb: 51, 65, 85;
-  --siga-a-rgb: 148, 163, 184;
-  --siga-s-rgb: 100, 116, 139;
-  --siga-deep-rgb: 15, 23, 42;
-  --siga-bg-1: #e4e9f0;
-  --siga-bg-2: #d6dde7;
-  --siga-bg-3: #edf1f6;
-  --siga-dbg-1: #07090d;
-  --siga-dbg-2: #12161f;
-  --siga-dbg-3: #0b0e14;
-  --siga-hero-a: 30, 41, 59;
-  --siga-hero-b: 15, 23, 42;
-  --siga-hero-border: rgba(226, 232, 240, 0.38);
-  --siga-glow-from: #334155;
-  --siga-glow-to: #0f172a;
-}
-
-.dark[data-siga-palette="grafito"] {
-  --primary: #e2e8f0;
-  --primary-foreground: #07090d;
-  --ring: #cbd5e1;
-  --accent: #1e2430;
-  --accent-foreground: #f1f5f9;
-  --ab-radar: #cbd5e1;
-  --ab-rev-a: #e2e8f0;
-  --ab-rev-b: #94a3b8;
-  --siga-spin-rgb: 203, 213, 225;
-  --siga-hero-border: rgba(203, 213, 225, 0.28);
+.dark .siga-app-shell,
+.dark .siga-portal {
+  --background: color-mix(in srgb, var(--siga-accent) 5%, #090b0f);
+  --muted: color-mix(in srgb, var(--siga-accent) 7%, #10141c);
+  --card: color-mix(in srgb, var(--siga-accent) 9%, #161c26);
+  --card-foreground: #e8edf5;
+  --foreground: #e8edf5;
+  --popover: color-mix(in srgb, var(--siga-accent) 10%, #161c26);
+  --popover-foreground: #e8edf5;
+  --muted-foreground: #96a0b0;
+  --border: color-mix(in srgb, var(--siga-accent) 14%, #232b38);
+  --input: color-mix(in srgb, var(--siga-accent) 18%, #2a3444);
+  --ring: var(--fy-400);
+  --primary: var(--fy-600);
+  --primary-foreground: #f4f7fc;
+  --secondary: var(--muted);
+  --secondary-foreground: #e8edf5;
+  --accent: var(--fy-soft);
+  --accent-foreground: var(--fy-text);
+  color-scheme: dark;
 }
 
 .font-kpi-num {
@@ -849,197 +729,254 @@ body {
   word-spacing: 0.08em;
 }
 
-.siga-dashboard-bg {
-  --muted-foreground: #3b4a61;
+.siga-app-shell .font-kpi-num,
+.siga-app-shell .font-hero {
+  font-family:
+    var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+/* Foco y scroll limpios */
+.siga-focus:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px var(--fy-600);
+}
+
+.siga-focus-in:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--fy-600);
+}
+
+.siga-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fy-hatch) 55%, transparent)
+    transparent;
+}
+
+.siga-noscroll {
+  scrollbar-width: none;
+}
+
+.siga-noscroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Superficies sólidas (0 % backdrop-filter) */
+.siga-surface {
+  background-color: var(--card);
+  border-color: var(--border);
+  box-shadow: var(--fy-shadow);
+}
+
+.siga-subsurface {
+  background-color: var(--muted);
+  border-color: var(--border);
+}
+
+.siga-pill {
+  background-color: var(--card);
+  border-color: var(--border);
+  box-shadow: var(--fy-shadow);
+}
+
+/* Botones y énfasis dinámicos */
+.siga-primary {
+  color: #f4f8fc;
+  background: linear-gradient(180deg, var(--fy-700), var(--fy-950));
+}
+
+.siga-primary:hover {
+  background: linear-gradient(180deg, var(--fy-600), var(--fy-800));
+}
+
+.siga-ghost {
+  color: var(--foreground);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--fy-line);
+}
+
+.siga-ghost:hover {
+  background: var(--fy-soft);
+}
+
+.siga-chip {
+  color: var(--foreground);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--fy-line);
+}
+
+.siga-chip:hover {
+  background: var(--fy-soft);
+}
+
+.siga-hero {
+  position: relative;
+  color: #f2f7fc;
+  background: linear-gradient(135deg, var(--fy-800) 0%, var(--fy-950) 100%);
+  box-shadow: 0 14px 30px -16px
+    color-mix(in srgb, var(--fy-950) 70%, transparent);
+}
+
+.siga-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    90% 80% at 100% 100%,
+    color-mix(in srgb, var(--fy-400) 28%, transparent),
+    transparent 60%
+  );
+}
+
+.siga-swirl {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: #eff5fb;
+  background: var(--fy-deep);
+}
+
+.siga-swirl::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
   background:
-    radial-gradient(56% 52% at 6% 4%, rgba(var(--siga-p-rgb), 0.25) 0%, transparent 66%),
-    radial-gradient(54% 48% at 94% 12%, rgba(var(--siga-a-rgb), 0.28) 0%, transparent 64%),
-    radial-gradient(62% 54% at 80% 90%, rgba(var(--siga-s-rgb), 0.17) 0%, transparent 68%),
-    radial-gradient(52% 46% at 16% 92%, rgba(var(--siga-a-rgb), 0.2) 0%, transparent 66%),
-    linear-gradient(148deg, var(--siga-bg-1) 0%, var(--siga-bg-2) 46%, var(--siga-bg-3) 100%);
+    repeating-radial-gradient(
+      circle at 78% 70%,
+      transparent 0 14px,
+      var(--fy-swirl) 15px 16px
+    ),
+    radial-gradient(70% 60% at 85% 85%, var(--fy-700), transparent 70%),
+    radial-gradient(60% 50% at 10% 0%, var(--fy-950), transparent 70%);
 }
 
-.dark .siga-dashboard-bg {
-  --muted-foreground: #94a3b8;
-  background:
-    radial-gradient(62% 54% at 14% 8%, rgba(var(--siga-p-rgb), 0.42) 0%, transparent 70%),
-    radial-gradient(52% 48% at 86% 16%, rgba(var(--siga-a-rgb), 0.18) 0%, transparent 68%),
-    radial-gradient(66% 58% at 52% 100%, rgba(var(--siga-deep-rgb), 0.65) 0%, transparent 72%),
-    linear-gradient(160deg, var(--siga-dbg-1) 0%, var(--siga-dbg-2) 52%, var(--siga-dbg-3) 100%);
+/* Gráficos ligeros (barras píldora, tramado diagonal y tooltip) */
+.siga-hatch {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--fy-hatch) 0 2.4px,
+    transparent 2.4px 8px
+  );
+  box-shadow: inset 0 0 0 1.5px
+    color-mix(in srgb, var(--fy-hatch) 35%, transparent);
 }
 
-/* Nivel z2: Superficie Glass principal con reflejo diagonal especular */
-.siga-glass-surface {
-  background-color: rgba(255, 255, 255, var(--siga-glass-alpha));
-  backdrop-filter: blur(var(--siga-glass-blur)) saturate(1.28);
-  -webkit-backdrop-filter: blur(var(--siga-glass-blur)) saturate(1.28);
-  border-color: rgba(255, 255, 255, calc(var(--siga-glass-border-alpha) * 0.92 + 0.16));
-  box-shadow:
-    0 20px 44px -24px rgba(var(--siga-deep-rgb), 0.28),
-    0 2px 10px -2px rgba(var(--siga-p-rgb), 0.08),
-    inset 0 1px 1px rgba(255, 255, 255, 0.92),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+.siga-sw-hatch {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--fy-hatch) 0 2px,
+    transparent 2px 5px
+  );
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--fy-hatch) 40%, transparent);
 }
 
-.dark .siga-glass-surface {
-  background-color: rgba(8, 17, 42, var(--siga-glass-alpha));
-  backdrop-filter: blur(var(--siga-glass-blur)) saturate(1.24);
-  -webkit-backdrop-filter: blur(var(--siga-glass-blur)) saturate(1.24);
-  border-color: rgba(148, 163, 184, var(--siga-glass-border-alpha));
-  box-shadow:
-    0 20px 44px -22px rgba(2, 6, 23, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+.siga-stem::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 10px;
+  transform: translateX(-50%);
+  background: var(--fy-hatch);
 }
 
-/* Nivel z1: Escenario interno de gráficas y bandejas anidadas */
-.siga-glass-inner {
-  background-color: rgba(255, 255, 255, calc(var(--siga-glass-alpha) * 0.55 + 0.08));
-  border-color: rgba(255, 255, 255, 0.58);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.72);
+/* Grillas responsivas inspiradas en Fernly */
+.siga-bento-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "s1 s2"
+    "s3 s4"
+    "an an"
+    "re re"
+    "pr pr"
+    "tm tm"
+    "pg pg"
+    "tr tr";
 }
 
-.dark .siga-glass-inner {
-  background-color: rgba(4, 10, 28, 0.46);
-  border-color: rgba(148, 163, 184, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+.siga-side {
+  display: contents;
 }
 
-.siga-glass-pill {
-  background-color: rgba(255, 255, 255, calc(var(--siga-glass-alpha) * 0.85 + 0.1));
-  backdrop-filter: blur(var(--siga-glass-blur)) saturate(1.25);
-  -webkit-backdrop-filter: blur(var(--siga-glass-blur)) saturate(1.25);
-  border-color: rgba(255, 255, 255, 0.72);
-  box-shadow:
-    0 8px 20px -12px rgba(var(--siga-deep-rgb), 0.24),
-    inset 0 1px 1px rgba(255, 255, 255, 0.9);
+@media (min-width: 768px) {
+  .siga-bento-grid {
+    gap: 16px;
+    grid-template-areas:
+      "s1 s2"
+      "s3 s4"
+      "an an"
+      "re pr"
+      "tm tm"
+      "pg tr";
+  }
 }
 
-.dark .siga-glass-pill {
-  background-color: rgba(10, 20, 48, calc(var(--siga-glass-alpha) * 0.9 + 0.08));
-  border-color: rgba(148, 163, 184, 0.22);
-  box-shadow:
-    0 12px 26px -14px rgba(2, 6, 23, 0.82),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-
-.siga-glass-hero {
-  background:
-    radial-gradient(90% 115% at 88% 12%, rgba(var(--siga-a-rgb), 0.32) 0%, transparent 62%),
-    radial-gradient(70% 90% at 10% 95%, rgba(var(--siga-s-rgb), 0.24) 0%, transparent 60%),
-    linear-gradient(135deg,
-      rgba(var(--siga-hero-a), calc(var(--siga-glass-alpha) * 0.24 + 0.74)) 0%,
-      rgba(var(--siga-hero-b), calc(var(--siga-glass-alpha) * 0.22 + 0.78)) 100%);
-  backdrop-filter: blur(var(--siga-glass-blur)) saturate(1.3);
-  -webkit-backdrop-filter: blur(var(--siga-glass-blur)) saturate(1.3);
-  border-color: var(--siga-hero-border);
-  box-shadow:
-    0 26px 56px -22px rgba(var(--siga-hero-a), 0.44),
-    inset 0 1px 1px rgba(255, 255, 255, 0.38);
-}
-
-.dark .siga-glass-hero {
-  background:
-    radial-gradient(92% 120% at 88% 12%, rgba(var(--siga-a-rgb), 0.26) 0%, transparent 62%),
-    linear-gradient(135deg,
-      rgba(var(--siga-p-rgb), calc(var(--siga-glass-alpha) * 0.82 + 0.18)) 0%,
-      rgba(var(--siga-deep-rgb), calc(var(--siga-glass-alpha) * 0.88 + 0.16)) 100%);
-  border-color: var(--siga-hero-border);
-  box-shadow:
-    0 24px 54px -22px rgba(2, 6, 23, 0.78),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-}
-
-/* ---------- Curved Glass Sidebar (Lente Cóncavo + Spotlight + Prisma 3D) ---------- */
-.siga-curved-backdrop {
-  background:
-    linear-gradient(165deg,
-      rgba(255, 255, 255, calc(var(--siga-glass-alpha) * 0.88 + 0.1)) 0%,
-      rgba(244, 247, 252, calc(var(--siga-glass-alpha) * 0.78 + 0.08)) 50%,
-      rgba(255, 255, 255, calc(var(--siga-glass-alpha) * 0.86 + 0.1)) 100%);
-  backdrop-filter: blur(calc(var(--siga-glass-blur) + 4px)) saturate(1.38);
-  -webkit-backdrop-filter: blur(calc(var(--siga-glass-blur) + 4px)) saturate(1.38);
-}
-
-.dark .siga-curved-backdrop {
-  background:
-    linear-gradient(165deg,
-      rgba(15, 27, 62, calc(var(--siga-glass-alpha) * 0.88 + 0.18)) 0%,
-      rgba(7, 14, 36, calc(var(--siga-glass-alpha) * 0.92 + 0.22)) 52%,
-      rgba(13, 25, 58, calc(var(--siga-glass-alpha) * 0.88 + 0.18)) 100%);
-  backdrop-filter: blur(calc(var(--siga-glass-blur) + 6px)) saturate(1.42);
-  -webkit-backdrop-filter: blur(calc(var(--siga-glass-blur) + 6px)) saturate(1.42);
-}
-
-.siga-curved-spotlight {
-  background: radial-gradient(190px circle at var(--mx, 50%) var(--my, 28%),
-      rgba(var(--siga-a-rgb), 0.22) 0%,
-      rgba(var(--siga-p-rgb), 0.08) 45%,
-      transparent 78%);
-  opacity: var(--spot-opacity, 0);
-  transition: opacity 280ms ease;
-}
-
-.dark .siga-curved-spotlight {
-  background: radial-gradient(210px circle at var(--mx, 50%) var(--my, 28%),
-      rgba(var(--siga-a-rgb), 0.22) 0%,
-      rgba(var(--siga-p-rgb), 0.08) 45%,
-      transparent 78%);
-}
-
-/* Botón activo con halo luminoso */
-.siga-active-icon-glow {
-  background: linear-gradient(145deg, var(--siga-glow-from) 0%, var(--siga-glow-to) 100%);
-  color: #ffffff;
-  box-shadow:
-    0 10px 24px -6px rgba(var(--siga-p-rgb), 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.55),
-    inset 0 1px 1px rgba(255, 255, 255, 0.45);
-}
-
-.dark .siga-active-icon-glow {
-  background: linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%);
-  color: #060d24;
-  box-shadow:
-    0 10px 26px -4px rgba(255, 255, 255, 0.34),
-    0 0 16px -2px rgba(var(--siga-a-rgb), 0.45),
-    inset 0 1px 1px rgba(255, 255, 255, 0.95);
-}
-
-/* Pastilla deslizante para opciones del dock */
-.siga-curved-sub-pill {
-  background: linear-gradient(90deg,
-      rgba(var(--siga-p-rgb), 0.14) 0%,
-      rgba(var(--siga-a-rgb), 0.22) 100%);
-  border: 1px solid rgba(var(--siga-p-rgb), 0.28);
-  box-shadow:
-    0 6px 18px -8px rgba(var(--siga-p-rgb), 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
-}
-
-.dark .siga-curved-sub-pill {
-  background: linear-gradient(90deg,
-      rgba(255, 255, 255, 0.14) 0%,
-      rgba(var(--siga-a-rgb), 0.2) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  box-shadow:
-    0 8px 22px -8px rgba(2, 6, 23, 0.75),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-@keyframes siga-prism-levitate {
-
-  0%,
-  100% {
-    transform: translateY(0px) rotate(0deg);
+@media (min-width: 1280px) {
+  .siga-bento-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-areas:
+      "s1 s1 s1 s2 s2 s2 s3 s3 s3 s4 s4 s4"
+      "an an an an an an re re re sd sd sd"
+      "tm tm tm tm tm pg pg pg pg sd sd sd";
   }
 
-  50% {
-    transform: translateY(-3px) rotate(2.5deg);
+  .siga-side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    grid-area: sd;
+    min-width: 0;
+  }
+
+  .siga-side > .siga-grow {
+    flex: 1;
   }
 }
 
-.siga-prism-float {
-  animation: siga-prism-levitate 4.8s ease-in-out infinite;
+.siga-settings-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (min-width: 768px) {
+  .siga-settings-grid {
+    gap: 16px;
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1280px) {
+  .siga-settings-grid {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+}
+
+.siga-app-shell mark {
+  background: var(--fy-mark-bg);
+  color: inherit;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siga-app-shell *,
+  .siga-app-shell *::before,
+  .siga-app-shell *::after {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
 }
 
 /* ==================== 10. PANTALLA DE CARGA GLOBAL S.I.G.A. (ORB LOADER) ==================== */

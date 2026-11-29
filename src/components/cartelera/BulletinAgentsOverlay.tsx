@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { motion } from "motion/react";
@@ -384,7 +384,7 @@ export function BulletinAgentsOverlay({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[28px]"
+      className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[20px]"
       style={{
         boxShadow: `inset 0 0 0 1.5px ${hexToRgba(targets.activeColor, 0.72)}, 0 0 36px -10px ${hexToRgba(palette.glow, 0.4)}`,
       }}
@@ -482,7 +482,7 @@ export function BulletinAgentsOverlay({
       />
 
       {/* Píldora superior flotante con progreso y botón para completar al instante */}
-      <div className="pointer-events-auto absolute top-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/30 bg-slate-950/85 py-1.5 pr-2 pl-3.5 text-white shadow-xl backdrop-blur-md">
+      <div className="pointer-events-auto absolute top-3.5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/30 bg-slate-950/85 py-1.5 pr-2 pl-3.5 text-white shadow-xl">
         <Sparkles
           className="size-3.5 animate-spin text-sky-300"
           style={{ animationDuration: "2.4s" }}

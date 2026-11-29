@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
@@ -246,7 +246,7 @@ export function DocenteAsistenciaView({
 
   if (assignments.length === 0) {
     return (
-      <div className="siga-glass-surface rounded-[28px] border p-8 text-center">
+      <div className="siga-surface rounded-[20px] border p-8 text-center">
         <Users className="mx-auto size-12 text-muted-foreground opacity-60" />
         <h2 className="mt-4 text-xl font-medium text-foreground">
           Sin asignaciones académicas vigentes
@@ -263,7 +263,7 @@ export function DocenteAsistenciaView({
       {/* Encabezado */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <span className="siga-glass-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-primary">
+          <span className="siga-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-primary">
             <CalendarDays className="size-3.5" />
             Módulo 2.2 · Control de Aula y Convivencia
           </span>
@@ -276,7 +276,7 @@ export function DocenteAsistenciaView({
         </div>
 
         {/* Pestañas de Navegación del Módulo */}
-        <div className="siga-glass-inner flex rounded-full border p-1 text-xs font-medium">
+        <div className="siga-subsurface flex rounded-full border p-1 text-xs font-medium">
           <button
             type="button"
             onClick={() => {
@@ -350,7 +350,7 @@ export function DocenteAsistenciaView({
       </AnimatePresence>
 
       {/* Selectores de Contexto de Aula */}
-      <div className="siga-glass-surface grid grid-cols-1 gap-4 rounded-[24px] border p-5 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="siga-surface grid grid-cols-1 gap-4 rounded-[20px] border p-5 sm:grid-cols-2 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <label className="block text-xs font-medium text-muted-foreground">
             Asignatura y Sección
@@ -416,30 +416,30 @@ export function DocenteAsistenciaView({
         <div className="flex flex-col gap-5">
           {/* Tarjetas Resumen */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="siga-glass-inner flex flex-col justify-between rounded-2xl border p-3.5">
+            <div className="siga-subsurface flex flex-col justify-between rounded-2xl border p-3.5">
               <span className="text-[11px] font-medium text-muted-foreground">Matrícula</span>
               <p className="font-mono text-2xl font-bold text-foreground">{stats.total}</p>
             </div>
-            <div className="siga-glass-inner flex flex-col justify-between rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-emerald-800 dark:text-emerald-200">
+            <div className="siga-subsurface flex flex-col justify-between rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-emerald-800 dark:text-emerald-200">
               <span className="text-[11px] font-medium">Presentes</span>
               <p className="font-mono text-2xl font-bold">{stats.present}</p>
             </div>
-            <div className="siga-glass-inner flex flex-col justify-between rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-rose-800 dark:text-rose-200">
+            <div className="siga-subsurface flex flex-col justify-between rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-rose-800 dark:text-rose-200">
               <span className="text-[11px] font-medium">Ausentes</span>
               <p className="font-mono text-2xl font-bold">{stats.absent}</p>
             </div>
-            <div className="siga-glass-inner flex flex-col justify-between rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-amber-800 dark:text-amber-200">
+            <div className="siga-subsurface flex flex-col justify-between rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-amber-800 dark:text-amber-200">
               <span className="text-[11px] font-medium">Tardanzas</span>
               <p className="font-mono text-2xl font-bold">{stats.late}</p>
             </div>
-            <div className="siga-glass-inner flex flex-col justify-between rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3.5 text-sky-800 dark:text-sky-200">
+            <div className="siga-subsurface flex flex-col justify-between rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3.5 text-sky-800 dark:text-sky-200">
               <span className="text-[11px] font-medium">Justificadas</span>
               <p className="font-mono text-2xl font-bold">{stats.justified}</p>
             </div>
           </div>
 
           {/* Barra de Acciones de Lista */}
-          <div className="siga-glass-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
+          <div className="siga-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
             <div className="flex items-center gap-2">
               <Button
                 type="button"
@@ -479,7 +479,7 @@ export function DocenteAsistenciaView({
           </div>
 
           {/* Nómina de Alumnos */}
-          <div className="siga-glass-surface overflow-hidden rounded-[24px] border">
+          <div className="siga-surface overflow-hidden rounded-[20px] border">
             {students.length === 0 ? (
               <div className="p-8 text-center text-xs text-muted-foreground">
                 No hay estudiantes matriculados en esta sección.
@@ -570,7 +570,7 @@ export function DocenteAsistenciaView({
       {activeTab === "diario" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Formulario de Anotación */}
-          <div className="siga-glass-surface rounded-[24px] border p-6 lg:col-span-7">
+          <div className="siga-surface rounded-[20px] border p-6 lg:col-span-7">
             <h3 className="text-base font-semibold text-foreground">
               Nueva Entrada en el Diario Pedagógico
             </h3>
@@ -619,7 +619,7 @@ export function DocenteAsistenciaView({
               </div>
 
               {/* Casilla de Derivación a Orientación */}
-              <div className="siga-glass-inner flex items-start gap-3 rounded-2xl border p-3.5">
+              <div className="siga-subsurface flex items-start gap-3 rounded-2xl border p-3.5">
                 <input
                   type="checkbox"
                   id="deriveOrientation"
@@ -654,7 +654,7 @@ export function DocenteAsistenciaView({
           </div>
 
           {/* Historial de Entradas */}
-          <div className="siga-glass-surface rounded-[24px] border p-6 lg:col-span-5">
+          <div className="siga-surface rounded-[20px] border p-6 lg:col-span-5">
             <h3 className="text-base font-semibold text-foreground">Historial de Temas Dictados</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Últimas bitácoras registradas para esta asignatura.
@@ -669,7 +669,7 @@ export function DocenteAsistenciaView({
                 diaryList.map((entry) => (
                   <div
                     key={entry.id}
-                    className="siga-glass-inner rounded-xl border p-3.5 text-xs"
+                    className="siga-subsurface rounded-xl border p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>{entry.entryDate}</span>
@@ -697,7 +697,7 @@ export function DocenteAsistenciaView({
       {activeTab === "inasistencia" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Formulario de Reporte */}
-          <div className="siga-glass-surface rounded-[24px] border p-6 lg:col-span-7">
+          <div className="siga-surface rounded-[20px] border p-6 lg:col-span-7">
             <div className="flex items-center gap-2">
               <AlertTriangle className="size-5 text-amber-500" />
               <h3 className="text-base font-semibold text-foreground">
@@ -756,7 +756,7 @@ export function DocenteAsistenciaView({
                   {SCHEDULE_BLOCKS.map((block) => (
                     <label
                       key={block}
-                      className="siga-glass-inner flex cursor-pointer items-center gap-2.5 rounded-xl border p-2 text-xs text-foreground"
+                      className="siga-subsurface flex cursor-pointer items-center gap-2.5 rounded-xl border p-2 text-xs text-foreground"
                     >
                       <input
                         type="checkbox"
@@ -799,7 +799,7 @@ export function DocenteAsistenciaView({
           </div>
 
           {/* Historial de Avisos */}
-          <div className="siga-glass-surface rounded-[24px] border p-6 lg:col-span-5">
+          <div className="siga-surface rounded-[20px] border p-6 lg:col-span-5">
             <h3 className="text-base font-semibold text-foreground">Avisos Enviados</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Registro histórico de tus inasistencias reportadas.
@@ -814,7 +814,7 @@ export function DocenteAsistenciaView({
                 absencesList.map((item) => (
                   <div
                     key={item.id}
-                    className="siga-glass-inner rounded-xl border p-3.5 text-xs"
+                    className="siga-subsurface rounded-xl border p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-foreground">{item.absenceDate}</span>

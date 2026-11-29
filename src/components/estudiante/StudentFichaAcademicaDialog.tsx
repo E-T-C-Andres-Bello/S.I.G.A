@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Image from "next/image";
@@ -62,7 +62,7 @@ export function StudentFichaAcademicaDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[92vh] w-[95vw] max-w-5xl flex-col gap-0 overflow-hidden rounded-[26px] border border-border/80 bg-background/95 p-0 shadow-2xl backdrop-blur-xl sm:max-w-5xl"
+        className="flex h-[92vh] w-[95vw] max-w-5xl flex-col gap-0 overflow-hidden rounded-[26px] border border-border/80 bg-background/95 p-0 shadow-2xl sm:max-w-5xl"
       >
         <DialogHeader className="flex shrink-0 flex-row flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5 text-left print:hidden">
           <div>

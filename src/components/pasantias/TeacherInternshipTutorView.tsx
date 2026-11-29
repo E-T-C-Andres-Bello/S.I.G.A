@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -144,7 +144,7 @@ function WeeklyLogReviewRow({
   };
 
   return (
-    <article className="siga-glass-inner rounded-2xl border p-4">
+    <article className="siga-subsurface rounded-2xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold tabular-nums text-foreground">
@@ -283,7 +283,7 @@ function ReportReviewCard({
   };
 
   return (
-    <article className="siga-glass-inner rounded-2xl border p-4">
+    <article className="siga-subsurface rounded-2xl border p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -477,7 +477,7 @@ function AcademicEvaluationPanel({
   return (
     <div className="space-y-4">
       {/* Referencia de evaluación empresarial (si ya existe) */}
-      <div className="siga-glass-inner rounded-2xl border p-4 text-xs">
+      <div className="siga-subsurface rounded-2xl border p-4 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
             <Building2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
@@ -509,7 +509,7 @@ function AcademicEvaluationPanel({
       {/* Formulario de Rúbrica del Tutor Académico */}
       <form
         onSubmit={handleSubmit}
-        className="siga-glass-inner space-y-4 rounded-2xl border p-4 sm:p-5"
+        className="siga-subsurface space-y-4 rounded-2xl border p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -680,7 +680,7 @@ export function TeacherInternshipTutorView({
   return (
     <div className="space-y-6 pb-8">
       {/* Cabecera compacta del Tutor Académico */}
-      <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+      <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <Badge
@@ -740,7 +740,7 @@ export function TeacherInternshipTutorView({
       </section>
 
       {data.interns.length === 0 ? (
-        <div className="siga-glass-surface rounded-[24px] border p-8">
+        <div className="siga-surface rounded-[20px] border p-8">
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -761,7 +761,7 @@ export function TeacherInternshipTutorView({
         <div className="grid gap-5 lg:grid-cols-[330px_minmax(0,1fr)]">
           {/* ==================== COLUMNA IZQUIERDA: LISTA DE PASANTES ==================== */}
           <aside className="space-y-3">
-            <div className="siga-glass-surface space-y-3 rounded-[22px] border p-4">
+            <div className="siga-surface space-y-3 rounded-[22px] border p-4">
               <div className="relative">
                 <Search
                   className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -804,7 +804,7 @@ export function TeacherInternshipTutorView({
 
             <div className="space-y-2.5">
               {filteredInterns.length === 0 ? (
-                <div className="siga-glass-surface rounded-[20px] border p-5 text-center text-xs text-muted-foreground">
+                <div className="siga-surface rounded-[20px] border p-5 text-center text-xs text-muted-foreground">
                   Ningún pasante coincide con el filtro actual.
                 </div>
               ) : (
@@ -817,7 +817,7 @@ export function TeacherInternshipTutorView({
                       type="button"
                       onClick={() => setSelectedPlacementId(intern.placementId)}
                       className={cn(
-                        "siga-glass-surface w-full cursor-pointer rounded-[20px] border p-4 text-left transition-all",
+                        "siga-surface w-full cursor-pointer rounded-[20px] border p-4 text-left transition-all",
                         isSelected
                           ? "border-primary/55 ring-2 ring-primary/20 dark:border-sky-400/55 dark:ring-sky-400/20"
                           : "hover:border-primary/30"
@@ -895,7 +895,7 @@ export function TeacherInternshipTutorView({
           <section className="min-w-0 space-y-5">
             {selectedIntern ? (
               <>
-                <div className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+                <div className="siga-surface rounded-[20px] border p-5 sm:p-6">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -936,7 +936,7 @@ export function TeacherInternshipTutorView({
                       </div>
                     </div>
 
-                    <div className="siga-glass-inner rounded-2xl border px-3.5 py-2.5 text-xs sm:max-w-xs">
+                    <div className="siga-subsurface rounded-2xl border px-3.5 py-2.5 text-xs sm:max-w-xs">
                       <p className="font-semibold text-foreground">
                         {selectedIntern.company.businessName}
                       </p>
@@ -998,7 +998,7 @@ export function TeacherInternshipTutorView({
                   defaultValue="bitacoras"
                   className="space-y-4"
                 >
-                  <TabsList className="siga-glass-surface flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-2xl border p-1.5">
+                  <TabsList className="siga-surface flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-2xl border p-1.5">
                     <TabsTrigger
                       value="bitacoras"
                       className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium"
@@ -1027,7 +1027,7 @@ export function TeacherInternshipTutorView({
                   </TabsList>
 
                   <TabsContent value="bitacoras">
-                    <div className="siga-glass-surface rounded-[24px] border p-5">
+                    <div className="siga-surface rounded-[20px] border p-5">
                       {selectedIntern.weeklyLogs.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                           Este pasante aún no ha registrado semanas en su
@@ -1048,7 +1048,7 @@ export function TeacherInternshipTutorView({
                   </TabsContent>
 
                   <TabsContent value="informes">
-                    <div className="siga-glass-surface rounded-[24px] border p-5">
+                    <div className="siga-surface rounded-[20px] border p-5">
                       {selectedIntern.reports.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                           Este pasante aún no ha cargado ningún borrador PDF de
@@ -1069,7 +1069,7 @@ export function TeacherInternshipTutorView({
                   </TabsContent>
 
                   <TabsContent value="evaluacion">
-                    <div className="siga-glass-surface rounded-[24px] border p-5">
+                    <div className="siga-surface rounded-[20px] border p-5">
                       <AcademicEvaluationPanel
                         intern={selectedIntern}
                         onUpdated={handleRefresh}
@@ -1079,7 +1079,7 @@ export function TeacherInternshipTutorView({
                 </Tabs>
               </>
             ) : (
-              <div className="siga-glass-surface rounded-[24px] border p-8 text-center text-sm text-muted-foreground">
+              <div className="siga-surface rounded-[20px] border p-8 text-center text-sm text-muted-foreground">
                 Selecciona un pasante de la lista para revisar sus bitácoras,
                 informes y evaluación.
               </div>

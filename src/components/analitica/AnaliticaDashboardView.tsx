@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { CountUp } from "@/components/dashboard/SigaAnalyticsBento";
+import { CountUp } from "@/components/dashboard/AppPrimitives";
 import { ROLE_LABELS } from "@/components/dashboard/DashboardSidebar";
 import {
   exportCdceMatrixCsv,
@@ -282,7 +282,7 @@ export function AnaliticaDashboardView({
   if (errorMsg && !data) {
     return (
       <div className="mx-auto max-w-4xl py-10">
-        <div className="siga-glass-surface rounded-[28px] border p-8 text-center">
+        <div className="siga-surface rounded-[20px] border p-8 text-center">
           <ShieldAlert className="mx-auto mb-3 size-10 text-amber-500" />
           <h1 className="text-xl font-semibold text-foreground">
             Centro de Analítica no disponible
@@ -311,7 +311,7 @@ export function AnaliticaDashboardView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
       {/* 1. Barra de Comando BI (sin saludo ni calendario de inicio) */}
-      <header className="siga-glass-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
+      <header className="siga-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
@@ -319,7 +319,7 @@ export function AnaliticaDashboardView({
               <span>{ROLE_LABELS[profile.primaryRole]}</span>
             </span>
             {data?.activeMomento && (
-              <span className="siga-glass-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <span className="siga-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
                 {data.activeMomento.name} ·{" "}
                 {MOMENTO_STATUS_LABELS[data.activeMomento.status] ??
@@ -341,7 +341,7 @@ export function AnaliticaDashboardView({
                 handleFilterChange(e.target.value, selectedMomento)
               }
               disabled={loadingFilter}
-              className="siga-glass-inner h-9 rounded-xl border px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
+              className="siga-subsurface h-9 rounded-xl border px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
             >
               {data.schoolYears.map((sy) => (
                 <option key={sy.id} value={sy.id}>
@@ -356,7 +356,7 @@ export function AnaliticaDashboardView({
           <div
             role="group"
             aria-label="Seleccionar momento pedagógico"
-            className="siga-glass-inner inline-flex h-9 items-center rounded-xl border p-0.5"
+            className="siga-subsurface inline-flex h-9 items-center rounded-xl border p-0.5"
           >
             {(["1", "2", "3"] as const).map((mNum) => (
               <button
@@ -381,7 +381,7 @@ export function AnaliticaDashboardView({
               aria-label="Filtrar por mención técnica"
               value={mencionFilter}
               onChange={(e) => setMencionFilter(e.target.value)}
-              className="siga-glass-inner h-9 rounded-xl border px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
+              className="siga-subsurface h-9 rounded-xl border px-3 text-xs font-medium text-foreground outline-none focus:border-primary"
             >
               <option value="all">Todas las menciones</option>
               {data.menciones.map((mItem) => (
@@ -396,7 +396,7 @@ export function AnaliticaDashboardView({
             type="button"
             onClick={handleExportCsv}
             disabled={!data || filteredCdce.length === 0}
-            className="siga-glass-inner inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium text-foreground transition hover:bg-muted/50 disabled:opacity-50"
+            className="siga-subsurface inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium text-foreground transition hover:bg-muted/50 disabled:opacity-50"
           >
             <FileSpreadsheet className="size-3.5 text-emerald-500" />
             <span>CSV</span>
@@ -423,7 +423,7 @@ export function AnaliticaDashboardView({
         aria-label="Indicadores clave"
         className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
       >
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">
               Matrícula activa
@@ -435,12 +435,12 @@ export function AnaliticaDashboardView({
               {summary?.totalSections ?? 0} secciones
             </p>
           </div>
-          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
+          <span className="siga-subsurface flex size-10 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
             <Users className="size-4" />
           </span>
         </div>
 
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">
               Asistencia en aula
@@ -457,12 +457,12 @@ export function AnaliticaDashboardView({
               Promedio institucional
             </p>
           </div>
-          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-emerald-500">
+          <span className="siga-subsurface flex size-10 items-center justify-center rounded-xl border text-emerald-500">
             <CheckCircle2 className="size-4" />
           </span>
         </div>
 
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">
               Índice de aprobación
@@ -479,12 +479,12 @@ export function AnaliticaDashboardView({
               {summary?.totalAssignments ?? 0} cátedras activas
             </p>
           </div>
-          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-sky-500">
+          <span className="siga-subsurface flex size-10 items-center justify-center rounded-xl border text-sky-500">
             <GraduationCap className="size-4" />
           </span>
         </div>
 
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">
               Trámites pendientes
@@ -496,7 +496,7 @@ export function AnaliticaDashboardView({
               {secSla?.officialDocumentsIssued ?? 0} documentos QR emitidos
             </p>
           </div>
-          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-amber-500">
+          <span className="siga-subsurface flex size-10 items-center justify-center rounded-xl border text-amber-500">
             <Clock className="size-4" />
           </span>
         </div>
@@ -507,7 +507,7 @@ export function AnaliticaDashboardView({
         {/* Gráfico Interactivo por Año / Mención */}
         <section
           aria-label="Comparativa interactiva por año y mención"
-          className="siga-glass-surface flex flex-col justify-between rounded-[26px] border p-5 sm:p-6 lg:col-span-7"
+          className="siga-surface flex flex-col justify-between rounded-[26px] border p-5 sm:p-6 lg:col-span-7"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -519,7 +519,7 @@ export function AnaliticaDashboardView({
               </p>
             </div>
 
-            <div className="siga-glass-inner inline-flex rounded-xl border p-0.5">
+            <div className="siga-subsurface inline-flex rounded-xl border p-0.5">
               {(
                 [
                   { id: "attendance", label: "Asistencia" },
@@ -545,7 +545,7 @@ export function AnaliticaDashboardView({
           </div>
 
           {/* Tooltip vivo / detalle seleccionado */}
-          <div className="siga-glass-inner mt-4 flex min-h-[42px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs">
+          <div className="siga-subsurface mt-4 flex min-h-[42px] items-center justify-between rounded-xl border px-3.5 py-2 text-xs">
             {activeBar ? (
               <>
                 <span className="font-medium text-foreground">
@@ -642,7 +642,7 @@ export function AnaliticaDashboardView({
         {/* Anillo de Cumplimiento / Aprobación */}
         <section
           aria-label="Termómetro de cumplimiento"
-          className="siga-glass-surface flex flex-col justify-between gap-4 rounded-[26px] border p-5 sm:p-6 lg:col-span-5"
+          className="siga-surface flex flex-col justify-between gap-4 rounded-[26px] border p-5 sm:p-6 lg:col-span-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -654,7 +654,7 @@ export function AnaliticaDashboardView({
               </p>
             </div>
 
-            <div className="siga-glass-inner inline-flex shrink-0 rounded-xl border p-0.5">
+            <div className="siga-subsurface inline-flex shrink-0 rounded-xl border p-0.5">
               <button
                 type="button"
                 onClick={() => setRingMode("sla")}
@@ -778,7 +778,7 @@ export function AnaliticaDashboardView({
                   setActiveTab("sla");
                   setSlaStatusFilter("on_track");
                 }}
-                className="siga-glass-inner flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-emerald-500/40"
+                className="siga-subsurface flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-emerald-500/40"
               >
                 <span className="flex items-center gap-2 text-foreground">
                   <span className="size-2 rounded-full bg-emerald-500" />
@@ -795,7 +795,7 @@ export function AnaliticaDashboardView({
                   setActiveTab("sla");
                   setSlaStatusFilter("warning");
                 }}
-                className="siga-glass-inner flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-amber-500/40"
+                className="siga-subsurface flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-amber-500/40"
               >
                 <span className="flex items-center gap-2 text-foreground">
                   <span className="size-2 rounded-full bg-amber-500" />
@@ -812,7 +812,7 @@ export function AnaliticaDashboardView({
                   setActiveTab("sla");
                   setSlaStatusFilter("critical");
                 }}
-                className="siga-glass-inner flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-rose-500/40"
+                className="siga-subsurface flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs transition hover:border-rose-500/40"
               >
                 <span className="flex items-center gap-2 text-foreground">
                   <span className="size-2 rounded-full bg-rose-500" />
@@ -826,7 +826,7 @@ export function AnaliticaDashboardView({
           </div>
 
           {/* Tira técnica inferior de cobertura */}
-          <div className="siga-glass-inner grid grid-cols-3 divide-x divide-border/50 rounded-2xl border py-2.5 text-center">
+          <div className="siga-subsurface grid grid-cols-3 divide-x divide-border/50 rounded-2xl border py-2.5 text-center">
             <div className="px-2">
               <span className="block text-[10px] text-muted-foreground">
                 Cátedras
@@ -893,7 +893,7 @@ export function AnaliticaDashboardView({
                   "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
                   isActive
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "siga-glass-pill text-muted-foreground hover:text-foreground"
+                    : "siga-pill text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Icon className="size-3.5" />
@@ -913,7 +913,7 @@ export function AnaliticaDashboardView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar docente, materia o alumno..."
-            className="siga-glass-inner h-9 w-full rounded-full border pr-3 pl-8 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+            className="siga-subsurface h-9 w-full rounded-full border pr-3 pl-8 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
           />
         </div>
       </div>
@@ -922,7 +922,7 @@ export function AnaliticaDashboardView({
       {activeTab === "sla" && (
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-5">
+            <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-5">
               <h2 className="text-base font-medium text-foreground">
                 Tiempos de Secretaría
               </h2>
@@ -931,7 +931,7 @@ export function AnaliticaDashboardView({
               </p>
 
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <span className="text-[11px] text-muted-foreground">
                     Pendientes / Revisión
                   </span>
@@ -939,7 +939,7 @@ export function AnaliticaDashboardView({
                     {(secSla?.pendingCount ?? 0) + (secSla?.inReviewCount ?? 0)}
                   </div>
                 </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <span className="text-[11px] text-muted-foreground">
                     Emitidos / Entregados
                   </span>
@@ -947,7 +947,7 @@ export function AnaliticaDashboardView({
                     {(secSla?.approvedCount ?? 0) + (secSla?.deliveredCount ?? 0)}
                   </div>
                 </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <span className="text-[11px] text-muted-foreground">
                     Respuesta media
                   </span>
@@ -955,7 +955,7 @@ export function AnaliticaDashboardView({
                     {formatHoursLabel(secSla?.avgResolutionHours ?? null)}
                   </div>
                 </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <span className="text-[11px] text-muted-foreground">
                     Espera más antigua
                   </span>
@@ -966,7 +966,7 @@ export function AnaliticaDashboardView({
               </div>
             </div>
 
-            <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-7">
+            <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-7">
               <h2 className="text-base font-medium text-foreground">
                 Ocupación de Secciones
               </h2>
@@ -975,7 +975,7 @@ export function AnaliticaDashboardView({
               </p>
 
               {filteredSaturation.length === 0 ? (
-                <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+                <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
                   No hay secciones registradas para el período seleccionado.
                 </div>
               ) : (
@@ -983,7 +983,7 @@ export function AnaliticaDashboardView({
                   {filteredSaturation.map((sec) => (
                     <div
                       key={sec.sectionId}
-                      className="siga-glass-inner flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                      className="siga-subsurface flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div>
                         <p className="text-xs font-medium text-foreground">
@@ -1025,7 +1025,7 @@ export function AnaliticaDashboardView({
           </div>
 
           {/* Semáforo Docente */}
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-base font-medium text-foreground">
@@ -1052,7 +1052,7 @@ export function AnaliticaDashboardView({
                       "rounded-full px-3 py-1 text-xs font-medium transition",
                       slaStatusFilter === opt.id
                         ? "bg-primary text-primary-foreground"
-                        : "siga-glass-inner border text-muted-foreground hover:text-foreground"
+                        : "siga-subsurface border text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {opt.label}
@@ -1062,7 +1062,7 @@ export function AnaliticaDashboardView({
             </div>
 
             {filteredTeacherSla.length === 0 ? (
-              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+              <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
                 No hay cátedras que coincidan con el filtro aplicado.
               </div>
             ) : (
@@ -1092,7 +1092,7 @@ export function AnaliticaDashboardView({
                           {row.mencionName}
                         </td>
                         <td className="py-3 pr-4">
-                          <span className="siga-glass-inner rounded-lg border px-2 py-0.5 text-[11px] font-medium text-foreground">
+                          <span className="siga-subsurface rounded-lg border px-2 py-0.5 text-[11px] font-medium text-foreground">
                             {PLAN_STATUS_LABELS[row.planStatus] ??
                               row.planStatus}
                           </span>
@@ -1140,7 +1140,7 @@ export function AnaliticaDashboardView({
 
       {/* TAB 2: MATERIAS FILTRO */}
       {activeTab === "materias" && (
-        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-medium text-foreground">
@@ -1160,7 +1160,7 @@ export function AnaliticaDashboardView({
                 )
               }
               disabled={filteredSubjects.length === 0}
-              className="siga-glass-inner inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-foreground transition hover:bg-muted/40 disabled:opacity-50"
+              className="siga-subsurface inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-foreground transition hover:bg-muted/40 disabled:opacity-50"
             >
               <FileSpreadsheet className="size-3.5 text-emerald-500" />
               <span>Exportar listado</span>
@@ -1168,7 +1168,7 @@ export function AnaliticaDashboardView({
           </div>
 
           {filteredSubjects.length === 0 ? (
-            <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+            <div className="siga-subsurface mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
               Aún no existen calificaciones consolidadas para auditar en este
               corte.
             </div>
@@ -1255,7 +1255,7 @@ export function AnaliticaDashboardView({
 
       {/* TAB 3: ALERTA TEMPRANA */}
       {activeTab === "riesgo" && (
-        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-medium text-foreground">
@@ -1282,7 +1282,7 @@ export function AnaliticaDashboardView({
                     "rounded-full px-3 py-1 text-xs font-medium transition",
                     riskFilter === opt.id
                       ? "bg-primary text-primary-foreground"
-                      : "siga-glass-inner border text-muted-foreground hover:text-foreground"
+                      : "siga-subsurface border text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {opt.label}
@@ -1292,7 +1292,7 @@ export function AnaliticaDashboardView({
           </div>
 
           {filteredRiskAlerts.length === 0 ? (
-            <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+            <div className="siga-subsurface mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
               <BookOpenCheck className="mx-auto mb-2 size-7 text-emerald-500" />
               No se detectan estudiantes con indicadores de riesgo académico o
               inasistencia crítica.
@@ -1302,7 +1302,7 @@ export function AnaliticaDashboardView({
               {filteredRiskAlerts.map((st) => (
                 <div
                   key={st.studentUserId}
-                  className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4"
+                  className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -1358,7 +1358,7 @@ export function AnaliticaDashboardView({
 
       {/* TAB 4: MATRICES CDCE */}
       {activeTab === "cdce" && (
-        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-medium text-foreground">
@@ -1374,7 +1374,7 @@ export function AnaliticaDashboardView({
                 type="button"
                 onClick={handleExportCsv}
                 disabled={filteredCdce.length === 0}
-                className="siga-glass-inner inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-foreground transition hover:bg-muted/40 disabled:opacity-50"
+                className="siga-subsurface inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-foreground transition hover:bg-muted/40 disabled:opacity-50"
               >
                 <FileSpreadsheet className="size-3.5 text-emerald-500" />
                 <span>Descargar CSV</span>
@@ -1392,7 +1392,7 @@ export function AnaliticaDashboardView({
           </div>
 
           {filteredCdce.length === 0 ? (
-            <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+            <div className="siga-subsurface mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
               No hay secciones ni matrícula registrada para generar la matriz
               oficial en este período.
             </div>

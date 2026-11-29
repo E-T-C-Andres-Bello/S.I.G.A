@@ -30,19 +30,13 @@ export function SigaErrorScreen({
   homeLabel = "Ir al inicio",
 }: SigaErrorScreenProps) {
   return (
-    <div className="font-hero relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#1a3379] via-[#0f172a] to-[#020617] px-5 py-12 text-white">
-      {/* Orbe luminoso decorativo de fondo */}
-      <div
-        aria-hidden="true"
-        className="animate-loaderCircle pointer-events-none absolute size-[320px] rounded-full opacity-35 blur-md"
-      />
-
+    <div className="siga-app-shell flex min-h-screen w-full items-center justify-center px-5 py-12 text-foreground">
       <main
         role="alert"
         aria-live="assertive"
-        className="relative z-10 w-full max-w-md rounded-[28px] border border-white/20 bg-white/10 p-7 text-center shadow-2xl backdrop-blur-2xl sm:p-8"
+        className="siga-surface w-full max-w-md rounded-[22px] border p-7 text-center sm:p-8"
       >
-        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-white/30 bg-white/95 p-1.5 shadow-md">
+        <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted p-1.5">
           <Image
             src="/images/institucion/logotipo.webp"
             alt='Escudo E.T.C. "Andrés Bello"'
@@ -52,21 +46,21 @@ export function SigaErrorScreen({
           />
         </div>
 
-        <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-sky-300/30 bg-sky-400/15 px-3 py-1 text-[11px] font-semibold tracking-[0.14em] text-sky-200 uppercase">
-          <AlertTriangle className="size-3.5 text-sky-300" aria-hidden="true" />
+        <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--fy-soft)] px-3 py-1 text-[11px] font-semibold tracking-[0.06em] text-[var(--fy-text)] uppercase">
+          <AlertTriangle className="size-3.5" aria-hidden="true" />
           <span>{statusCode}</span>
         </div>
 
-        <h1 className="mt-4 text-xl leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-white sm:text-2xl">
+        <h1 className="mt-4 text-xl leading-[1.25] font-semibold tracking-[-0.025em] text-balance text-foreground sm:text-2xl">
           {title}
         </h1>
 
-        <p className="mt-3 text-xs leading-[1.65] text-sky-100/80 sm:text-[13.5px]">
+        <p className="mt-3 text-xs leading-[1.65] text-muted-foreground sm:text-[14px]">
           {description}
         </p>
 
         {digest ? (
-          <p className="mt-3 text-[11px] tabular-nums text-sky-200/60">
+          <p className="mt-3 text-[11.5px] tabular-nums text-[var(--fy-faint)]">
             Código de referencia: {digest}
           </p>
         ) : null}
@@ -76,23 +70,23 @@ export function SigaErrorScreen({
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-[#0b1d59] shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none sm:w-auto"
+              className="siga-primary siga-focus inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-medium sm:w-auto"
             >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
+              <RotateCcw className="size-4" aria-hidden="true" />
               <span>Reintentar</span>
             </button>
           ) : null}
 
           <Link
             href={homeHref}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-xs font-medium text-white transition-colors hover:bg-white/18 focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:outline-none sm:w-auto"
+            className="siga-ghost siga-focus inline-flex h-11 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-medium sm:w-auto"
           >
-            <Home className="size-3.5" aria-hidden="true" />
+            <Home className="size-4" aria-hidden="true" />
             <span>{homeLabel}</span>
           </Link>
         </div>
 
-        <p className="mt-6 text-[11px] tracking-[0.12em] text-sky-200/60 uppercase">
+        <p className="mt-6 text-[11px] font-medium tracking-[0.08em] text-[var(--fy-faint)] uppercase">
           S.I.G.A. · E.T.C. &ldquo;Andrés Bello&rdquo;
         </p>
       </main>

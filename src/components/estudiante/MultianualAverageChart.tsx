@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { TrendingDown, TrendingUp } from "lucide-react";
@@ -75,7 +75,7 @@ export function MultianualAverageChart({
   return (
     <section
       aria-label="Evolución del promedio multianual"
-      className="siga-glass-surface space-y-4 rounded-[24px] border p-5 sm:p-6"
+      className="siga-surface space-y-4 rounded-[20px] border p-5 sm:p-6"
     >
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
@@ -90,7 +90,7 @@ export function MultianualAverageChart({
         <div
           role="group"
           aria-label="Agrupación de la evolución"
-          className="siga-glass-inner inline-flex w-fit rounded-xl border p-1 text-xs"
+          className="siga-subsurface inline-flex w-fit rounded-xl border p-1 text-xs"
         >
           <button
             type="button"
@@ -122,14 +122,14 @@ export function MultianualAverageChart({
       </div>
 
       {points.length === 0 ? (
-        <div className="siga-glass-inner rounded-2xl border border-dashed px-4 py-8 text-center text-xs text-muted-foreground">
+        <div className="siga-subsurface rounded-2xl border border-dashed px-4 py-8 text-center text-xs text-muted-foreground">
           Aún no existen calificaciones numéricas cerradas suficientes para
           trazar la evolución histórica de tu promedio.
         </div>
       ) : (
         <>
           {activePoint ? (
-            <div className="siga-glass-inner flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs">
+            <div className="siga-subsurface flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-foreground">
                   {activePoint.label}

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ControlEstudiosEstructuraView } from "@/components/control-estudios/ControlEstudiosEstructuraView";
 import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
@@ -26,7 +26,7 @@ export default async function ControlEstudiosEstructuraPage() {
   const res = await getControlEstudiosEstructuraData(profile);
   if (!res.ok) {
     return (
-      <div className="siga-glass-surface mx-auto max-w-3xl rounded-[26px] border p-8 text-center text-sm text-muted-foreground">
+      <div className="siga-surface mx-auto max-w-3xl rounded-[26px] border p-8 text-center text-sm text-muted-foreground">
         {res.message}
       </div>
     );

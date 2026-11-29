@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+﻿import { Skeleton } from "@/components/ui/skeleton";
 
 export default function NotificacionesLoading() {
   return (
@@ -21,7 +21,7 @@ export default function NotificacionesLoading() {
         <Skeleton className="h-24 rounded-2xl" />
       </div>
 
-      <Skeleton className="h-20 w-full rounded-[24px]" />
+      <Skeleton className="h-20 w-full rounded-[20px]" />
 
       <div className="space-y-3">
         <Skeleton className="h-28 w-full rounded-2xl" />

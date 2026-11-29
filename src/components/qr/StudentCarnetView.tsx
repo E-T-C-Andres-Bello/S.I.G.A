@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Image from "next/image";
@@ -258,7 +258,7 @@ export function StudentCarnetView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-8">
       {embedded ? (
-        <div className="siga-glass-surface flex flex-col justify-between gap-3 rounded-[28px] border p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="siga-surface flex flex-col justify-between gap-3 rounded-[20px] border p-5 sm:flex-row sm:items-center sm:p-6">
           <div>
             <h2 className="text-base leading-snug font-semibold tracking-[-0.02em] text-foreground">
               Carnet Digital Inteligente
@@ -273,7 +273,7 @@ export function StudentCarnetView({
             variant="outline"
             onClick={() => void handleReissueToken(false)}
             disabled={isReissuing || isOffline}
-            className="siga-glass-inner w-fit rounded-full"
+            className="siga-subsurface w-fit rounded-full"
           >
             {isReissuing ? (
               <>
@@ -312,7 +312,7 @@ export function StudentCarnetView({
             variant="outline"
             onClick={() => void handleReissueToken(false)}
             disabled={isReissuing || isOffline}
-            className="siga-glass-pill w-fit rounded-full"
+            className="siga-pill w-fit rounded-full"
           >
             {isReissuing ? (
               <>
@@ -330,7 +330,7 @@ export function StudentCarnetView({
       )}
 
       {isOffline ? (
-        <Alert className="siga-glass-surface rounded-2xl">
+        <Alert className="siga-surface rounded-2xl">
           <WifiOff aria-hidden="true" />
           <AlertTitle>Modo sin conexión detectado</AlertTitle>
           <AlertDescription>
@@ -353,7 +353,7 @@ export function StudentCarnetView({
         {/* Tarjeta principal del Carnet Digital */}
         <section
           aria-label="Credencial estudiantil E.T.C. Andrés Bello"
-          className="siga-glass-hero relative overflow-hidden rounded-[28px] border p-6 text-white shadow-xl sm:p-7 lg:col-span-7"
+          className="siga-hero relative overflow-hidden rounded-[20px] border p-6 text-white shadow-xl sm:p-7 lg:col-span-7"
         >
           {/* Cabecera institucional */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/20 pb-4">
@@ -461,7 +461,7 @@ export function StudentCarnetView({
         {/* Panel derecho: Código QR dinámico + Ventana temporal */}
         <section
           aria-label="Código QR dinámico del carnet"
-          className="siga-glass-surface flex flex-col items-center gap-4 rounded-[28px] border p-6 text-center lg:col-span-5"
+          className="siga-surface flex flex-col items-center gap-4 rounded-[20px] border p-6 text-center lg:col-span-5"
         >
           <div className="flex w-full items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-foreground">

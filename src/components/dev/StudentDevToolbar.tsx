@@ -1,8 +1,9 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import {
   ChevronDown,
   ChevronUp,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { useAccentTheme } from "@/components/dashboard/AccentThemeContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +50,8 @@ const GRADE_YEARS = [1, 2, 3, 4, 5, 6] as const;
  */
 export function StudentDevToolbar({ initialState }: StudentDevToolbarProps) {
   const router = useRouter();
+  const { navLayout } = useAccentTheme();
+  const isDock = navLayout === "dock";
   const [state, setState] = React.useState<StudentSandboxState>(initialState);
   const [open, setOpen] = React.useState(false);
   const [busyLabel, setBusyLabel] = React.useState<string | null>(null);
@@ -129,12 +133,20 @@ export function StudentDevToolbar({ initialState }: StudentDevToolbarProps) {
   const isBusy = busyLabel !== null;
 
   return (
-    <div
+    <motion.div
+      layout
+      transition={{ type: "spring", stiffness: 320, damping: 32 }}
       aria-label="Barra de pruebas académicas QA"
-      className="font-hero fixed bottom-4 left-1/2 z-40 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-col items-center gap-2"
+      className={cn(
+        "siga-portal fixed z-45 flex max-w-[calc(100vw-1.5rem)] flex-col gap-2",
+        "bottom-[88px] left-3 items-start",
+        isDock
+          ? "lg:bottom-5 lg:left-5 lg:translate-x-0 lg:items-start"
+          : "lg:bottom-4 lg:left-1/2 lg:-translate-x-1/2 lg:items-center"
+      )}
     >
       {open ? (
-        <div className="siga-glass-surface w-[min(92vw,420px)] rounded-[24px] border p-4 text-xs text-foreground shadow-2xl">
+        <div className="siga-surface w-[min(92vw,420px)] rounded-[20px] border p-4 text-xs text-foreground shadow-2xl">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-1.5">
@@ -465,7 +477,7 @@ export function StudentDevToolbar({ initialState }: StudentDevToolbarProps) {
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         className={cn(
-          "siga-glass-pill inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-medium text-foreground shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
+          "siga-pill inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs font-medium text-foreground shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
           isBusy && "opacity-85"
         )}
       >
@@ -491,6 +503,6 @@ export function StudentDevToolbar({ initialState }: StudentDevToolbarProps) {
           />
         )}
       </button>
-    </div>
+    </motion.div>
   );
 }

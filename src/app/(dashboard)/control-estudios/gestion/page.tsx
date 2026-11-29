@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ControlEstudiosUnifiedView } from "@/components/control-estudios/ControlEstudiosUnifiedView";
 import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
@@ -52,7 +52,7 @@ export default async function ControlEstudiosGestionPage({
 
   if (!estRes.ok || !insRes.ok || !notRes.ok) {
     return (
-      <div className="siga-glass-surface mx-auto max-w-3xl rounded-[26px] border p-8 text-center text-sm text-muted-foreground">
+      <div className="siga-surface mx-auto max-w-3xl rounded-[26px] border p-8 text-center text-sm text-muted-foreground">
         {!estRes.ok
           ? estRes.message
           : !insRes.ok

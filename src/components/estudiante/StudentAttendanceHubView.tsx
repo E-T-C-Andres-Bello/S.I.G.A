@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -274,7 +274,7 @@ export function StudentAttendanceHubView({
 
         <div className="flex flex-wrap items-center gap-2">
           {clock.hydrated && clock.clockLabel12h ? (
-            <span className="siga-glass-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground tabular-nums">
+            <span className="siga-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground tabular-nums">
               <Radio
                 className="size-3.5 text-primary dark:text-sky-300"
                 aria-hidden="true"
@@ -288,7 +288,7 @@ export function StudentAttendanceHubView({
             asChild
             variant="outline"
             size="sm"
-            className="siga-glass-inner rounded-xl text-xs"
+            className="siga-subsurface rounded-xl text-xs"
           >
             <Link href="/estudiante?tab=horario">
               <span>Horario semanal</span>
@@ -303,7 +303,7 @@ export function StudentAttendanceHubView({
         aria-label="Indicadores generales de asistencia"
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-muted-foreground">
             <span>Asistencia general</span>
             <CalendarCheck2
@@ -333,7 +333,7 @@ export function StudentAttendanceHubView({
           </p>
         </div>
 
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-muted-foreground">
             <span>Meta 75 % MPPE</span>
             {data.overallHealth.healthLevel === "red" ? (
@@ -364,7 +364,7 @@ export function StudentAttendanceHubView({
           </p>
         </div>
 
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-muted-foreground">
             <span>Áreas en alerta</span>
             <AlertTriangle
@@ -391,7 +391,7 @@ export function StudentAttendanceHubView({
           </p>
         </div>
 
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-muted-foreground">
             <span>Avisos docentes</span>
             <Megaphone
@@ -419,7 +419,7 @@ export function StudentAttendanceHubView({
       </section>
 
       {!data.hasEnrollment ? (
-        <Empty className="siga-glass-surface rounded-[24px] border border-dashed py-10">
+        <Empty className="siga-surface rounded-[20px] border border-dashed py-10">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <CalendarCheck2 aria-hidden="true" />
@@ -441,7 +441,7 @@ export function StudentAttendanceHubView({
             {/* Línea de tiempo del día escolar */}
             <section
               aria-label="Clases de hoy en el liceo"
-              className="siga-glass-surface flex flex-col gap-4 rounded-[24px] border p-5 sm:p-6 lg:col-span-7"
+              className="siga-surface flex flex-col gap-4 rounded-[20px] border p-5 sm:p-6 lg:col-span-7"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -461,7 +461,7 @@ export function StudentAttendanceHubView({
               </div>
 
               {pulse.todayBlocks.length === 0 ? (
-                <div className="siga-glass-inner flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-8 text-center">
+                <div className="siga-subsurface flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-8 text-center">
                   <CalendarDays
                     className="size-6 text-muted-foreground/75"
                     aria-hidden="true"
@@ -503,7 +503,7 @@ export function StudentAttendanceHubView({
                       <li
                         key={block.id}
                         className={cn(
-                          "siga-glass-inner relative rounded-2xl border p-3.5 transition-all",
+                          "siga-subsurface relative rounded-2xl border p-3.5 transition-all",
                           isCurrent &&
                             "border-primary/55 ring-2 ring-primary/25 dark:border-sky-400/55 dark:ring-sky-400/20",
                           block.hasTeacherAbsence &&
@@ -608,7 +608,7 @@ export function StudentAttendanceHubView({
             {/* Avisos verificados de Ausencia Docente (hoy + próximos 7 días) */}
             <section
               aria-label="Avisos verificados de ausencia docente"
-              className="siga-glass-surface flex flex-col gap-4 rounded-[24px] border p-5 sm:p-6 lg:col-span-5"
+              className="siga-surface flex flex-col gap-4 rounded-[20px] border p-5 sm:p-6 lg:col-span-5"
             >
               <div>
                 <h2 className="text-base font-semibold tracking-[-0.02em] text-foreground">
@@ -621,7 +621,7 @@ export function StudentAttendanceHubView({
               </div>
 
               {data.teacherAbsences.length === 0 ? (
-                <div className="siga-glass-inner flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-8 text-center">
+                <div className="siga-subsurface flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-8 text-center">
                   <CheckCircle2
                     className="size-6 text-emerald-600/85 dark:text-emerald-400"
                     aria-hidden="true"
@@ -642,7 +642,7 @@ export function StudentAttendanceHubView({
                       <li
                         key={alert.id}
                         className={cn(
-                          "siga-glass-inner space-y-2 rounded-2xl border p-3.5",
+                          "siga-subsurface space-y-2 rounded-2xl border p-3.5",
                           isTodayAlert && "border-amber-500/45 bg-amber-500/8"
                         )}
                       >
@@ -703,7 +703,7 @@ export function StudentAttendanceHubView({
           {/* BLOQUE 2: Semáforo de Asistencia por Área de Formación (75 % MPPE) */}
           <section
             aria-label="Semáforo de asistencia por área de formación"
-            className="siga-glass-surface space-y-4 rounded-[24px] border p-5 sm:p-6"
+            className="siga-surface space-y-4 rounded-[20px] border p-5 sm:p-6"
           >
             <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
               <div className="min-w-0">
@@ -720,7 +720,7 @@ export function StudentAttendanceHubView({
                 <div
                   role="group"
                   aria-label="Filtrar áreas por nivel de asistencia"
-                  className="siga-glass-inner inline-flex flex-wrap items-center gap-0.5 rounded-xl border p-1 sm:flex-nowrap"
+                  className="siga-subsurface inline-flex flex-wrap items-center gap-0.5 rounded-xl border p-1 sm:flex-nowrap"
                 >
                   {(
                     [
@@ -784,7 +784,7 @@ export function StudentAttendanceHubView({
             </div>
 
             {!isTrafficLightExpanded ? null : filteredSubjects.length === 0 ? (
-              <div className="siga-glass-inner rounded-2xl border border-dashed py-8 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface rounded-2xl border border-dashed py-8 text-center text-xs text-muted-foreground">
                 No hay áreas de formación en esta categoría actualmente.
               </div>
             ) : (
@@ -798,7 +798,7 @@ export function StudentAttendanceHubView({
                     return (
                       <article
                         key={sub.curriculumSubjectId}
-                        className="siga-glass-inner flex flex-col justify-between gap-2.5 rounded-2xl border p-3.5"
+                        className="siga-subsurface flex flex-col justify-between gap-2.5 rounded-2xl border p-3.5"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -918,7 +918,7 @@ export function StudentAttendanceHubView({
                     variant="outline"
                     aria-expanded={isTrafficLightExpanded}
                     onClick={() => setIsTrafficLightExpanded(false)}
-                    className="siga-glass-inner rounded-xl text-xs"
+                    className="siga-subsurface rounded-xl text-xs"
                   >
                     <span>Contraer áreas</span>
                     <ChevronDown
@@ -935,7 +935,7 @@ export function StudentAttendanceHubView({
           {/* BLOQUE 3: Calendario Mensual Interactivo de Asistencia */}
           <section
             aria-label="Calendario mensual de asistencia"
-            className="siga-glass-surface rounded-[24px] border p-5 sm:p-6"
+            className="siga-surface rounded-[20px] border p-5 sm:p-6"
           >
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
@@ -955,7 +955,7 @@ export function StudentAttendanceHubView({
                   variant="outline"
                   onClick={() => handleShiftMonth(-1)}
                   aria-label="Mes anterior"
-                  className="siga-glass-inner size-8 rounded-xl p-0"
+                  className="siga-subsurface size-8 rounded-xl p-0"
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
                 </Button>
@@ -968,7 +968,7 @@ export function StudentAttendanceHubView({
                   variant="outline"
                   onClick={() => handleShiftMonth(1)}
                   aria-label="Mes siguiente"
-                  className="siga-glass-inner size-8 rounded-xl p-0"
+                  className="siga-subsurface size-8 rounded-xl p-0"
                 >
                   <ChevronRight className="size-4" aria-hidden="true" />
                 </Button>
@@ -1072,7 +1072,7 @@ export function StudentAttendanceHubView({
               </div>
 
               {/* Detalle del día seleccionado */}
-              <div className="siga-glass-inner flex flex-col gap-3 rounded-2xl border p-4 lg:col-span-5">
+              <div className="siga-subsurface flex flex-col gap-3 rounded-2xl border p-4 lg:col-span-5">
                 <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
                   <div>
                     <h3 className="text-xs font-semibold text-foreground">

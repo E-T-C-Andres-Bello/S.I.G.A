@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -32,6 +32,8 @@ export interface TodaySchoolPulseCardProps {
   teacherAbsenceAlerts: StudentTeacherAbsenceAlert[];
   todayIso: string;
   canOpenAttendanceHub: boolean;
+  /** Formato compacto para tarjetas laterales estrechas (`.siga-swirl`). */
+  compact?: boolean;
 }
 
 function resolveWeekdayFromIso(iso: string): number {
@@ -60,6 +62,7 @@ export function TodaySchoolPulseCard({
   teacherAbsenceAlerts,
   todayIso,
   canOpenAttendanceHub,
+  compact = false,
 }: TodaySchoolPulseCardProps) {
   const prefersReducedMotion = useReducedMotion();
 
@@ -159,13 +162,21 @@ export function TodaySchoolPulseCard({
     <div
       aria-label="Pulso en vivo de hoy en el liceo y avisos de jornada"
       className={cn(
-        "mt-5 rounded-2xl border p-3.5 backdrop-blur-md transition-colors sm:px-4 sm:py-3.5",
-        hasTodayAlerts
-          ? "border-amber-300/45 bg-amber-500/18"
-          : "border-white/18 bg-white/10"
+        compact
+          ? "mt-3 flex flex-col gap-3"
+          : "mt-5 rounded-2xl border p-3.5 transition-colors sm:px-4 sm:py-3.5",
+        !compact &&
+          (hasTodayAlerts
+            ? "border-amber-300/45 bg-amber-500/18"
+            : "border-white/18 bg-white/10")
       )}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div
+        className={cn(
+          "flex flex-col gap-3",
+          !compact && "sm:flex-row sm:items-center sm:justify-between"
+        )}
+      >
         <div className="min-w-0 flex-1 space-y-1.5">
           {/* Etiquetas de pulso en vivo + hora Venezuela */}
           <div className="flex flex-wrap items-center gap-2">
@@ -346,11 +357,16 @@ export function TodaySchoolPulseCard({
         {canOpenAttendanceHub ? (
           <Link
             href="/estudiante/asistencia"
-            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-start rounded-full border border-white/25 bg-white/14 px-3.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-white/24 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:self-center"
+            className={cn(
+              "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
+              compact
+                ? "h-10 w-full bg-[#eef4fb] px-4 text-[13px] text-[var(--fy-950)] hover:bg-white"
+                : "h-8 self-start border border-white/25 bg-white/14 px-3.5 text-[11.5px] text-white hover:bg-white/24 sm:self-center"
+            )}
           >
             <CalendarCheck2 className="size-3.5" aria-hidden="true" />
             <span>Mi asistencia</span>
-            <ArrowUpRight className="size-3" aria-hidden="true" />
+            <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </Link>
         ) : null}
       </div>

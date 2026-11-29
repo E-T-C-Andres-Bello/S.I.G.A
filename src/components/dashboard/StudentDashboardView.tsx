@@ -2,53 +2,90 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpRight,
   Award,
   BookOpen,
   Calendar,
   CalendarClock,
-  CheckCircle2,
-  ClipboardList,
   Clock,
   GraduationCap,
+  Plus,
   QrCode,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { StudentMedalsStrip } from "@/components/estudiante/StudentMedalsStrip";
+import { StudentSchedulePanel } from "@/components/estudiante/StudentSchedulePanel";
 import { TodaySchoolPulseCard } from "@/components/estudiante/TodaySchoolPulseCard";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { StudentDashboardData } from "@/features/estudiante/dashboard-data";
 import type { StudentCarnetTokenPayload } from "@/features/estudiante/student-actions";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
 import { formatVenezuelanCedulaDisplay } from "@/lib/validators/auth";
 import type { SchoolAnnouncementItem } from "@/lib/validators/bulletin";
-import { CountUp, SigaAnalyticsBento } from "./SigaAnalyticsBento";
+import { useAccentTheme } from "./AccentThemeContext";
+import {
+  AppCard,
+  AppCardTitle,
+  AppChip,
+  AppGradeCurveChart,
+  AppMagneticButton,
+  AppPillBarsChart,
+  AppProgressGauge,
+  AppSegmented,
+  AppStatCard,
+  AppSwirlCard,
+  AppViewHead,
+  AppViewMotion,
+  E_IN,
+  E_OUT,
+  rowV,
+  type GradeCurvePoint,
+  type PillBarDatum,
+} from "./AppPrimitives";
 
-const BellistaBulletinCardFan = dynamic(() =>
-  import("@/components/cartelera/BellistaBulletinCardFan").then(
-    (m) => m.BellistaBulletinCardFan
-  )
+const BellistaBulletinCardFan = dynamic(
+  () =>
+    import("@/components/cartelera/BellistaBulletinCardFan").then(
+      (m) => m.BellistaBulletinCardFan
+    ),
+  {
+    loading: () => (
+      <Skeleton className="h-[260px] w-full rounded-[20px] bg-card" />
+    ),
+  }
 );
 
-const StudentFullCalendarDialog = dynamic(() =>
-  import("@/components/estudiante/StudentFullCalendarDialog").then(
-    (m) => m.StudentFullCalendarDialog
-  )
+const StudentFullCalendarDialog = dynamic(
+  () =>
+    import("@/components/estudiante/StudentFullCalendarDialog").then(
+      (m) => m.StudentFullCalendarDialog
+    ),
+  {
+    loading: () => (
+      <Skeleton className="h-10 w-full rounded-full bg-muted" />
+    ),
+  }
 );
 
-const StudentSchedulePanel = dynamic(() =>
-  import("@/components/estudiante/StudentSchedulePanel").then(
-    (m) => m.StudentSchedulePanel
-  )
-);
-
-const StudentCarnetView = dynamic(() =>
-  import("@/components/qr/StudentCarnetView").then((m) => m.StudentCarnetView)
+const StudentCarnetView = dynamic(
+  () =>
+    import("@/components/qr/StudentCarnetView").then(
+      (m) => m.StudentCarnetView
+    ),
+  {
+    loading: () => (
+      <div className="siga-surface flex min-h-[340px] flex-col gap-4 rounded-[20px] p-6">
+        <Skeleton className="h-7 w-48 rounded-full" />
+        <Skeleton className="h-52 w-full rounded-[16px]" />
+      </div>
+    ),
+  }
 );
 
 export type StudentPortalTab = "resumen" | "horario" | "carnet";
@@ -70,7 +107,17 @@ export interface StudentDashboardViewProps {
   justLinkedWorkspace?: boolean;
 }
 
-const WEEKDAY_SINGLE_LETTERS = ["L", "M", "M", "J", "V", "S", "D"];
+const WEEKDAY_LETTERS_MON = ["L", "M", "M", "J", "V", "S", "D"];
+const WEEKDAY_LETTERS_SUN = ["D", "L", "M", "M", "J", "V", "S"];
+const WEEKDAY_FULL_MON = [
+  "Lunes",
+  "Martes",
+  "Miércoles",
+  "Jueves",
+  "Viernes",
+  "Sábado",
+  "Domingo",
+];
 const MONTH_NAMES = [
   "Enero",
   "Febrero",
@@ -95,21 +142,21 @@ const FULL_WEEKDAYS = [
   "Sábado",
 ];
 
-const ORBIT_ANGLES_DEG = [-68, -14, 46, 138, 206];
-
-function buildWeekDays(todayIso: string) {
+function buildWeekDays(todayIso: string, weekStart: 0 | 1) {
   const [y, m, d] = todayIso.split("-").map(Number);
   const anchor = new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1));
   const jsDay = anchor.getUTCDay();
-  const mondayOffset = jsDay === 0 ? -6 : 1 - jsDay;
+  const offset =
+    weekStart === 1 ? (jsDay === 0 ? -6 : 1 - jsDay) : -jsDay;
+  const letters = weekStart === 1 ? WEEKDAY_LETTERS_MON : WEEKDAY_LETTERS_SUN;
 
   return Array.from({ length: 7 }, (_, idx) => {
     const dt = new Date(anchor);
-    dt.setUTCDate(anchor.getUTCDate() + mondayOffset + idx);
+    dt.setUTCDate(anchor.getUTCDate() + offset + idx);
     const iso = dt.toISOString().slice(0, 10);
     return {
       iso,
-      letter: WEEKDAY_SINGLE_LETTERS[idx] ?? "",
+      letter: letters[idx] ?? "",
       dayNumber: dt.getUTCDate(),
       isToday: iso === todayIso,
     };
@@ -121,97 +168,6 @@ function formatEvaluationDate(iso: string): string {
   const monthIdx = Number(month) - 1;
   const monthShort = (MONTH_NAMES[monthIdx] ?? "").slice(0, 3);
   return `${day} ${monthShort}`;
-}
-
-interface MiniSparklineProps {
-  values: number[];
-  strokeClassName: string;
-}
-
-function MiniSparkline({ values, strokeClassName }: MiniSparklineProps) {
-  const width = 56;
-  const height = 22;
-
-  const pointsAttr = React.useMemo(() => {
-    if (values.length < 2) {
-      return `2,${height - 6} 18,${height - 6} 36,${height - 6} ${width - 4},${height - 6}`;
-    }
-
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const span = max - min || 1;
-    const stepX = (width - 8) / (values.length - 1);
-
-    return values
-      .map((val, idx) => {
-        const x = 4 + idx * stepX;
-        const normalized = (val - min) / span;
-        const y = height - 4 - normalized * (height - 8);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
-  }, [values]);
-
-  const lastPoint = pointsAttr.split(" ").at(-1)?.split(",") ?? ["52", "16"];
-
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className={cn("h-5.5 w-14 shrink-0 overflow-visible", strokeClassName)}
-      fill="none"
-      aria-hidden="true"
-    >
-      <polyline
-        points={pointsAttr}
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        opacity={values.length >= 2 ? 0.92 : 0.42}
-      />
-      <circle
-        cx={lastPoint[0]}
-        cy={lastPoint[1]}
-        r="2.2"
-        fill="currentColor"
-        opacity={values.length >= 2 ? 1 : 0.58}
-      />
-    </svg>
-  );
-}
-
-/**
- * Mini cuadrícula Waffle (10 celdas) para visualizar proporción de asignaturas
- * evaluadas sobre el total inscrito (Mejora #9 del Plan UI/UX Pro Max).
- */
-function MiniSubjectWaffle({
-  evaluated,
-  total,
-}: {
-  evaluated: number;
-  total: number;
-}) {
-  const cells = 10;
-  const activeCount =
-    total > 0 ? Math.min(cells, Math.round((evaluated / total) * cells)) : 0;
-
-  return (
-    <div
-      aria-hidden="true"
-      className="grid grid-cols-5 gap-1 self-end pb-0.5"
-      title={`${evaluated} de ${total} asignaturas evaluadas`}
-    >
-      {Array.from({ length: cells }, (_, i) => (
-        <span
-          key={i}
-          className={cn(
-            "size-2 rounded-[2.5px] transition-colors",
-            i < activeCount ? "bg-white" : "bg-white/25"
-          )}
-        />
-      ))}
-    </div>
-  );
 }
 
 export function StudentDashboardView({
@@ -227,12 +183,24 @@ export function StudentDashboardView({
   justLinkedWorkspace = false,
 }: StudentDashboardViewProps) {
   const router = useRouter();
+  const { weekStart } = useAccentTheme();
   const [activeTab, setActiveTab] =
     React.useState<StudentPortalTab>(initialTab);
+  const [barMode, setBarMode] = React.useState<"week" | "subjects">(() =>
+    data.subjectsSummary.length >= 4 ? "subjects" : "week"
+  );
+  const [curveMode, setCurveMode] = React.useState<"moments" | "subjects">(
+    "moments"
+  );
 
+  const prevInitialTabRef = React.useRef<StudentPortalTab>(initialTab);
   React.useEffect(() => {
-    setActiveTab(initialTab);
+    if (prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      setActiveTab(initialTab);
+    }
   }, [initialTab]);
+
   const [carnetToken, setCarnetToken] =
     React.useState<StudentCarnetTokenPayload | null>(initialCarnetToken);
   const [carnetDeadlineMs, setCarnetDeadlineMs] = React.useState<number | null>(
@@ -250,7 +218,6 @@ export function StudentDashboardView({
     }
   );
 
-  // Si cambia la matrícula desde el selector QA (año/mención/sección), invalida el token cacheado en memoria
   const enrollmentFingerprint = `${data.schoolYearName ?? ""}|${data.mencionName ?? ""}|${data.gradeYear ?? ""}|${data.sectionLetter ?? ""}`;
   const prevEnrollmentFingerprintRef = React.useRef(enrollmentFingerprint);
   React.useEffect(() => {
@@ -258,7 +225,8 @@ export function StudentDashboardView({
     prevEnrollmentFingerprintRef.current = enrollmentFingerprint;
     setCarnetToken(null);
     setCarnetDeadlineMs(null);
-  }, [enrollmentFingerprint]);
+    setBarMode(data.subjectsSummary.length >= 4 ? "subjects" : "week");
+  }, [enrollmentFingerprint, data.subjectsSummary.length]);
 
   const handleCarnetTokenIssued = React.useCallback(
     (payload: StudentCarnetTokenPayload, nextDeadlineMs: number) => {
@@ -268,8 +236,7 @@ export function StudentDashboardView({
     []
   );
 
-  const handleTabChange = React.useCallback((nextValue: string) => {
-    const nextTab = nextValue as StudentPortalTab;
+  const handleTabChange = React.useCallback((nextTab: StudentPortalTab) => {
     setActiveTab(nextTab);
     try {
       const nextUrl = new URL(window.location.href);
@@ -291,24 +258,21 @@ export function StudentDashboardView({
       );
     }
   }, [justLinkedWorkspace]);
+
   const [y, m, d] = todayIso.split("-").map(Number);
   const todayDate = new Date(Date.UTC(y, (m ?? 1) - 1, d ?? 1));
   const todayDayNum = String(todayDate.getUTCDate()).padStart(2, "0");
   const todayWeekday = FULL_WEEKDAYS[todayDate.getUTCDay()] ?? "";
   const todayMonthName = MONTH_NAMES[todayDate.getUTCMonth()] ?? "";
   const todayMonthYear = `${todayMonthName} ${todayDate.getUTCFullYear()}`;
-  const weekStrip = React.useMemo(() => buildWeekDays(todayIso), [todayIso]);
+  const weekStrip = React.useMemo(
+    () => buildWeekDays(todayIso, weekStart),
+    [todayIso, weekStart]
+  );
 
   const [selectedDayIso, setSelectedDayIso] = React.useState<string | null>(
     null
   );
-  const heroRef = React.useRef<HTMLElement | null>(null);
-
-  const progressRadius = 56;
-  const progressCircumference = 2 * Math.PI * progressRadius;
-  const clampedProgress = Math.max(0, Math.min(100, data.completionPercent));
-  const strokeDashoffset =
-    progressCircumference - (clampedProgress / 100) * progressCircumference;
 
   const gradedSubjectsCount = React.useMemo(
     () =>
@@ -318,31 +282,165 @@ export function StudentDashboardView({
     [data.subjectsSummary]
   );
 
-  const numericGradeSeries = React.useMemo(
-    () =>
-      data.subjectsSummary
-        .map((s) => s.finalNumeric)
-        .filter((n): n is number => typeof n === "number"),
-    [data.subjectsSummary]
+  const upcomingSubjectNames = React.useMemo(
+    () => new Set(data.upcomingEvaluations.map((ev) => ev.subjectName)),
+    [data.upcomingEvaluations]
   );
 
-  const orbitBadges = React.useMemo(() => {
-    if (data.subjectsSummary.length > 0) {
-      return ORBIT_ANGLES_DEG.slice(
-        0,
-        Math.min(5, data.subjectsSummary.length)
-      ).map((deg, idx) => ({
-        angleDeg: deg,
-        label:
-          data.subjectsSummary[idx]?.subjectCode.slice(0, 3).toUpperCase() ??
-          "AB",
-      }));
+  const inProgressSubjectsCount = React.useMemo(
+    () =>
+      data.subjectsSummary.filter(
+        (s) =>
+          s.finalNumeric === null &&
+          s.finalLiteral === null &&
+          upcomingSubjectNames.has(s.subjectName)
+      ).length,
+    [data.subjectsSummary, upcomingSubjectNames]
+  );
+
+  const pendingSubjectsCount = Math.max(
+    0,
+    data.enrolledSubjectsCount - gradedSubjectsCount - inProgressSubjectsCount
+  );
+
+  // 7 barras semanales L–D (carga real de bloques de horario + eventos calendario por día)
+  const weeklyBars = React.useMemo<PillBarDatum[]>(() => {
+    const blocksByDay = new Map<number, number>();
+    for (const blk of data.scheduleBlocks) {
+      blocksByDay.set(blk.dayOfWeek, (blocksByDay.get(blk.dayOfWeek) ?? 0) + 1);
     }
-    return ORBIT_ANGLES_DEG.map((deg, idx) => ({
-      angleDeg: deg,
-      label: ["I", "II", "III", "IV", "V"][idx] ?? "•",
-    }));
+    const eventsByDay = new Map<number, number>();
+    for (const ev of data.calendarEvents) {
+      const [ey, em, ed] = ev.dateIso.split("-").map(Number);
+      const dt = new Date(Date.UTC(ey ?? 2026, (em ?? 1) - 1, ed ?? 1));
+      const js = dt.getUTCDay();
+      const dow = js === 0 ? 7 : js;
+      eventsByDay.set(dow, (eventsByDay.get(dow) ?? 0) + 1);
+    }
+
+    const counts = [1, 2, 3, 4, 5, 6, 7].map(
+      (dow) => (blocksByDay.get(dow) ?? 0) + (eventsByDay.get(dow) ?? 0)
+    );
+    const maxCount = Math.max(1, ...counts);
+
+    return [1, 2, 3, 4, 5, 6, 7].map((dow, idx) => {
+      const blocks = blocksByDay.get(dow) ?? 0;
+      const events = eventsByDay.get(dow) ?? 0;
+      const total = blocks + events;
+      const isWeekend = dow >= 6;
+      const heightPct =
+        total > 0
+          ? Math.max(36, Math.round((total / maxCount) * 94))
+          : isWeekend
+            ? 32
+            : 46;
+      const kind: PillBarDatum["kind"] =
+        total === 0
+          ? "plan"
+          : total === maxCount
+            ? "dark"
+            : idx % 2 === 0
+              ? "mid"
+              : "light";
+      const label = WEEKDAY_FULL_MON[idx] ?? "";
+      const detail =
+        total > 0
+          ? `${label}: ${blocks} clase(s)${events > 0 ? ` · ${events} eval.` : ""}`
+          : isWeekend
+            ? `${label}: Repaso autónomo`
+            : `${label}: Sin bloques cargados`;
+      return {
+        key: `day-${dow}`,
+        short: WEEKDAY_LETTERS_MON[idx] ?? "",
+        fullLabel: label,
+        heightPct,
+        tooltipText: detail,
+        kind,
+      };
+    });
+  }, [data.calendarEvents, data.scheduleBlocks]);
+
+  // Barras por asignatura (escala 1–20 MPPE)
+  const subjectBars = React.useMemo<PillBarDatum[]>(() => {
+    return data.subjectsSummary.slice(0, 7).map((subj, idx) => {
+      const hasNumeric = typeof subj.finalNumeric === "number";
+      const heightPct = hasNumeric
+        ? Math.max(24, Math.round((subj.finalNumeric! / 20) * 100))
+        : subj.finalLiteral
+          ? 76
+          : 52;
+      const kind: PillBarDatum["kind"] =
+        !hasNumeric && !subj.finalLiteral
+          ? "plan"
+          : hasNumeric && subj.finalNumeric! >= 16
+            ? "dark"
+            : idx % 2 === 0
+              ? "mid"
+              : "light";
+      const tooltipText = hasNumeric
+        ? `${subj.subjectName}: ${subj.finalNumeric!.toFixed(1)} / 20`
+        : subj.finalLiteral
+          ? `${subj.subjectName}: Literal ${subj.finalLiteral}`
+          : `${subj.subjectName}: Pendiente`;
+      return {
+        key: subj.curriculumSubjectId,
+        short: subj.subjectCode.slice(0, 4).toUpperCase(),
+        fullLabel: subj.subjectName,
+        heightPct,
+        tooltipText,
+        kind,
+      };
+    });
   }, [data.subjectsSummary]);
+
+  // Serie de Curva de Rendimiento MPPE 1–20 (Momentos I–III o Asignaturas)
+  const momentCurvePoints = React.useMemo<GradeCurvePoint[]>(() => {
+    const out: GradeCurvePoint[] = [];
+    const sortedMoments = [...data.momentos].sort(
+      (a, b) => a.momentNumber - b.momentNumber
+    );
+    for (const mom of sortedMoments) {
+      const rows = data.momentGradesByNumber[mom.momentNumber] ?? [];
+      const nums = rows
+        .map((r) => r.finalNumeric)
+        .filter((v): v is number => typeof v === "number");
+      if (nums.length > 0) {
+        const avg = nums.reduce((acc, n) => acc + n, 0) / nums.length;
+        out.push({
+          label: `M${mom.momentNumber}`,
+          subtitle: `${mom.name} (${nums.length} eval.)`,
+          value: Number(avg.toFixed(1)),
+        });
+      }
+    }
+    if (out.length === 0 && data.averageGrade !== null) {
+      out.push({
+        label: `M${data.activeMomentNumber ?? 1}`,
+        subtitle: data.activeMomentName ?? "Momento actual",
+        value: data.averageGrade,
+      });
+    }
+    return out;
+  }, [
+    data.activeMomentName,
+    data.activeMomentNumber,
+    data.averageGrade,
+    data.momentGradesByNumber,
+    data.momentos,
+  ]);
+
+  const subjectCurvePoints = React.useMemo<GradeCurvePoint[]>(() => {
+    return data.subjectsSummary
+      .filter((s) => typeof s.finalNumeric === "number")
+      .map((s) => ({
+        label: s.subjectCode.slice(0, 4).toUpperCase(),
+        subtitle: s.subjectName,
+        value: s.finalNumeric!,
+      }));
+  }, [data.subjectsSummary]);
+
+  const activeCurvePoints =
+    curveMode === "moments" ? momentCurvePoints : subjectCurvePoints;
 
   const filteredEvaluations = React.useMemo(() => {
     if (!selectedDayIso) return data.upcomingEvaluations;
@@ -355,714 +453,673 @@ export function StudentDashboardView({
     ? `${data.gradeYear}.º Año · ${data.mencionName ?? "Mención"} · Sección ${data.sectionLetter ?? "—"}`
     : "Matrícula pendiente por asignar";
 
-  /* Inclinación 3D sutil del Hero en puntero de ratón (Mejora #12 del Plan) */
-  const handleHeroPointerMove = React.useCallback(
-    (e: React.PointerEvent<HTMLElement>) => {
-      if (e.pointerType !== "mouse") return;
-      const el = heroRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / rect.width - 0.5;
-      const ny = (e.clientY - rect.top) / rect.height - 0.5;
-      el.style.setProperty("--rx", `${(-ny * 3.2).toFixed(2)}deg`);
-      el.style.setProperty("--ry", `${(nx * 3.8).toFixed(2)}deg`);
-    },
-    []
-  );
-
-  const handleHeroPointerLeave = React.useCallback(() => {
-    const el = heroRef.current;
-    if (!el) return;
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
-  }, []);
-
-  const statCards = [
-    {
-      title: "Promedio del Momento",
-      numericValue: data.averageGrade,
-      decimals: true,
-      suffix: "",
-      fallbackText: "—",
-      subtitle: "Escala MPPE 1–20",
-      badge: data.averageGrade !== null ? "Consolidado" : "Sin notas",
-      badgePositive: data.averageGrade !== null && data.averageGrade >= 10,
-      icon: Award,
-      highlighted: false,
-      series: numericGradeSeries,
-      sparkClass: "text-primary dark:text-[#7dd3fc]",
-      kind: "sparkline" as const,
-      actionLabel: "Ver asignaturas y calificaciones",
-      onAction: () => router.push("/estudiante/asignaturas"),
-    },
-    {
-      title: "Asistencia",
-      numericValue: data.attendancePercent,
-      decimals: false,
-      suffix: "%",
-      fallbackText: "—",
-      subtitle:
-        data.attendanceSessionsCount > 0
-          ? `${data.attendanceSessionsCount} pases · Meta ≥75%`
-          : "Sin pases · Meta ≥75%",
-      badge:
-        data.attendancePercent !== null
-          ? data.attendancePercent >= 75
-            ? "Óptima"
-            : "En alerta"
-          : "En espera",
-      badgePositive:
-        data.attendancePercent !== null && data.attendancePercent >= 75,
-      icon: CheckCircle2,
-      highlighted: false,
-      series:
-        data.attendancePercent !== null
-          ? [data.attendancePercent]
-          : ([] as number[]),
-      sparkClass: "text-emerald-600 dark:text-emerald-400",
-      kind: "sparkline" as const,
-      actionLabel: "Ver horario escolar",
-      onAction: () => handleTabChange("horario"),
-    },
-    {
-      title: "Asignaturas",
-      numericValue: data.enrolledSubjectsCount,
-      decimals: false,
-      suffix: "",
-      fallbackText: "0",
-      subtitle: data.mencionName
-        ? `Pensum ${data.mencionName}`
-        : "Malla curricular pendiente",
-      badge:
-        data.enrolledSubjectsCount > 0
-          ? `${gradedSubjectsCount}/${data.enrolledSubjectsCount} eval.`
-          : "Sin malla",
-      badgePositive: false,
-      icon: BookOpen,
-      highlighted: true,
-      series: numericGradeSeries,
-      sparkClass: "text-sky-200",
-      kind: "waffle" as const,
-      actionLabel: "Abrir asignaturas y pensum",
-      onAction: () => router.push("/estudiante/asignaturas"),
-    },
-    {
-      title: "En gestión",
-      numericValue: data.activeLoansAndRequestsCount,
-      decimals: false,
-      suffix: "",
-      fallbackText: "0",
-      subtitle: "Trámites y constancias",
-      badge: data.activeLoansAndRequestsCount > 0 ? "En curso" : "Al día",
-      badgePositive: data.activeLoansAndRequestsCount === 0,
-      icon: ClipboardList,
-      highlighted: false,
-      series: [] as number[],
-      sparkClass: "text-primary dark:text-[#7dd3fc]",
-      kind: "sparkline" as const,
-      actionLabel: "Abrir trámites y constancias",
-      onAction: () => router.push("/estudiante/tramites"),
-    },
-  ];
-
   return (
-    <div className="font-hero flex flex-col gap-5 pb-8">
-      {/* Encabezado abierto estilo Glassy Dashboard V24 */}
-      <motion.div
-        id="resumen"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end"
-      >
-        <div>
-          <h1 className="text-[1.85rem] leading-[1.22] font-normal tracking-[-0.03em] text-balance text-foreground sm:text-[2.25rem]">
-            {greeting}, {profile.firstName}
-          </h1>
-          <p className="mt-1.5 text-[13px] leading-[1.55] text-muted-foreground">
+    <div className="flex flex-col gap-5 pb-6">
+      <AppViewHead
+        id="siga-h-estudiante"
+        title={`${greeting}, ${profile.firstName}`}
+        sub={
+          <>
             {todayWeekday}, {Number(todayDayNum)} de{" "}
             {todayMonthName.toLowerCase()} · {enrollmentSubtitle}
             {data.schoolYearName ? ` · ${data.schoolYearName}` : ""}
-          </p>
-        </div>
-
-        <span className="siga-glass-pill inline-flex w-fit items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium text-foreground">
-          <GraduationCap className="size-3.5 text-primary" aria-hidden="true" />
-          <span>
-            {data.activeMomentName ?? "Momento Pedagógico por definir"}
+          </>
+        }
+        badge={
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-xs font-semibold text-[var(--fy-text)] shadow-[var(--fy-shadow)]">
+            <GraduationCap className="size-3.5" aria-hidden="true" />
+            <span>
+              {data.activeMomentName ?? "Momento Pedagógico por definir"}
+            </span>
           </span>
-        </span>
-      </motion.div>
-
-      <Tabs
-        value={activeTab}
-        onValueChange={handleTabChange}
-        className="flex flex-col gap-5"
+        }
       >
-        <TabsList className="siga-glass-surface h-auto w-full justify-start gap-1 overflow-x-auto rounded-2xl border p-1 sm:w-fit">
-          <TabsTrigger
-            value="resumen"
-            className="cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium"
-          >
-            <Award data-icon="inline-start" aria-hidden="true" />
-            Resumen y Analítica
-          </TabsTrigger>
-          <TabsTrigger
-            value="horario"
-            className="cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium"
-          >
-            <CalendarClock data-icon="inline-start" aria-hidden="true" />
-            Horario Escolar
-          </TabsTrigger>
-          <TabsTrigger
-            value="carnet"
-            className="cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium"
-          >
-            <QrCode data-icon="inline-start" aria-hidden="true" />
-            Carnet QR
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="resumen" className="flex flex-col gap-5">
-
-      {/* Fila 1 — Hero Card (8 cols) + Agenda Semanal Interactiva (4 cols) */}
-      <div className="air-3d-perspective grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-        {/* Tarjeta Hero Cobalt Glass (Nivel z3 + inclinación 3D sutil) */}
-        <motion.section
-          ref={heroRef}
-          aria-label="Resumen del momento pedagógico"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-          onPointerMove={handleHeroPointerMove}
-          onPointerLeave={handleHeroPointerLeave}
-          className="siga-glass-hero air-3d-card relative flex flex-col justify-between overflow-hidden rounded-[28px] border p-6 text-white sm:p-7 lg:col-span-8"
+        <AppMagneticButton variant="primary" href="/estudiante/asignaturas">
+          <BookOpen className="size-[18px]" aria-hidden="true" />
+          Asignaturas
+        </AppMagneticButton>
+        <AppMagneticButton
+          variant="ghost"
+          onClick={() =>
+            handleTabChange(activeTab === "carnet" ? "resumen" : "carnet")
+          }
         >
-          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3 py-1 text-[11px] font-medium text-sky-100">
-                <span
-                  className="size-1.5 rounded-full bg-sky-300"
-                  aria-hidden="true"
-                />
-                {profile.accessTier === "verified_workspace"
-                  ? "Cuenta Workspace activa"
-                  : "Acceso provisional por cédula"}
-              </span>
+          <QrCode className="size-[18px]" aria-hidden="true" />
+          {activeTab === "carnet" ? "Ver Resumen" : "Carnet QR"}
+        </AppMagneticButton>
+      </AppViewHead>
 
-              <h2 className="mt-4 text-2xl leading-[1.34] font-normal tracking-[-0.022em] text-balance text-white sm:text-[1.95rem] sm:leading-[1.3]">
-                {data.hasEnrollment ? (
-                  data.enrolledSubjectsCount > 0 ? (
-                    <>
-                      Tu período académico está en{" "}
-                      <i className="font-cursive inline-block px-0.5 py-0.5 font-normal text-sky-200">
-                        marcha
-                      </i>{" "}
-                      este lapso
-                    </>
-                  ) : (
-                    <>
-                      Tu matrícula ya está{" "}
-                      <i className="font-cursive inline-block px-0.5 py-0.5 font-normal text-sky-200">
-                        activa
-                      </i>{" "}
-                      este año
-                    </>
-                  )
-                ) : (
-                  <>
-                    Tu ficha estudiantil está{" "}
-                    <i className="font-cursive inline-block px-0.5 py-0.5 font-normal text-sky-200">
-                      lista
-                    </i>{" "}
-                    para iniciar
-                  </>
-                )}
-              </h2>
+      {/* Selector de pestañas píldora estilo Fernly */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AppSegmented<StudentPortalTab>
+          id="siga-student-tabs"
+          label="Vistas del portal estudiantil"
+          value={activeTab}
+          onChange={handleTabChange}
+          options={[
+            { id: "resumen", label: "Resumen y Analítica", icon: Award },
+            { id: "horario", label: "Horario Escolar", icon: CalendarClock },
+            { id: "carnet", label: "Carnet QR", icon: QrCode },
+          ]}
+        />
+        <span className="px-1 text-[13px] text-muted-foreground">
+          <b className="font-semibold text-foreground">{gradedSubjectsCount}</b>{" "}
+          de{" "}
+          <b className="font-semibold text-foreground">
+            {data.enrolledSubjectsCount}
+          </b>{" "}
+          asignaturas evaluadas
+        </span>
+      </div>
 
-              <p className="mt-3 max-w-md text-[13.5px] leading-[1.65] text-sky-100/85">
-                {profile.accessTier === "provisional_cedula"
-                  ? "Vincula tu correo @etcandresbello.org para desbloquear todo el ecosistema escolar."
-                  : "Consulta aquí tu avance oficial consolidado, evaluaciones y analítica curricular."}
-              </p>
+      <AnimatePresence mode="wait" initial={false}>
+        {activeTab === "resumen" ? (
+          <motion.div
+            key="tab-resumen"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.25 } }}
+            exit={{ opacity: 0, y: -8, transition: { duration: 0.18, ease: E_IN } }}
+            className="flex flex-col gap-5"
+          >
+            {/* Grilla Bento principal orquestada con staggerChildren fiel a Fernly */}
+            <AppViewMotion className="siga-bento-grid">
+              <AppStatCard
+                area="s1"
+                hero
+                title="Promedio del Momento"
+                value={data.averageGrade}
+                decimals
+                fallbackText="—"
+                trendBadge={
+                  data.averageGrade !== null ? "Consolidado" : "Sin notas"
+                }
+                trendPositive={
+                  data.averageGrade !== null && data.averageGrade >= 10
+                }
+                note="Escala MPPE 1–20"
+                href="/estudiante/asignaturas"
+                actionLabel="Ver asignaturas y calificaciones"
+              />
 
-              {/* 3 cifras clave tabulares con CountUp */}
-              <div className="mt-7 flex flex-wrap items-baseline gap-8">
-                <div>
-                  <span className="font-kpi-num block text-2xl leading-[1.15] font-light text-white">
-                    <CountUp value={gradedSubjectsCount} />
-                  </span>
-                  <span className="mt-1.5 block text-xs leading-normal text-sky-100/80">
-                    evaluadas
-                  </span>
-                </div>
+              <AppStatCard
+                area="s2"
+                title="Asistencia"
+                value={data.attendancePercent}
+                suffix="%"
+                fallbackText="—"
+                trendBadge={
+                  data.attendancePercent !== null
+                    ? data.attendancePercent >= 75
+                      ? "Óptima"
+                      : "En alerta"
+                    : "En espera"
+                }
+                trendPositive={
+                  data.attendancePercent !== null
+                    ? data.attendancePercent >= 75
+                    : undefined
+                }
+                note={
+                  data.attendanceSessionsCount > 0
+                    ? `${data.attendanceSessionsCount} pases · Meta ≥75%`
+                    : "Sin pases · Meta ≥75%"
+                }
+                href="/estudiante/asistencia"
+                actionLabel="Abrir centro de asistencia"
+              />
 
-                <div>
-                  <span className="font-kpi-num block text-2xl leading-[1.15] font-light text-white">
-                    <CountUp value={data.enrolledSubjectsCount} />
-                  </span>
-                  <span className="mt-1.5 block text-xs leading-normal text-sky-100/80">
-                    asignaturas
-                  </span>
-                </div>
+              <AppStatCard
+                area="s3"
+                title="Asignaturas"
+                value={data.enrolledSubjectsCount}
+                fallbackText="0"
+                trendBadge={
+                  data.enrolledSubjectsCount > 0
+                    ? `${gradedSubjectsCount}/${data.enrolledSubjectsCount} eval.`
+                    : "Sin malla"
+                }
+                trendPositive={gradedSubjectsCount > 0}
+                note={
+                  data.mencionName
+                    ? `Pensum ${data.mencionName}`
+                    : "Malla curricular pendiente"
+                }
+                href="/estudiante/asignaturas"
+                actionLabel="Abrir asignaturas y pensum"
+              />
 
-                <div>
-                  <span className="font-kpi-num block text-2xl leading-[1.15] font-light text-white">
-                    {data.attendancePercent !== null ? (
-                      <CountUp value={data.attendancePercent} suffix="%" />
-                    ) : (
-                      "—"
-                    )}
-                  </span>
-                  <span className="mt-1.5 block text-xs leading-normal text-sky-100/80">
-                    asistencia
-                  </span>
-                </div>
-              </div>
+              <AppStatCard
+                area="s4"
+                title="En gestión"
+                value={data.activeLoansAndRequestsCount}
+                fallbackText="0"
+                trendBadge={
+                  data.activeLoansAndRequestsCount > 0 ? "En curso" : "Al día"
+                }
+                trendPositive={data.activeLoansAndRequestsCount === 0}
+                note="Trámites y constancias"
+                href="/estudiante/tramites"
+                actionLabel="Abrir trámites y constancias"
+              />
 
-              {/* 2 píldoras de acción estilo V24 */}
-              <div className="mt-7 flex flex-wrap items-center gap-3">
-                <a
-                  href="#asignaturas"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-[#0b1d59] shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-                >
-                  <span>Explorar analítica</span>
-                  <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                </a>
-
-                <a
-                  href="#agenda"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 text-xs font-medium text-white transition-colors hover:bg-white/18 focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
-                >
-                  <span>Próximas citas ({data.upcomingEvaluations.length})</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Anillo Orbital de Progreso estilo V24 */}
-            <div
-              className="relative flex size-44 shrink-0 items-center justify-center self-center sm:size-48"
-              role="img"
-              aria-label={`Avance de materias evaluadas en el momento: ${clampedProgress}%`}
-            >
-              <svg
-                viewBox="0 0 140 140"
-                className="size-full -rotate-90"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="70"
-                  cy="70"
-                  r={progressRadius}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.22)"
-                  strokeWidth="7.5"
-                />
-                <motion.circle
-                  cx="70"
-                  cy="70"
-                  r={progressRadius}
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="7.5"
-                  strokeLinecap="round"
-                  strokeDasharray={progressCircumference}
-                  initial={{ strokeDashoffset: progressCircumference }}
-                  animate={{ strokeDashoffset }}
-                  transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-                />
-              </svg>
-
-              {orbitBadges.map((node) => {
-                const rad = (node.angleDeg * Math.PI) / 180;
-                const xPct = 50 + Math.cos(rad) * 40;
-                const yPct = 50 + Math.sin(rad) * 40;
-                return (
-                  <span
-                    key={`${node.label}-${node.angleDeg}`}
-                    aria-hidden="true"
-                    style={{ left: `${xPct}%`, top: `${yPct}%` }}
-                    className="absolute flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-white/45 bg-white/20 text-[9.5px] font-semibold text-white backdrop-blur-md shadow-xs"
+              {/* Gráfico de barras píldora con selector Semana (7 barras) / Asignaturas */}
+              <AppPillBarsChart
+                area="an"
+                title={
+                  barMode === "week"
+                    ? "Actividad Semanal Escolar"
+                    : "Rendimiento por Asignatura"
+                }
+                subtitle={
+                  barMode === "week"
+                    ? "Clases y evaluaciones L–D (tramado = libre)"
+                    : "Escala 1–20 MPPE (tramado = pendiente)"
+                }
+                items={barMode === "week" ? weeklyBars : subjectBars}
+                headerAction={
+                  <div
+                    role="group"
+                    aria-label="Modo del gráfico de barras"
+                    className="inline-flex rounded-full bg-muted p-0.5 text-xs"
                   >
-                    {node.label}
-                  </span>
-                );
-              })}
-
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="font-kpi-num text-[2.1rem] leading-[1.1] font-light text-white">
-                  {data.enrolledSubjectsCount > 0 ? (
-                    <CountUp value={clampedProgress} suffix="%" />
-                  ) : (
-                    "0%"
-                  )}
-                </span>
-                <span className="mt-2 text-[11px] leading-normal font-medium text-sky-100/80">
-                  cierre lapso
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Pulso vivo de la jornada diaria integrado dentro de la tarjeta Hero */}
-          <TodaySchoolPulseCard
-            scheduleBlocks={data.scheduleBlocks}
-            teacherAbsenceAlerts={data.teacherAbsenceAlerts}
-            todayIso={todayIso}
-            canOpenAttendanceHub={profile.accessTier === "verified_workspace"}
-          />
-        </motion.section>
-
-        {/* Tarjeta Calendario Semanal e Interactiva (Mejora #14 del Plan) */}
-        <motion.aside
-          id="agenda"
-          aria-label="Calendario y próximas evaluaciones"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.42, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-          className="siga-glass-surface flex flex-col justify-between rounded-[28px] border p-5 sm:p-6 lg:col-span-4"
-        >
-          <div>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <span className="font-kpi-num text-[2.85rem] leading-[1.08] font-light text-foreground">
-                  {todayDayNum}
-                </span>
-                <div>
-                  <p className="text-sm leading-snug font-medium text-foreground">
-                    {todayWeekday}
-                  </p>
-                  <p className="mt-1 text-xs leading-normal text-muted-foreground">
-                    {todayMonthYear} · {data.upcomingEvaluations.length} eventos
-                  </p>
-                </div>
-              </div>
-
-              {selectedDayIso ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDayIso(null)}
-                  className="siga-glass-inner cursor-pointer rounded-xl border px-2.5 py-1.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 dark:text-[#7dd3fc]"
-                >
-                  Ver todos
-                </button>
-              ) : (
-                <span className="siga-glass-inner flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
-                  <Calendar className="size-4" aria-hidden="true" />
-                </span>
-              )}
-            </div>
-
-            {/* Tira semanal interactiva L M M J V S D */}
-            <div
-              role="group"
-              aria-label="Filtrar evaluaciones por día de la semana"
-              className="siga-glass-inner mt-5 grid grid-cols-7 gap-1 rounded-2xl border p-1.5 text-center"
-            >
-              {weekStrip.map((day) => {
-                const isSelected = selectedDayIso === day.iso;
-                const isHighlighted = isSelected || (!selectedDayIso && day.isToday);
-                return (
-                  <button
-                    key={day.iso}
-                    type="button"
-                    onClick={() =>
-                      setSelectedDayIso((prev) =>
-                        prev === day.iso ? null : day.iso
-                      )
-                    }
-                    aria-pressed={isSelected}
-                    aria-current={day.isToday ? "date" : undefined}
-                    className={cn(
-                      "flex cursor-pointer flex-col items-center justify-center rounded-xl py-2 transition-all focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                      isHighlighted
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:bg-primary/10 hover:text-foreground"
-                    )}
-                  >
-                    <span className="text-[10px] font-medium">{day.letter}</span>
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => setBarMode("week")}
                       className={cn(
-                        "mt-1 text-xs font-semibold tabular-nums",
-                        isHighlighted
-                          ? "text-primary-foreground"
-                          : "text-foreground"
+                        "cursor-pointer rounded-full px-2.5 py-1 font-medium transition-colors",
+                        barMode === "week"
+                          ? "siga-primary text-white"
+                          : "text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      {day.dayNumber}
+                      Semana
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBarMode("subjects")}
+                      className={cn(
+                        "cursor-pointer rounded-full px-2.5 py-1 font-medium transition-colors",
+                        barMode === "subjects"
+                          ? "siga-primary text-white"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      Materias
+                    </button>
+                  </div>
+                }
+                emptyMessage="Tus asignaturas del año aparecerán graficadas aquí al asignarse tu matrícula."
+              />
+
+              {/* Tarjeta Agenda Semanal y Próximas Evaluaciones */}
+              <AppCard
+                area="re"
+                lift
+                className="flex flex-col"
+                label="Agenda y próximas evaluaciones"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <AppCardTitle>Agenda Semanal</AppCardTitle>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {todayMonthYear} · {data.upcomingEvaluations.length} eventos
+                    </p>
+                  </div>
+                  {selectedDayIso ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDayIso(null)}
+                      className="siga-focus cursor-pointer rounded-full bg-[var(--fy-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--fy-text)]"
+                    >
+                      Ver todos
+                    </button>
+                  ) : (
+                    <span className="grid size-9 place-items-center rounded-full bg-muted text-[var(--fy-text)]">
+                      <Calendar className="size-4" aria-hidden="true" />
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="my-4 h-px bg-border/60" />
-
-          <div>
-            {filteredEvaluations.length === 0 ? (
-              <div className="siga-glass-inner flex items-center gap-3 rounded-2xl border border-dashed px-3.5 py-4">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary dark:text-[#7dd3fc]">
-                  <Clock className="size-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-foreground">
-                    {selectedDayIso
-                      ? `Sin evaluaciones el ${formatEvaluationDate(selectedDayIso)}`
-                      : "Agenda despejada esta semana"}
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                    Las evaluaciones con fecha aparecerán listadas aquí.
-                  </p>
+                  )}
                 </div>
-              </div>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {filteredEvaluations.slice(0, 3).map((ev) => (
-                  <li
-                    key={ev.id}
-                    className="siga-glass-inner flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 transition-colors"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
-                        {formatEvaluationDate(ev.scheduledDate)}
+
+                <div
+                  role="group"
+                  aria-label="Filtrar evaluaciones por día de la semana"
+                  className="mt-4 grid grid-cols-7 gap-1 rounded-[14px] bg-muted p-1 text-center"
+                >
+                  {weekStrip.map((day) => {
+                    const isSelected = selectedDayIso === day.iso;
+                    const isHighlighted =
+                      isSelected || (!selectedDayIso && day.isToday);
+                    return (
+                      <button
+                        key={day.iso}
+                        type="button"
+                        onClick={() =>
+                          setSelectedDayIso((prev) =>
+                            prev === day.iso ? null : day.iso
+                          )
+                        }
+                        aria-pressed={isSelected}
+                        aria-current={day.isToday ? "date" : undefined}
+                        className={cn(
+                          "siga-focus flex cursor-pointer flex-col items-center justify-center rounded-[10px] py-1.5 transition-colors",
+                          isHighlighted
+                            ? "siga-primary text-white"
+                            : "text-muted-foreground hover:bg-card hover:text-foreground"
+                        )}
+                      >
+                        <span className="text-[10px] font-medium">
+                          {day.letter}
+                        </span>
+                        <span className="mt-0.5 text-xs font-semibold tabular-nums">
+                          {day.dayNumber}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-3.5 flex-1">
+                  {filteredEvaluations.length === 0 ? (
+                    <div className="flex items-center gap-3 rounded-[14px] bg-muted px-3.5 py-3.5">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-card text-[var(--fy-text)]">
+                        <Clock className="size-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-foreground">
-                          {ev.title}
+                        <p className="text-xs font-semibold text-foreground">
+                          {selectedDayIso
+                            ? `Sin evaluaciones el ${formatEvaluationDate(selectedDayIso)}`
+                            : "Agenda despejada esta semana"}
                         </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {ev.subjectName}
+                        <p className="mt-0.5 text-[11.5px] text-muted-foreground">
+                          Las evaluaciones programadas aparecerán aquí.
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full bg-primary/14 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-primary dark:text-[#7dd3fc]">
-                      {ev.weightPercent}%
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="mt-3.5">
-              <StudentFullCalendarDialog
-                events={data.calendarEvents}
-                todayIso={todayIso}
-                schoolYearName={data.schoolYearName}
-              />
-            </div>
-          </div>
-        </motion.aside>
-      </div>
-
-      {/* Bloque destacado — La Cartelera Bellista (Streaming RSC o prop directa) */}
-      {bulletinSlot !== undefined ? (
-        bulletinSlot
-      ) : bulletinHighlights && bulletinHighlights.length > 0 ? (
-        <BellistaBulletinCardFan
-          items={bulletinHighlights}
-          variant="dashboard"
-        />
-      ) : null}
-
-      {/* Fila 2 — 4 Tarjetas KPI a todo lo ancho (con CountUp, Waffle y Sparklines) */}
-      <section
-        aria-label="Indicadores académicos principales"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {statCards.map((card, index) => {
-          const Icon = card.icon;
-          return (
-            <motion.button
-              key={card.title}
-              type="button"
-              onClick={card.onAction}
-              aria-label={`${card.title}: ${card.actionLabel}`}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: 0.35,
-                delay: 0.05 * index,
-                ease: [0.22, 1, 0.36, 1],
-              }}
-              whileHover={{ y: -3 }}
-              className={cn(
-                "flex cursor-pointer flex-col justify-between rounded-[24px] border p-5 text-left transition-shadow focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                card.highlighted
-                  ? "siga-glass-hero text-white"
-                  : "siga-glass-surface text-foreground"
-              )}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span
-                  className={cn(
-                    "flex size-9 shrink-0 items-center justify-center rounded-xl border",
-                    card.highlighted
-                      ? "border-white/25 bg-white/15 text-white"
-                      : "siga-glass-inner text-primary dark:text-[#7dd3fc]"
+                  ) : (
+                    <ul className="flex min-w-0 flex-col gap-2">
+                      {filteredEvaluations.slice(0, 3).map((ev) => (
+                        <li
+                          key={ev.id}
+                          className="flex min-w-0 items-center justify-between gap-2.5 rounded-[12px] bg-muted px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-[13px] font-semibold text-foreground">
+                              {ev.title}
+                            </p>
+                            <p className="truncate text-[11.5px] text-muted-foreground">
+                              {formatEvaluationDate(ev.scheduledDate)} ·{" "}
+                              {ev.subjectName}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-[var(--fy-soft)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--fy-text)]">
+                            {ev.weightPercent}%
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                >
-                  <Icon className="size-4" aria-hidden="true" />
-                </span>
-
-                <span
-                  className={cn(
-                    "rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold",
-                    card.highlighted
-                      ? "bg-white/18 text-white"
-                      : card.badgePositive
-                        ? "bg-emerald-500/14 text-emerald-700 dark:text-emerald-300"
-                        : "bg-primary/12 text-primary dark:text-[#7dd3fc]"
-                  )}
-                >
-                  {card.badge}
-                </span>
-              </div>
-
-              <div className="mt-6 flex items-end justify-between gap-3">
-                <div className="min-w-0">
-                  <p
-                    className={cn(
-                      "font-kpi-num text-[2.2rem] leading-[1.12] font-light",
-                      card.highlighted ? "text-white" : "text-foreground"
-                    )}
-                  >
-                    {card.numericValue !== null ? (
-                      <CountUp
-                        value={card.numericValue}
-                        decimals={card.decimals}
-                        suffix={card.suffix}
-                      />
-                    ) : (
-                      card.fallbackText
-                    )}
-                  </p>
-                  <p
-                    className={cn(
-                      "mt-3.5 text-[13px] leading-snug font-medium",
-                      card.highlighted ? "text-white" : "text-foreground"
-                    )}
-                  >
-                    {card.title}
-                  </p>
-                  <p
-                    className={cn(
-                      "mt-1 truncate text-xs leading-[1.45]",
-                      card.highlighted
-                        ? "text-sky-100/85"
-                        : "text-muted-foreground"
-                    )}
-                  >
-                    {card.subtitle}
-                  </p>
                 </div>
 
-                {card.kind === "waffle" ? (
-                  <MiniSubjectWaffle
-                    evaluated={gradedSubjectsCount}
-                    total={data.enrolledSubjectsCount}
+                <div className="mt-4">
+                  <StudentFullCalendarDialog
+                    events={data.calendarEvents}
+                    todayIso={todayIso}
+                    schoolYearName={data.schoolYearName}
                   />
-                ) : (
-                  <MiniSparkline
-                    values={card.series}
-                    strokeClassName={card.sparkClass}
+                </div>
+              </AppCard>
+
+              {/* Columna lateral derecha: Asignaturas + Pulso vivo Swirl */}
+              <div className="siga-side">
+                <AppCard
+                  area="pr"
+                  lift
+                  className="siga-grow flex flex-col"
+                  label="Asignaturas del período"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <AppCardTitle>Asignaturas</AppCardTitle>
+                    <AppChip
+                      icon={Plus}
+                      onClick={() => router.push("/estudiante/asignaturas")}
+                    >
+                      Ver todas
+                    </AppChip>
+                  </div>
+
+                  {data.subjectsSummary.length === 0 ? (
+                    <p className="mt-4 rounded-[14px] bg-muted p-4 text-[13px] text-muted-foreground">
+                      Sin asignaturas inscritas en este período todavía.
+                    </p>
+                  ) : (
+                    <ul className="siga-scroll mt-4 flex min-h-0 flex-1 max-h-[340px] xl:max-h-[480px] min-w-0 flex-col gap-2 overflow-y-auto overscroll-contain pr-1">
+                      {data.subjectsSummary.map((s, i) => {
+                        const gradeLabel =
+                          s.finalNumeric !== null
+                            ? `${s.finalNumeric.toFixed(1)}/20`
+                            : s.finalLiteral
+                              ? `Lit. ${s.finalLiteral}`
+                              : "Pendiente";
+                        const approved =
+                          (s.finalNumeric !== null && s.finalNumeric >= 10) ||
+                          (s.finalLiteral !== null && s.finalLiteral !== "E");
+                        const failed =
+                          (s.finalNumeric !== null && s.finalNumeric < 10) ||
+                          s.finalLiteral === "E";
+
+                        return (
+                          <motion.li
+                            key={s.curriculumSubjectId}
+                            custom={i}
+                            variants={rowV}
+                            initial="hidden"
+                            animate="show"
+                          >
+                            <Link
+                              href={`/estudiante/asignaturas/${encodeURIComponent(s.subjectCode)}`}
+                              className="siga-focus group flex items-center gap-3 rounded-[12px] p-2 transition-colors hover:bg-muted"
+                            >
+                              <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-[var(--fy-soft)] text-[10.5px] font-bold text-[var(--fy-text)]">
+                                {s.subjectCode.slice(0, 3).toUpperCase()}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[14px] font-medium text-foreground group-hover:text-[var(--fy-text)]">
+                                  {s.subjectName}
+                                </span>
+                                <span className="block text-[11.5px] text-[var(--fy-faint)]">
+                                  {s.gradingScale === "LITERAL_A_E"
+                                    ? "Escala Literal A–E"
+                                    : "Escala MPPE 1–20"}
+                                </span>
+                              </span>
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                                  approved
+                                    ? "bg-[var(--fy-soft)] text-[var(--fy-text)]"
+                                    : failed
+                                      ? "bg-[var(--fy-rose-bg)] text-[var(--fy-rose)]"
+                                      : "bg-muted text-muted-foreground"
+                                )}
+                              >
+                                {gradeLabel}
+                              </span>
+                            </Link>
+                          </motion.li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {/* Pie informativo de matrícula (equilibra visualmente cuando hay pocas materias, ej. 6.º Año) */}
+                  <div className="mt-auto pt-4">
+                    <div className="grid gap-1.5 rounded-[14px] bg-muted p-3 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Mención</span>
+                        <span className="font-semibold text-foreground">
+                          {data.mencionName ?? "Por asignar"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Sección</span>
+                        <span className="font-semibold text-foreground">
+                          {data.gradeYear
+                            ? `${data.gradeYear}.º Año · ${data.sectionLetter ?? "—"}`
+                            : "—"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">Evaluadas</span>
+                        <span className="font-semibold tabular-nums text-[var(--fy-text)]">
+                          {gradedSubjectsCount} / {data.enrolledSubjectsCount}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </AppCard>
+
+                {/* Pulso de la jornada dentro de tarjeta Swirl compacta */}
+                <AppSwirlCard
+                  area="tr"
+                  label="Pulso de la jornada escolar"
+                  className="justify-between"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[17px] font-semibold tracking-[-0.02em] text-white">
+                      Jornada de Hoy
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange("horario")}
+                      aria-label="Abrir horario escolar"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11.5px] font-medium text-white transition-colors hover:bg-white/24"
+                    >
+                      <span>Horario</span>
+                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <TodaySchoolPulseCard
+                    scheduleBlocks={data.scheduleBlocks}
+                    teacherAbsenceAlerts={data.teacherAbsenceAlerts}
+                    todayIso={todayIso}
+                    canOpenAttendanceHub={
+                      profile.accessTier === "verified_workspace"
+                    }
+                    compact
                   />
-                )}
+                </AppSwirlCard>
               </div>
-            </motion.button>
-          );
-        })}
-      </section>
 
-      {/* Fila 3 — Medallas de Desempeño y Puntualidad */}
-      <StudentMedalsStrip medals={data.medals} />
-
-      {/* Bloque condicional de Materias Pendientes reglamentarias */}
-      {data.pendingSubjects.length > 0 ? (
-        <section
-          aria-label="Materias pendientes reglamentarias"
-          className="siga-glass-surface rounded-[28px] border p-5 sm:p-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                Materias Pendientes (Hasta 4 Momentos)
-              </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Seguimiento oficial de tus intentos registrados en Control de
-                Estudios.
-              </p>
-            </div>
-            <Badge variant="secondary" className="tabular-nums">
-              {data.pendingSubjects.length} registro(s)
-            </Badge>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {data.pendingSubjects.map((attempt) => (
-              <div
-                key={attempt.id}
-                className="siga-glass-inner flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
+              {/* Logros y Desempeño (filas compactas estilo Team Collaboration de Fernly) */}
+              <AppCard
+                area="tm"
+                lift
+                className="flex flex-col gap-3.5"
+                label="Logros y seguimiento reglamentario"
               >
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-foreground">
-                    {attempt.subjectName}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Momento {attempt.attemptNumber}/4 · {attempt.examDate}
+                <div className="flex items-center justify-between gap-2">
+                  <AppCardTitle>Logros y Desempeño</AppCardTitle>
+                  <AppChip href="/estudiante/historial">Historial</AppChip>
+                </div>
+
+                <StudentMedalsStrip medals={data.medals} embedded />
+
+                {data.pendingSubjects.length > 0 ? (
+                  <div className="border-t border-border pt-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="text-[13px] font-semibold text-foreground">
+                        Materias Pendientes (Hasta 4 Momentos)
+                      </p>
+                      <Badge variant="secondary" className="tabular-nums">
+                        {data.pendingSubjects.length}
+                      </Badge>
+                    </div>
+                    <div className="grid gap-1.5">
+                      {data.pendingSubjects.map((attempt) => (
+                        <div
+                          key={attempt.id}
+                          className="flex items-center justify-between gap-3 rounded-[12px] bg-muted px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-foreground">
+                              {attempt.subjectName}
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Momento {attempt.attemptNumber}/4 ·{" "}
+                              {attempt.examDate}
+                            </p>
+                          </div>
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                              attempt.passed
+                                ? "bg-[var(--fy-soft)] text-[var(--fy-text)]"
+                                : "bg-[var(--fy-rose-bg)] text-[var(--fy-rose)]"
+                            )}
+                          >
+                            {attempt.finalNumeric}/20 ·{" "}
+                            {attempt.passed ? "Aprobada" : "Pendiente"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </AppCard>
+
+              {/* Gauge Semicircular SVG — Progreso del Momento (centrado verticalmente sin espacio vacío) */}
+              <AppCard
+                area="pg"
+                lift
+                className="flex flex-col justify-between"
+                label="Avance del momento pedagógico"
+              >
+                <div>
+                  <AppCardTitle>Progreso del Momento</AppCardTitle>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Estado de cierre de tus asignaturas inscritas
                   </p>
                 </div>
-                <Badge
-                  variant={attempt.passed ? "default" : "destructive"}
-                  className="shrink-0 tabular-nums"
+
+                <div className="my-auto py-3">
+                  <AppProgressGauge
+                    completed={gradedSubjectsCount}
+                    inProgress={inProgressSubjectsCount}
+                    pending={pendingSubjectsCount}
+                    centerLabel="Lapso evaluado"
+                    legend={{
+                      completed: `Evaluadas (${gradedSubjectsCount})`,
+                      inProgress: `En curso (${inProgressSubjectsCount})`,
+                      pending: `Pendientes (${pendingSubjectsCount})`,
+                    }}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-2">
+                  <div className="rounded-[12px] bg-muted px-3 py-2 text-center">
+                    <span className="block text-[11px] text-muted-foreground">
+                      Promedio
+                    </span>
+                    <span className="mt-0.5 block text-[15px] font-semibold tabular-nums text-foreground">
+                      {data.averageGrade !== null
+                        ? `${data.averageGrade.toFixed(1)} / 20`
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="rounded-[12px] bg-muted px-3 py-2 text-center">
+                    <span className="block text-[11px] text-muted-foreground">
+                      Asistencia
+                    </span>
+                    <span className="mt-0.5 block text-[15px] font-semibold tabular-nums text-foreground">
+                      {data.attendancePercent !== null
+                        ? `${data.attendancePercent}%`
+                        : "—"}
+                    </span>
+                  </div>
+                </div>
+              </AppCard>
+            </AppViewMotion>
+
+            {/* Curva de Rendimiento MPPE 1–20 (rescatada del diseño anterior en versión SVG ligera) */}
+            <AppGradeCurveChart
+              title="Evolución de Calificaciones (Escala MPPE 1–20)"
+              subtitle="Línea punteada en 10 pts indica la nota mínima aprobatoria reglamentaria"
+              points={activeCurvePoints}
+              headerAction={
+                <div
+                  role="group"
+                  aria-label="Agrupación de la curva de calificaciones"
+                  className="inline-flex rounded-full bg-muted p-0.5 text-xs"
                 >
-                  {attempt.finalNumeric}/20 ·{" "}
-                  {attempt.passed ? "Aprobada" : "Pendiente"}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setCurveMode("moments")}
+                    className={cn(
+                      "cursor-pointer rounded-full px-2.5 py-1 font-medium transition-colors",
+                      curveMode === "moments"
+                        ? "siga-primary text-white"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Por Momentos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurveMode("subjects")}
+                    className={cn(
+                      "cursor-pointer rounded-full px-2.5 py-1 font-medium transition-colors",
+                      curveMode === "subjects"
+                        ? "siga-primary text-white"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    Por Materias
+                  </button>
+                </div>
+              }
+            />
 
-      {/* Fila 4 — Bloque AnalyticsBento limpio para Dashboard (Curva MPPE y Ondas de Asistencia) */}
-      <SigaAnalyticsBento
-        key={`${enrollmentFingerprint}|${data.activeMomentNumber ?? ""}`}
-        data={data}
-        variant="overview"
-      />
-        </TabsContent>
-
-        <TabsContent value="horario">
-          <StudentSchedulePanel
-            scheduleBlocks={data.scheduleBlocks}
-            todayIso={todayIso}
-            sectionLabel={enrollmentSubtitle}
-            studentName={`${profile.firstName} ${profile.lastName}`}
-            cedulaDisplay={formatVenezuelanCedulaDisplay(profile.cedula)}
-            schoolYearName={data.schoolYearName}
-            gradeYear={data.gradeYear}
-            mencionName={data.mencionName}
-            sectionLetter={data.sectionLetter}
-          />
-        </TabsContent>
-
-        <TabsContent value="carnet">
-          <StudentCarnetView
-            key={enrollmentFingerprint}
-            profile={profile}
-            initialToken={
-              carnetToken &&
-              (!carnetDeadlineMs || carnetDeadlineMs > Date.now() + 5000)
-                ? carnetToken
-                : null
-            }
-            initialDeadlineMs={carnetDeadlineMs}
-            initialError={initialCarnetError}
-            onTokenIssued={handleCarnetTokenIssued}
-            embedded
-          />
-        </TabsContent>
-      </Tabs>
+            {/* Bloque destacado — La Cartelera Bellista */}
+            {bulletinSlot !== undefined ? (
+              bulletinSlot
+            ) : bulletinHighlights && bulletinHighlights.length > 0 ? (
+              <BellistaBulletinCardFan
+                items={bulletinHighlights}
+                variant="dashboard"
+              />
+            ) : null}
+          </motion.div>
+        ) : activeTab === "horario" ? (
+          <motion.div
+            key="tab-horario"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { duration: 0.35, ease: E_OUT },
+            }}
+            exit={{ opacity: 0, y: -8, transition: { duration: 0.18, ease: E_IN } }}
+          >
+            <StudentSchedulePanel
+              scheduleBlocks={data.scheduleBlocks}
+              todayIso={todayIso}
+              sectionLabel={enrollmentSubtitle}
+              studentName={`${profile.firstName} ${profile.lastName}`}
+              cedulaDisplay={formatVenezuelanCedulaDisplay(profile.cedula)}
+              schoolYearName={data.schoolYearName}
+              gradeYear={data.gradeYear}
+              mencionName={data.mencionName}
+              sectionLetter={data.sectionLetter}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="tab-carnet"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { duration: 0.35, ease: E_OUT },
+            }}
+            exit={{ opacity: 0, y: -8, transition: { duration: 0.18, ease: E_IN } }}
+          >
+            <StudentCarnetView
+              key={enrollmentFingerprint}
+              profile={profile}
+              initialToken={
+                carnetToken &&
+                (!carnetDeadlineMs || carnetDeadlineMs > Date.now() + 5000)
+                  ? carnetToken
+                  : null
+              }
+              initialDeadlineMs={carnetDeadlineMs}
+              initialError={initialCarnetError}
+              onTokenIssued={handleCarnetTokenIssued}
+              embedded
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

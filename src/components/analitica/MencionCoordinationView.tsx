@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import { ROLE_LABELS } from "@/components/dashboard/DashboardSidebar";
-import { CountUp } from "@/components/dashboard/SigaAnalyticsBento";
+import { CountUp } from "@/components/dashboard/AppPrimitives";
 import {
   Dialog,
   DialogContent,
@@ -398,7 +398,7 @@ export function MencionCoordinationView({
   if (initialError && !data) {
     return (
       <div className="mx-auto max-w-4xl py-10">
-        <div className="siga-glass-surface rounded-[28px] border p-8 text-center">
+        <div className="siga-surface rounded-[20px] border p-8 text-center">
           <ShieldAlert className="mx-auto mb-3 size-10 text-amber-500" />
           <h1 className="text-xl font-semibold text-foreground">
             Coordinación de Mención no disponible
@@ -415,9 +415,9 @@ export function MencionCoordinationView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
       {/* 1. Barra de Especialidad y Selector de Mención */}
-      <header className="siga-glass-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
+      <header className="siga-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3.5">
-          <span className="siga-glass-inner flex size-11 shrink-0 items-center justify-center rounded-2xl border text-primary dark:text-[#7dd3fc]">
+          <span className="siga-subsurface flex size-11 shrink-0 items-center justify-center rounded-2xl border text-primary dark:text-[#7dd3fc]">
             <SelectedMencionIcon className="size-5" aria-hidden="true" />
           </span>
           <div>
@@ -427,7 +427,7 @@ export function MencionCoordinationView({
                 {ROLE_LABELS[profile.primaryRole]}
               </span>
               {data?.activeMomentoName && (
-                <span className="siga-glass-pill rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                <span className="siga-pill rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                   {data.activeSchoolYearName ?? "Período vigente"} ·{" "}
                   {data.activeMomentoName}
                 </span>
@@ -446,7 +446,7 @@ export function MencionCoordinationView({
           <div
             role="group"
             aria-label="Cambiar mención técnica"
-            className="siga-glass-inner flex flex-wrap items-center gap-1 rounded-2xl border p-1"
+            className="siga-subsurface flex flex-wrap items-center gap-1 rounded-2xl border p-1"
           >
             {data.allowedMenciones.map((mItem) => {
               const Icon = getMencionIcon(mItem.code);
@@ -477,7 +477,7 @@ export function MencionCoordinationView({
         aria-label="Indicadores de la mención"
         className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
       >
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">
               Matrícula en mención
@@ -489,12 +489,12 @@ export function MencionCoordinationView({
               {summary?.totalSections ?? 0} secciones activas
             </p>
           </div>
-          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
+          <span className="siga-subsurface flex size-10 items-center justify-center rounded-xl border text-primary dark:text-[#7dd3fc]">
             <Users className="size-4" />
           </span>
         </div>
 
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">
               Cátedras asignadas
@@ -506,12 +506,12 @@ export function MencionCoordinationView({
               Docentes activos en aula
             </p>
           </div>
-          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-sky-500">
+          <span className="siga-subsurface flex size-10 items-center justify-center rounded-xl border text-sky-500">
             <BookOpen className="size-4" />
           </span>
         </div>
 
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">
               Escenarios base
@@ -523,12 +523,12 @@ export function MencionCoordinationView({
               {data?.scenarios.length ?? 0} prácticas totales
             </p>
           </div>
-          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-emerald-500">
+          <span className="siga-subsurface flex size-10 items-center justify-center rounded-xl border text-emerald-500">
             <FlaskConical className="size-4" />
           </span>
         </div>
 
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] font-medium text-muted-foreground">
               Inasistencias abiertas
@@ -540,7 +540,7 @@ export function MencionCoordinationView({
               {summary?.incidentsCount ?? 0} incidencias de diario
             </p>
           </div>
-          <span className="siga-glass-inner flex size-10 items-center justify-center rounded-xl border text-amber-500">
+          <span className="siga-subsurface flex size-10 items-center justify-center rounded-xl border text-amber-500">
             <AlertCircle className="size-4" />
           </span>
         </div>
@@ -549,7 +549,7 @@ export function MencionCoordinationView({
       {/* 3. Selector Interactivo de Año (1.º a 6.º Año Técnico) */}
       <section
         aria-label="Filtro por año de estudio"
-        className="siga-glass-surface rounded-[26px] border p-4 sm:p-5"
+        className="siga-surface rounded-[26px] border p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -564,7 +564,7 @@ export function MencionCoordinationView({
             <button
               type="button"
               onClick={() => setSelectedYearFilter("all")}
-              className="siga-glass-pill rounded-full border px-3 py-1 text-[11px] font-medium text-primary hover:bg-muted/40 dark:text-[#7dd3fc]"
+              className="siga-pill rounded-full border px-3 py-1 text-[11px] font-medium text-primary hover:bg-muted/40 dark:text-[#7dd3fc]"
             >
               Ver todos los años
             </button>
@@ -587,7 +587,7 @@ export function MencionCoordinationView({
                   "flex flex-col items-start rounded-2xl border p-3 text-left transition",
                   isSelected
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "siga-glass-inner hover:border-primary/40"
+                    : "siga-subsurface hover:border-primary/40"
                 )}
               >
                 <div className="flex w-full items-center justify-between">
@@ -656,7 +656,7 @@ export function MencionCoordinationView({
                   "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
                   isActive
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "siga-glass-pill text-muted-foreground hover:text-foreground"
+                    : "siga-pill text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Icon className="size-3.5" />
@@ -673,7 +673,7 @@ export function MencionCoordinationView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Buscar docente, materia o práctica..."
-            className="siga-glass-inner h-9 w-full rounded-full border pr-3 pl-8 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+            className="siga-subsurface h-9 w-full rounded-full border pr-3 pl-8 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
           />
         </div>
       </div>
@@ -681,7 +681,7 @@ export function MencionCoordinationView({
       {/* TAB 1: SUPERVISIÓN ACADÉMICA */}
       {activeTab === "supervision" && (
         <div className="space-y-5">
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-medium text-foreground">
@@ -698,7 +698,7 @@ export function MencionCoordinationView({
             </div>
 
             {filteredSections.length === 0 ? (
-              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
                 No hay secciones registradas para este filtro.
               </div>
             ) : (
@@ -713,7 +713,7 @@ export function MencionCoordinationView({
                   return (
                     <div
                       key={sec.sectionId}
-                      className="siga-glass-inner flex flex-col gap-2 rounded-2xl border px-4 py-3"
+                      className="siga-subsurface flex flex-col gap-2 rounded-2xl border px-4 py-3"
                     >
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-medium text-foreground">
@@ -739,7 +739,7 @@ export function MencionCoordinationView({
             )}
           </div>
 
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
             <h2 className="text-base font-medium text-foreground">
               Avance Docente y Planes de Evaluación
             </h2>
@@ -748,7 +748,7 @@ export function MencionCoordinationView({
             </p>
 
             {filteredAssignments.length === 0 ? (
-              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+              <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
                 No hay cátedras asignadas que coincidan con el filtro actual.
               </div>
             ) : (
@@ -778,7 +778,7 @@ export function MencionCoordinationView({
                           {row.gradeYear}.º &quot;{row.sectionLetter}&quot;
                         </td>
                         <td className="py-3 pr-4">
-                          <span className="siga-glass-inner rounded-lg border px-2 py-0.5 text-[11px] font-medium text-foreground">
+                          <span className="siga-subsurface rounded-lg border px-2 py-0.5 text-[11px] font-medium text-foreground">
                             {PLAN_STATUS_LABELS[row.planStatus] ??
                               row.planStatus}
                           </span>
@@ -798,7 +798,7 @@ export function MencionCoordinationView({
 
       {/* TAB 2: CATÁLOGO DE ESCENARIOS PRÁCTICOS */}
       {activeTab === "escenarios" && (
-        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-base font-medium text-foreground">
@@ -824,10 +824,10 @@ export function MencionCoordinationView({
             open={showNewScenarioForm}
             onOpenChange={setShowNewScenarioForm}
           >
-            <DialogContent className="siga-glass-surface max-w-xl rounded-[28px] border p-6 backdrop-blur-2xl sm:p-7">
+            <DialogContent className="siga-surface max-w-xl rounded-[20px] border p-6 sm:p-7">
               <DialogHeader>
                 <div className="mb-1 flex items-center gap-2">
-                  <span className="siga-glass-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
+                  <span className="siga-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
                     <FlaskConical className="size-3" />
                     {data?.selectedMencion?.name ?? "Mención Técnica"}
                   </span>
@@ -871,7 +871,7 @@ export function MencionCoordinationView({
                             "rounded-xl border px-3 py-1.5 text-xs font-medium transition",
                             isSel
                               ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                              : "siga-glass-inner text-muted-foreground hover:text-foreground"
+                              : "siga-subsurface text-muted-foreground hover:text-foreground"
                           )}
                         >
                           {yr}.º Año
@@ -902,7 +902,7 @@ export function MencionCoordinationView({
                               "flex items-center justify-center rounded-xl border px-3 py-2 text-center text-xs font-medium transition",
                               isSel
                                 ? "border-primary bg-primary/15 text-primary ring-1 ring-primary/40 dark:text-[#7dd3fc]"
-                                : "siga-glass-inner text-muted-foreground hover:text-foreground"
+                                : "siga-subsurface text-muted-foreground hover:text-foreground"
                             )}
                           >
                             {shortLabel}
@@ -925,7 +925,7 @@ export function MencionCoordinationView({
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Ej. Circuito turístico del Parque La Llovizna"
-                    className="siga-glass-inner h-10 w-full rounded-xl border px-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+                    className="siga-subsurface h-10 w-full rounded-xl border px-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
                   />
                 </div>
 
@@ -946,11 +946,11 @@ export function MencionCoordinationView({
                     value={instructions}
                     onChange={(e) => setInstructions(e.target.value)}
                     placeholder="Describe los pasos, criterios de evaluación y entregables esperados..."
-                    className="siga-glass-inner w-full rounded-xl border p-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
+                    className="siga-subsurface w-full rounded-xl border p-3 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
                   />
                 </div>
 
-                <label className="siga-glass-inner flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3">
+                <label className="siga-subsurface flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3">
                   <div>
                     <span className="block text-xs font-medium text-foreground">
                       Aprobar como plantilla base
@@ -971,7 +971,7 @@ export function MencionCoordinationView({
                   <button
                     type="button"
                     onClick={() => setShowNewScenarioForm(false)}
-                    className="siga-glass-inner rounded-full border px-4 py-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+                    className="siga-subsurface rounded-full border px-4 py-2 text-xs font-medium text-muted-foreground transition hover:text-foreground"
                   >
                     Cancelar
                   </button>
@@ -991,7 +991,7 @@ export function MencionCoordinationView({
           </Dialog>
 
           {filteredScenarios.length === 0 ? (
-            <div className="siga-glass-inner mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+            <div className="siga-subsurface mt-5 rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
               No hay escenarios prácticos que coincidan con el filtro actual.
             </div>
           ) : (
@@ -999,11 +999,11 @@ export function MencionCoordinationView({
               {filteredScenarios.map((sc) => (
                 <div
                   key={sc.id}
-                  className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 transition hover:border-primary/40"
+                  className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 transition hover:border-primary/40"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="siga-glass-pill rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
+                      <span className="siga-pill rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
                         {sc.gradeYear}.º Año ·{" "}
                         {LAB_TOOL_TYPE_LABELS[sc.toolType] ?? sc.toolType}
                       </span>
@@ -1056,7 +1056,7 @@ export function MencionCoordinationView({
       {/* TAB 3: INCIDENCIAS E INASISTENCIAS DOCENTES */}
       {activeTab === "incidencias" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-6">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-6">
             <h2 className="text-base font-medium text-foreground">
               Avisos de Inasistencia Docente
             </h2>
@@ -1065,7 +1065,7 @@ export function MencionCoordinationView({
             </p>
 
             {!data || data.teacherAbsences.length === 0 ? (
-              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
                 No hay avisos de inasistencia registrados en esta mención.
               </div>
             ) : (
@@ -1073,7 +1073,7 @@ export function MencionCoordinationView({
                 {data.teacherAbsences.map((ab) => (
                   <div
                     key={ab.id}
-                    className="siga-glass-inner rounded-2xl border p-4"
+                    className="siga-subsurface rounded-2xl border p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -1136,7 +1136,7 @@ export function MencionCoordinationView({
             )}
           </div>
 
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-6">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-6">
             <h2 className="text-base font-medium text-foreground">
               Incidencias en Diario de Clases
             </h2>
@@ -1146,7 +1146,7 @@ export function MencionCoordinationView({
             </p>
 
             {!data || data.diaryIncidents.length === 0 ? (
-              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
                 No se han reportado incidencias recientes en el diario de clases.
               </div>
             ) : (
@@ -1154,7 +1154,7 @@ export function MencionCoordinationView({
                 {data.diaryIncidents.map((inc) => (
                   <div
                     key={inc.id}
-                    className="siga-glass-inner rounded-2xl border p-4"
+                    className="siga-subsurface rounded-2xl border p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>

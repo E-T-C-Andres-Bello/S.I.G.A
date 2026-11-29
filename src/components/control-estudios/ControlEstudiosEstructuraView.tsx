@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -218,7 +218,7 @@ export function ControlEstudiosEstructuraView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
       {!embedded && (
-        <header className="siga-glass-surface flex flex-col gap-3 rounded-[26px] border p-5 sm:flex-row sm:items-center sm:justify-between">
+        <header className="siga-surface flex flex-col gap-3 rounded-[26px] border p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
               <CalendarRange className="size-3.5" />
@@ -229,7 +229,7 @@ export function ControlEstudiosEstructuraView({
             </h1>
           </div>
           {data.activeSchoolYear && (
-            <span className="siga-glass-pill rounded-full border px-3.5 py-1.5 text-xs font-medium text-foreground">
+            <span className="siga-pill rounded-full border px-3.5 py-1.5 text-xs font-medium text-foreground">
               Vigente: {data.activeSchoolYear.name}
             </span>
           )}
@@ -254,7 +254,7 @@ export function ControlEstudiosEstructuraView({
                 "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
                 tab === t.key
                   ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "siga-glass-pill text-muted-foreground hover:text-foreground"
+                  : "siga-pill text-muted-foreground hover:text-foreground"
               )}
             >
               <Icon className="size-3.5" />
@@ -267,7 +267,7 @@ export function ControlEstudiosEstructuraView({
       {/* TAB 1: PERIODOS Y MOMENTOS */}
       {tab === "periodos" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-7">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-7">
             <h2 className="text-base font-medium text-foreground">
               Momentos Pedagógicos ({data.activeSchoolYear?.name ?? "Sin período"})
             </h2>
@@ -276,7 +276,7 @@ export function ControlEstudiosEstructuraView({
             </p>
 
             {data.momentos.length === 0 ? (
-              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
                 No hay momentos configurados para el período actual.
               </div>
             ) : (
@@ -284,7 +284,7 @@ export function ControlEstudiosEstructuraView({
                 {data.momentos.map((m) => (
                   <div
                     key={m.id}
-                    className="siga-glass-inner flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between"
+                    className="siga-subsurface flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -350,7 +350,7 @@ export function ControlEstudiosEstructuraView({
           </div>
 
           <div className="space-y-5 lg:col-span-5">
-            <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+            <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
               <h2 className="text-base font-medium text-foreground">
                 Años Escolares
               </h2>
@@ -358,7 +358,7 @@ export function ControlEstudiosEstructuraView({
                 {data.schoolYears.map((sy) => (
                   <div
                     key={sy.id}
-                    className="siga-glass-inner flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs"
+                    className="siga-subsurface flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs"
                   >
                     <div>
                       <p className="font-medium text-foreground">{sy.name}</p>
@@ -401,28 +401,28 @@ export function ControlEstudiosEstructuraView({
                     placeholder="Código (ej. 2027-2028)"
                     value={syCode}
                     onChange={(e) => setSyCode(e.target.value)}
-                    className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none focus:border-primary"
+                    className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none focus:border-primary"
                   />
                   <input
                     required
                     placeholder="Nombre (Año Escolar...)"
                     value={syName}
                     onChange={(e) => setSyName(e.target.value)}
-                    className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none focus:border-primary"
+                    className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none focus:border-primary"
                   />
                   <input
                     required
                     type="date"
                     value={syStart}
                     onChange={(e) => setSyStart(e.target.value)}
-                    className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none focus:border-primary"
+                    className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none focus:border-primary"
                   />
                   <input
                     required
                     type="date"
                     value={syEnd}
                     onChange={(e) => setSyEnd(e.target.value)}
-                    className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none focus:border-primary"
+                    className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none focus:border-primary"
                   />
                 </div>
                 <button
@@ -446,7 +446,7 @@ export function ControlEstudiosEstructuraView({
       {/* TAB 2: SECCIONES */}
       {tab === "secciones" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
             <h2 className="text-base font-medium text-foreground">
               Nueva Sección
             </h2>
@@ -458,7 +458,7 @@ export function ControlEstudiosEstructuraView({
                 <select
                   value={secMencionId}
                   onChange={(e) => setSecMencionId(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   {data.menciones.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -475,7 +475,7 @@ export function ControlEstudiosEstructuraView({
                   <select
                     value={secYear}
                     onChange={(e) => setSecYear(Number(e.target.value))}
-                    className="siga-glass-inner h-9 w-full rounded-xl border px-2 text-xs outline-none"
+                    className="siga-subsurface h-9 w-full rounded-xl border px-2 text-xs outline-none"
                   >
                     {[1, 2, 3, 4, 5, 6].map((y) => (
                       <option key={y} value={y}>
@@ -493,7 +493,7 @@ export function ControlEstudiosEstructuraView({
                     maxLength={3}
                     value={secLetter}
                     onChange={(e) => setSecLetter(e.target.value.toUpperCase())}
-                    className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs uppercase outline-none"
+                    className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs uppercase outline-none"
                   />
                 </div>
                 <div>
@@ -507,7 +507,7 @@ export function ControlEstudiosEstructuraView({
                     max={80}
                     value={secCapacity}
                     onChange={(e) => setSecCapacity(Number(e.target.value))}
-                    className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                    className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                   />
                 </div>
               </div>
@@ -522,7 +522,7 @@ export function ControlEstudiosEstructuraView({
             </form>
           </div>
 
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
             <h2 className="text-base font-medium text-foreground">
               Secciones Activas ({data.sections.length})
             </h2>
@@ -530,7 +530,7 @@ export function ControlEstudiosEstructuraView({
               {data.sections.map((s) => (
                 <div
                   key={s.id}
-                  className="siga-glass-inner flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs"
+                  className="siga-subsurface flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs"
                 >
                   <div>
                     <p className="font-medium text-foreground">
@@ -551,7 +551,7 @@ export function ControlEstudiosEstructuraView({
       {/* TAB 3: CARGA DOCENTE */}
       {tab === "carga" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
             <h2 className="text-base font-medium text-foreground">
               Asignar Cátedra Docente
             </h2>
@@ -563,7 +563,7 @@ export function ControlEstudiosEstructuraView({
                 <select
                   value={assignSectionId}
                   onChange={(e) => setAssignSectionId(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   {data.sections.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -579,7 +579,7 @@ export function ControlEstudiosEstructuraView({
                 <select
                   value={assignSubjectId}
                   onChange={(e) => setAssignSubjectId(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   {availableSubjects.map((cs) => (
                     <option key={cs.id} value={cs.id}>
@@ -595,7 +595,7 @@ export function ControlEstudiosEstructuraView({
                 <select
                   value={assignTeacherId}
                   onChange={(e) => setAssignTeacherId(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   {data.teachers.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -619,12 +619,12 @@ export function ControlEstudiosEstructuraView({
             </form>
           </div>
 
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
             <h2 className="text-base font-medium text-foreground">
               Carga Horaria Activa
             </h2>
             {data.assignments.length === 0 ? (
-              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
                 No hay cátedras asignadas en este período.
               </div>
             ) : (

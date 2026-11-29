@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -113,7 +113,7 @@ export function SubjectMomentsWorkspace({
 
   if (accessTier === "provisional_cedula") {
     return (
-      <Alert className="siga-glass-inner rounded-2xl border-amber-500/40 bg-amber-500/10">
+      <Alert className="siga-subsurface rounded-2xl border-amber-500/40 bg-amber-500/10">
         <AlertCircle
           className="text-amber-600 dark:text-amber-300"
           aria-hidden="true"
@@ -132,7 +132,7 @@ export function SubjectMomentsWorkspace({
 
   if (moments.length === 0) {
     return (
-      <Empty className="siga-glass-inner rounded-2xl border border-dashed py-6">
+      <Empty className="siga-subsurface rounded-2xl border border-dashed py-6">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <CalendarClock aria-hidden="true" />
@@ -152,7 +152,7 @@ export function SubjectMomentsWorkspace({
   return (
     <Tabs defaultValue={defaultTab} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <TabsList className="siga-glass-inner h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border p-1 sm:w-fit">
+        <TabsList className="siga-subsurface h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border p-1 sm:w-fit">
           {moments.map((m) => (
             <TabsTrigger
               key={m.momentoId}
@@ -192,7 +192,7 @@ export function SubjectMomentsWorkspace({
           value={`m-${mom.momentNumber}`}
           className="space-y-4"
         >
-          <div className="siga-glass-inner space-y-4 rounded-2xl border p-4 sm:p-5">
+          <div className="siga-subsurface space-y-4 rounded-2xl border p-4 sm:p-5">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -337,7 +337,7 @@ export function SubjectMomentsWorkspace({
       ))}
 
       <TabsContent value="anual" className="space-y-4">
-        <div className="siga-glass-inner space-y-3 rounded-2xl border p-4 sm:p-5">
+        <div className="siga-subsurface space-y-3 rounded-2xl border p-4 sm:p-5">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
               Comparativa de los 3 Momentos Pedagógicos

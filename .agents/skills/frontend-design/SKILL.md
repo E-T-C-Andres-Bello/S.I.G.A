@@ -1,71 +1,128 @@
 ---
 name: frontend-design
-description: Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.
-license: Complete terms in LICENSE.txt
+description: >-
+  Sistema de Diseño oficial ligero de la aplicación S.I.G.A. (E.T.C. "Andrés Bello"), inspirado en la arquitectura visual sólida, táctil y calmada de Fernly. Úsala SIEMPRE al diseñar, crear, refactorizar o revisar interfaces del área autenticada (src/app/(dashboard)/ y vistas de módulos). Define el motor cromático dinámico color-mix() con Cobalto #1c47c4 por defecto, las 3 superficies tonales sólidas sin Glassmorphism, la tipografía Plus Jakarta Sans, las primitivas Bento y las microinteracciones ligeras con motion/react.
 ---
 
-# Frontend Design
+# Sistema de Diseño Ligero — Aplicación S.I.G.A.
 
-Approach this as the design lead at a design studio known for giving every client a distinct visual identity that is not mistaken for anyone else's. This client has already rejected proposals that felt cliché or templated, and is paying for a distinctive point of view: make deliberate, opinionated choices about palette, typography, and layout that are specific to this brief, and take aesthetic risk if justified.
+Esta guía define el lenguaje visual obligatorio para toda la **aplicación autenticada de S.I.G.A.** (`src/app/(dashboard)/` y sus vistas en `src/components/` y `src/features/`).
 
-## Ground your designs in the subject matter
+> **Límites de aislamiento:** La **Landing Page** (`src/app/(landing)/`, `src/components/landing/`) y el **Aula Virtual** (`src/app/(dashboard)/aula-virtual/**`, `src/components/aula-virtual/**`) conservan su propia identidad visual independiente. Todas las reglas de este documento se encapsulan dentro de `.siga-app-shell` para no interferir jamás con la Landing ni con el Aula Virtual.
 
-If the brief does not identify what the product or subject matter is, identify it yourself before designing, and confirm with the client. You can come up with one concrete subject, the design's audience, and the design's primary job, as a proposal. If there's any information in your memory about the client's preferences or context about what they're building, use that as a hint. The subject's industry, subject matter, materials, and vernacular are where distinctive visual choices come from — a design for a toy for girls aged 8–11 will be very aesthetically different from a dashboard for financial analysts. Build with the brief's real content and subject matter throughout.
+---
 
-## Design principles
+## 1. Principios de Ligereza y Rendimiento (No Negociables)
 
-For web designs, the hero is the first thing viewers will see. Open with the most characteristic thing in the subject's world, in the form that is most appropriate: a headline, an image, an animation, a live demo, an interactive moment, or other treatments. Be deliberate with your choice: a big number with a small label, supporting stats, and a gradient accent is the default treatment, so only use it if that's truly the best option.
+1. **Cero Glassmorphism en la aplicación:** Prohibido usar `backdrop-filter: blur(...)`, `siga-glass-*`, fondos con múltiples gradientes radiales apilados o bordes SVG animados en tarjetas, barras o paneles del dashboard. La profundidad visual se logra mediante **3 planos sólidos tonales** y sombras ligeras.
+2. **Cero bucles `requestAnimationFrame` infinitos en reposo:** Prohibido animar gráficos u ondas en bucle continuo mientras el usuario no interactúa. Todas las animaciones de entrada y transición son finitas y respetan `MotionConfig reducedMotion="user"`.
+3. **Interfaz 100 % humana:** Prohibido mostrar al usuario nombres de tablas, columnas, archivos `.sql`/`.tsx`, rutas crudas (`/verificar`), RPCs o jerga de infraestructura (`Supabase`, `RLS`, `HMAC`, `PostgREST`). Copy en español institucional claro, voz activa y sin relleno.
+4. **Cero pérdida de datos o indicadores reales:** Ninguna simplificación visual puede ocultar métricas, filtros, acciones, PDFs, QR o flujos de IA existentes. Si no hay datos reales, mostrar estado vacío honesto o `—`.
 
-Typography carries the personality of the page. You don't need a different typeface for display or headline text and body content: use one family or two, and if two, make them clearly distinct.
+---
 
-Choose your typefaces deliberately, not the default families you would reach for on any other project, and set a clear type scale following the default guidance of The Elements of Typographic Style with intentional weights, widths, and spacing. When type is used as a headline or visual element, use the type treatment itself as an active part of the design, not a neutral delivery vehicle for the content.
+## 2. Sistema de 3 Superficies Sólidas y Motor Cromático Dinámico (`color-mix()`)
 
-Default to line lengths of less than 80 characters. Serif typefaces can have slightly longer line lengths; give serif body text slightly more line-height than a sans-serif.
+Toda la paleta de la aplicación deriva de **una única variable CSS `--siga-accent`** (predeterminada `#1c47c4`, **Cobalto Andrés Bello**), permitiendo al usuario elegir cualquiera de los presets institucionales o **cualquier color personalizado en formato hex (`#RRGGBB`)** con adaptación automática a modo claro y modo oscuro:
 
-Avoid these default typographic treatments; they are the commonest tells of a generated page:
-- Accenting just a single word or phrase in a headline, like putting one word in italic/bold or a different color.
-- Using all caps for labels.
-- Adding unnecessary typographic labels above content.
+```css
+/* Escala tonal generada dinámicamente desde --siga-accent */
+--fy-950: color-mix(in srgb, var(--siga-accent) 46%, #000);
+--fy-800: color-mix(in srgb, var(--siga-accent) 76%, #000);
+--fy-700: var(--siga-accent);
+--fy-600: color-mix(in oklab, var(--siga-accent) 86%, #fff);
+--fy-400: color-mix(in oklab, var(--siga-accent) 60%, #fff);
+--fy-100: color-mix(in oklab, var(--siga-accent) 13%, #fff);
+```
 
-Visual structure is information. Structural devices like outlines, borders, numbering, eyebrows, dividers, labels, etc., encode useful information about the content rather than decorate it. Many generic designs use numbered markers (01 / 02 / 03), but that's only appropriate if the content actually is a sequence — like a stepped process or a timeline. Before adding numbered markers, check the content really is a sequence.
+### Jerarquía de 3 Planos Tonales (dentro de `.siga-app-shell`)
 
-Use non-user-triggered motion sparingly and deliberately, only to draw attention. A single orchestrated moment — one page-load sequence or one reveal — lands better than scattered effects; fade-and-slide-up entrances on each section and hover transitions on every card are the generic default and read as AI-generated. Motion that answers a person's action (opening, expanding, confirming) is welcome when it shows what changed.
+| Nivel | Token | Radio | Uso |
+| :--- | :--- | :--- | :--- |
+| **Nivel 0 — Marco exterior** | `--background` (tinte sutil 4–5 % del acento sobre neutro frío `#eaecee` / `#090b0f`) | — | Lienzo exterior del viewport |
+| **Nivel 1 — Contenedores estructurales** | `--muted` (`#f5f6f8` claro / `#10141b` oscuro) | `rounded-[26px]` | Sidebar, barra superior, lienzo principal `<main>`, sub-bandejas internas (`rounded-[14px]`) |
+| **Nivel 2 — Tarjetas elevadas** | `--card` (`#fdfdfe` claro / `#161c26` oscuro) | `rounded-[20px]` | Tarjetas KPI, gráficas, listas, formularios, popovers (`shadow-[var(--fy-shadow)]`) |
+| **Énfasis Hero / Swirl** | `.siga-hero` y `.siga-swirl` | `rounded-[20px]` | Primera tarjeta KPI destacada, tarjeta de acceso rápido al Aula Virtual o widgets de pulso |
 
-Consider written content carefully. Often a design brief may not contain real content, and it's up to you to come up with copy and placeholder content. Copy can make a design feel as templated as the design itself. See the below section on writing for more guidance.
+### Presets Institucionales (y Soporte Hex Libre)
 
-## Process: plan, review against the brief, build, critique
+| Preset | Hex | Referencia |
+| :--- | :--- | :--- |
+| **Cobalto Andrés Bello** *(defecto)* | `#1c47c4` | Azul institucional oficial |
+| **Laurel Bellista** | `#1d7347` | Verde laurel del escudo / referencia Fernly |
+| **Esmeralda Orinoco** | `#0f766e` | Verde fluvial de Guayana |
+| **Ámbar Guayana** | `#b1491d` | Terracota / dorado cálido |
+| **Índigo Tecnológico** | `#4f46e5` | Mención Telemática |
+| **Carmesí Institucional** | `#be123c` | Acento editorial cálido |
+| **Personalizado** | Cualquier `#RRGGBB` | Elegido dinámicamente en Apariencia |
 
-For calibration, AI-generated design right now clusters around some traits:
-1. a warm cream background (near #F4F1EA) with a high-contrast serif display and a terracotta or warm-clay accent (often near #D97757 — Anthropic's own Claude-interaction accent, so on a user's brief it reads as a tell);
-2. a near-black background with a single bright acid-green or vermilion accent;
-3. a broadsheet-style layout with hairline rules, zero border-radius, and dense newspaper-like columns;
-4. the SaaS-card kit: content chopped into identical rounded cards, one border-radius on everything regardless of hierarchy, the same soft grey shadow (rgba(0,0,0,.1)) under each, and gradient washes as decoration;
-5. template chrome that appears whatever the subject: a tracked-out ALL-CAPS eyebrow label above every heading; meta strings joined with middle dots ('A · B · C'); labels built as 'WORD — fragment' with a spaced em dash; tinted near-black (#0B0B0B, #111) standing in for black; a monospace face for small data labels; a '→' appended to link and button text.
+### Colores Semánticos Fijos (independientes del acento)
 
-All traits are legitimate for some briefs, but they are defaults rather than choices, and they appear regardless of subject. Where the brief pins down a visual direction, follow it exactly — the brief's own words always win, including when it asks for one of these looks. Where it leaves an axis free, don't spend that freedom on one of these defaults. As with a hired human designer, there's often a careful balance between doing what you're good at and taking each project as a chance to experiment and learn.
+- **Éxito / Aprobado / Completado:** `--fy-text` sobre `--fy-soft` (o esmeralda `#15803d` / `#4ade80` en datos binarios de aprobación).
+- **Alerta / En curso:** `--fy-amber` sobre `--fy-amber-bg` (`#b06d0a` / `#fdf3e2` claro; `#f0b45a` / `rgb(240 180 90 / .12)` oscuro).
+- **Riesgo / Pendiente urgente / Destructivo:** `--fy-rose` sobre `--fy-rose-bg` (`#c23b3b` / `#fdeceb` claro; `#f39191` / `rgb(243 145 145 / .12)` oscuro).
 
-Work in two passes. First, brainstorm a short design plan based on the client's design brief: create a compact token system with color, type, layout, and principles.
-- Color: describe the core base palette as 4–6 named hex values.
-- Type: the typefaces and their roles.
-- Layout: a layout concept, using one-sentence prose descriptions and ASCII wireframes to ideate and compare. Include alignment guidance; should the content be left aligned, center aligned, justified?
-- Principles: the high-level guidance for what makes this page unique.
+---
 
-Then review that plan against the brief before building: if any part of it reads like the generic default you would produce for any similar page (work through a similar prompt to see if you arrive somewhere similar) rather than a choice made for this specific brief — revise that part, say what you changed and why. Only after you've confirmed the relative uniqueness of your design plan should you start to write the code, following the revised plan.
+## 3. Tipografía y Escala
 
-When writing the code, be careful of structuring your CSS selector specificities. It's easy to generate CSS classes that cancel each other out (especially with a type-based selector like .section and an element-based selector like .cta). This can happen often with padding/margin between sections.
+- **Familia principal en `.siga-app-shell`:** `Plus Jakarta Sans` (`var(--font-jakarta)`), `15px` base, `line-height: 1.45`, `font-variant-numeric: tabular-nums` en toda cifra, nota, porcentaje y fecha.
+- **Título de vista (`RiseTitle` / `AppViewHead`):** `30px` móvil → `34px` tablet → `38px` escritorio (`font-semibold leading-[1.1] tracking-[-0.035em]`).
+- **Subtítulo de vista:** `15px`, `text-muted-foreground`, conciso en una sola línea cuando sea posible.
+- **Título de tarjeta (`AppCardTitle`):** `18px`, `font-medium tracking-[-0.02em]`.
+- **Cifras KPI (`AppStatCard`):** `40px` móvil → `48px` escritorio (`font-semibold leading-none tracking-[-0.04em] tabular-nums`).
+- **Evitar:** etiquetas en MAYÚSCULAS excesivas sobre cada bloque, palabras en cursiva decorativa artificial dentro de encabezados o fuentes condensadas dentro del dashboard.
 
-## Restraint and self-critique
+---
 
-Spend your boldness in one place. Let one element be the memorable thing, keep everything around it quiet and disciplined, and cut any decoration that does not serve the brief. Build to a quality floor without announcing it: responsive down to mobile, visible keyboard focus, reduced motion respected, visually accessible, harmonious color palettes. Critique your own work as you build, taking screenshots to review if your environment supports it — a picture is worth 1000 tokens. Consider Chanel's advice: before leaving the house, take a look in the mirror and remove one accessory. Human creatives have memory and always try to do something new, so if you have a space to quickly jot down notes about what you've tried, it can help you in future passes.
+## 4. Arquitectura del Shell y Navegación Dual (`Sidebar` ↔ `Dock Inferior`)
 
-## More on writing in design
+El usuario puede alternar libremente y con animación fluida (`AnimatePresence` + `layout` spring) entre dos modos de navegación en escritorio (en móvil/tablet `<1024px` siempre se utiliza el Dock inferior flotante):
 
-Words appear in a design for one reason: to make it easier to understand and use. They are design content, not decoration. Bring the same intentionality and minimalism to copywriting that you would bring to spacing and color. Before writing anything, ask what the design needs to say, and how it can best be said to help the person navigate the experience.
+1. **Modo Barra Lateral (`sidebar`, defecto en escritorio):**
+   - Panel izquierdo fijo `w-[224px] xl:w-[252px] rounded-[26px] bg-muted`, sin curvas SVG ni tracking de puntero.
+   - Cabecera con escudo oficial + `S.I.G.A.` y rol.
+   - Grupos `Menú` y `General` con **riel indicador activo vertical** (`5px` × `40px`, `rounded-r-md`, `bg-[var(--fy-700)]`) animado con `useAnimate`.
+   - Tarjeta inferior `.siga-swirl` para salto directo al **Aula Virtual** (para roles autorizados).
+2. **Modo Dock Inferior (`dock`, opcional en escritorio y estándar en móvil):**
+   - Cápsula flotante centrada en la parte inferior (`rounded-full bg-card shadow-[var(--fy-pop)]`), con pastilla activa `.siga-primary` animada mediante `layoutId`.
+   - En escritorio muestra los accesos directos del rol + botón `Más` si exceden el cupo + acceso rápido al Aula Virtual; en móvil muestra 3 accesos principales + hoja flotante `Más`.
+3. **Barra Superior (`header`, `rounded-[26px] bg-muted`):**
+   - Izquierda: buscador rápido de módulos y secciones (`rounded-full bg-card`, con navegación instantánea y cierre con `Escape`).
+   - Derecha: botones circulares `bg-card` para alternar `Sidebar ↔ Dock` (escritorio), Tema Claro/Oscuro animado, Campana de Avisos con bandeja flotante `.siga-pop` y píldora de Perfil.
 
-Write from the end user's perspective. Name things by what users will understand in simple language, not by how the system is built. A user manages notifications, not webhook config. Describe what something is or does in plain terms rather than selling it. Being specific and legible to new users is always better than being clever.
+---
 
-Use active voice as default. A CTA says exactly what happens when it is used: "Save changes," not "Submit." An action keeps the same name through the whole flow, so the button that says "Publish" produces a toast that says "Published." The vocabulary of an interface is the signposting for someone navigating the product. Cohesion and consistency are how people learn their way around.
+## 5. Catálogo de Primitivas Obligatorias (`src/components/dashboard/AppPrimitives.tsx`)
 
-Treat failure and emptiness as moments for direction, not mood. Explain what went wrong and how to fix it, in the interface's voice rather than a person's. Errors don't apologize, and they are never vague about what happened. An empty screen is an invitation to act.
+Antes de crear UI nueva en cualquier módulo de `(dashboard)`, reutiliza estas primitivas:
 
-Keep the tone conversational: plain verbs, sentence case, no filler, with tone matched to the brand and the audience. Let each written element do exactly one job.
+| Primitiva | Propósito |
+| :--- | :--- |
+| `AppViewHead` + `RiseTitle` | Cabecera de toda pantalla con título animado por carácter, subtítulo y acciones derechas |
+| `AppMagneticButton` | Botones primarios (`.siga-primary`, `rounded-full`) y secundarios (`.siga-ghost`) con atracción magnética sutil en mouse |
+| `AppCard` / `AppCardTitle` | Tarjeta elevada sólida (`rounded-[20px] bg-card p-[18px] sm:p-5 shadow-[var(--fy-shadow)]`) con entrada animada opcional |
+| `AppStatCard` | Tarjeta KPI con variante `hero` (`.siga-hero` en la 1.ª tarjeta), botón circular `ArrowUpRight` que rota 45° en hover, `CountUp` y píldora de tendencia |
+| `AppSegmented` | Selector de pestañas o filtros en cápsula (`rounded-full bg-card`) con píldora activa animada (`layoutId`) |
+| `AppPillBarsChart` | Gráfico de barras verticales redondeadas con tramado diagonal `.siga-hatch` para pendientes y tooltip flotante `.siga-stem` |
+| `AppProgressGauge` | Medidor semicircular SVG de avance (completado, en curso, pendiente tramado) con porcentaje `CountUp` central |
+| `AppSwirlCard` | Tarjeta oscura atmosférica con anillos concéntricos CSS puros (cero canvas) para widgets de destaque o accesos directos |
+| `AppChip` | Botón píldora compacto (`h-9 rounded-full`) para acciones secundarias dentro de tarjetas |
+| `AppRadios` / `AppSwitch` | Controles accesibles (`radiogroup` / `switch`) para vistas de Configuración y Preferencias |
+
+---
+
+## 6. Reglas de Movimiento y Accesibilidad
+
+- **Curvas oficiales:** `E_OUT = [0.22, 1, 0.36, 1]`, `E_P4 = [0.16, 1, 0.3, 1]`, `E_IN = [0.4, 0, 1, 1]`, `E_INOUT = [0.65, 0, 0.35, 1]`, y springs sin rebote excesivo (`{ type: "spring", bounce: 0, duration: 0.45 }`).
+- **Accesibilidad obligatoria:** Envolver en `<MotionConfig reducedMotion="user">`, foco visible `.siga-focus` / `.siga-focus-in` en todo control interactivo, contraste AA sobre superficies claras/oscuras con cualquier acento, y soporte completo de teclado (`Tab`, `Escape`, flechas en tabs/radiogroups).
+
+---
+
+## 7. Checklist Rápido de Revisión UI
+
+- [ ] ¿Cero clases `siga-glass-*` o `backdrop-blur` en tarjetas del dashboard?
+- [ ] ¿Todos los colores de marca responden dinámicamente a `--siga-accent` sin hex fijos azules/verdes innecesarios?
+- [ ] ¿Se conserva toda la data real, filtros, acciones, PDFs, QR e IA del módulo?
+- [ ] ¿Funciona impecable tanto con **Barra lateral** como con **Dock inferior** en escritorio y móvil, en modo claro y oscuro?
+- [ ] ¿Copy 100 % natural en español sin rutas crudas ni nombres técnicos?

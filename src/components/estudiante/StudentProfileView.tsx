@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -19,14 +19,14 @@ import {
   Mail,
   Moon,
   Palette,
+  PanelBottom,
+  PanelLeft,
   Phone,
   QrCode,
   RotateCcw,
   Save,
   Shield,
   ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -36,11 +36,15 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
-  COLOR_PALETTES,
-  GLASS_PRESETS,
-  useGlassTheme,
-  type ColorPaletteId,
-} from "@/components/dashboard/GlassThemeContext";
+  ACCENT_PRESETS,
+  useAccentTheme,
+  type AppThemeMode,
+  type NavLayoutMode,
+} from "@/components/dashboard/AccentThemeContext";
+import {
+  AppRadios,
+  AppViewHead,
+} from "@/components/dashboard/AppPrimitives";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,8 +84,6 @@ export interface StudentProfileViewProps {
   data: StudentProfilePageData;
   initialSection?: StudentProfileTab;
 }
-
-const SIDEBAR_STORAGE_KEY = "siga-sidebar-expanded-v1";
 
 const ENROLLMENT_STATUS_LABELS: Record<string, string> = {
   pre_enrolled: "Preinscrito",
@@ -134,13 +136,16 @@ export function StudentProfileView({
 }: StudentProfileViewProps) {
   const router = useRouter();
   const {
-    settings,
-    applyPreset,
-    setOpacityPct,
-    setBlurPx,
-    setPalette,
+    accent,
+    setAccent,
+    theme,
+    setTheme,
+    navLayout,
+    setNavLayout,
+    weekStart,
+    setWeekStart,
     resetDefaults,
-  } = useGlassTheme();
+  } = useAccentTheme();
 
   const isVerified = data.accessTier === "verified_workspace";
   const fullName = `${data.firstName} ${data.lastName}`.trim();
@@ -210,35 +215,9 @@ export function StudentProfileView({
   const sessionsLockRef = React.useRef(false);
   const [signingOutOthers, setSigningOutOthers] = React.useState(false);
 
-  // Estado de Preferencias de interfaz
-  const [isDark, setIsDark] = React.useState(false);
-  const [sidebarExpandedPref, setSidebarExpandedPref] = React.useState(false);
-
   React.useEffect(() => {
     setAvatarUrl(data.avatarWebpUrl);
   }, [data.avatarWebpUrl]);
-
-  React.useEffect(() => {
-    const syncPrefs = () => {
-      setIsDark(document.documentElement.classList.contains("dark"));
-      try {
-        setSidebarExpandedPref(
-          window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true"
-        );
-      } catch {
-        // Ignorar si el almacenamiento local está restringido.
-      }
-    };
-    syncPrefs();
-    const obs = new MutationObserver(() => {
-      setIsDark(document.documentElement.classList.contains("dark"));
-    });
-    obs.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-    return () => obs.disconnect();
-  }, []);
 
   React.useEffect(() => {
     if (!isVerified) {
@@ -553,42 +532,39 @@ export function StudentProfileView({
     }
   };
 
-  // Preferencias visuales
-  const handleSetTheme = (mode: "light" | "dark") => {
-    const nextDark = mode === "dark";
-    document.documentElement.classList.toggle("dark", nextDark);
-    setIsDark(nextDark);
-    try {
-      window.localStorage.setItem("siga-theme", mode);
-    } catch {
-      // Ignorar si el almacenamiento local está restringido.
-    }
+  // Preferencias visuales dinámicas (sin Glassmorphism)
+  const handleSetTheme = (mode: AppThemeMode) => {
+    setTheme(mode);
     toast.success(
-      nextDark ? "Tema oscuro activado." : "Tema claro activado."
+      mode === "dark" ? "Tema oscuro activado." : "Tema claro activado."
     );
   };
 
-  const handleSelectPalette = (paletteId: ColorPaletteId, label: string) => {
-    setPalette(paletteId);
-    toast.success(`Paleta «${label}» aplicada en todo el portal.`);
+  const handleSelectAccent = (hex: string) => {
+    setAccent(hex);
+    const preset = ACCENT_PRESETS.find(
+      (p) => p.hex.toLowerCase() === hex.toLowerCase()
+    );
+    toast.success(
+      preset
+        ? `Acento «${preset.label}» aplicado en toda la aplicación.`
+        : `Color personalizado ${hex.toUpperCase()} aplicado en toda la aplicación.`
+    );
+  };
+
+  const handleSelectNavLayout = (next: NavLayoutMode) => {
+    setNavLayout(next);
+    toast.success(
+      next === "dock"
+        ? "Navegación cambiada a Dock inferior."
+        : "Navegación cambiada a Barra lateral."
+    );
   };
 
   const handleResetVisualDefaults = () => {
     resetDefaults();
-    toast.success("Apariencia restablecida a Cobalto Andrés Bello y Glass.");
-  };
-
-  const handleToggleSidebarPref = (expanded: boolean) => {
-    setSidebarExpandedPref(expanded);
-    try {
-      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(expanded));
-    } catch {
-      // Ignorar si el almacenamiento local está restringido.
-    }
     toast.success(
-      expanded
-        ? "La barra lateral se abrirá expandida por defecto."
-        : "La barra lateral se mantendrá compacta por defecto."
+      "Apariencia restablecida a Cobalto Andrés Bello y Barra lateral."
     );
   };
 
@@ -603,56 +579,50 @@ export function StudentProfileView({
     <Tabs
       value={activeTab}
       onValueChange={handleTabChange}
-      className="font-hero flex flex-col gap-5 pb-8"
+      className="flex flex-col gap-5 pb-8"
     >
-      {/* Cabecera y selector de pestañas */}
-      <header className="flex flex-col justify-between gap-3.5 xl:flex-row xl:items-end">
-        <div className="min-w-0">
-          <h1 className="text-[1.75rem] leading-tight font-normal tracking-[-0.03em] text-foreground sm:text-[2.1rem]">
-            Mi Perfil y Configuración
-          </h1>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-            Administra tu fotografía institucional, datos de contacto, seguridad
-            de acceso y apariencia del portal.
-          </p>
-        </div>
-
-        <TabsList className="siga-glass-surface grid w-full shrink-0 grid-cols-2 gap-1 rounded-2xl border p-1 group-data-[orientation=horizontal]/tabs:h-auto sm:inline-flex sm:w-fit sm:flex-nowrap">
+      {/* Cabecera estilo Fernly */}
+      <AppViewHead
+        id="siga-h-perfil"
+        title="Mi Perfil y Configuración"
+        sub="Administra tu fotografía institucional, datos de contacto, seguridad de acceso y apariencia dinámica."
+      >
+        <TabsList className="siga-surface grid w-full shrink-0 grid-cols-2 gap-1 rounded-full p-1.5 group-data-[orientation=horizontal]/tabs:h-auto sm:inline-flex sm:w-fit sm:flex-nowrap">
           <TabsTrigger
             value="identidad"
-            className="h-auto flex-none cursor-pointer rounded-xl px-3 py-2 text-xs font-medium"
+            className="h-9 flex-none cursor-pointer rounded-full px-3.5 text-xs font-medium"
           >
             <User data-icon="inline-start" aria-hidden="true" />
             Identidad y Foto
           </TabsTrigger>
           <TabsTrigger
             value="contacto"
-            className="h-auto flex-none cursor-pointer rounded-xl px-3 py-2 text-xs font-medium"
+            className="h-9 flex-none cursor-pointer rounded-full px-3.5 text-xs font-medium"
           >
             <Phone data-icon="inline-start" aria-hidden="true" />
-            Contacto y Emergencia
+            Contacto
           </TabsTrigger>
           <TabsTrigger
             value="seguridad"
-            className="h-auto flex-none cursor-pointer rounded-xl px-3 py-2 text-xs font-medium"
+            className="h-9 flex-none cursor-pointer rounded-full px-3.5 text-xs font-medium"
           >
             <Shield data-icon="inline-start" aria-hidden="true" />
             Seguridad
           </TabsTrigger>
           <TabsTrigger
             value="preferencias"
-            className="h-auto flex-none cursor-pointer rounded-xl px-3 py-2 text-xs font-medium"
+            className="h-9 flex-none cursor-pointer rounded-full px-3.5 text-xs font-medium"
           >
             <Palette data-icon="inline-start" aria-hidden="true" />
-            Preferencias
+            Apariencia
           </TabsTrigger>
         </TabsList>
-      </header>
+      </AppViewHead>
 
       {/* Hero resumen de identidad estudiantil */}
       <section
         aria-label="Resumen de identidad del estudiante"
-        className="siga-glass-hero relative overflow-hidden rounded-[28px] border p-5 text-white shadow-lg sm:p-6"
+        className="siga-hero relative overflow-hidden rounded-[20px] border p-5 text-white shadow-lg sm:p-6"
       >
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
           <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
@@ -754,7 +724,7 @@ export function StudentProfileView({
           {/* Bloque Fotografía de perfil y carnet */}
           <section
             aria-label="Fotografía de perfil y Carnet Digital"
-            className="siga-glass-surface flex flex-col justify-between gap-5 rounded-[28px] border p-5 sm:p-6 lg:col-span-5"
+            className="siga-surface flex flex-col justify-between gap-5 rounded-[20px] border p-5 sm:p-6 lg:col-span-5"
           >
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-3">
@@ -767,12 +737,12 @@ export function StudentProfileView({
                     Carnet Digital QR.
                   </p>
                 </div>
-                <span className="siga-glass-inner flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-sky-300">
+                <span className="siga-subsurface flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-sky-300">
                   <Camera className="size-4" aria-hidden="true" />
                 </span>
               </div>
 
-              <div className="siga-glass-inner flex flex-col items-center gap-4 rounded-2xl border p-5 text-center">
+              <div className="siga-subsurface flex flex-col items-center gap-4 rounded-2xl border p-5 text-center">
                 <div className="relative flex size-32 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary/25 bg-gradient-to-br from-[#1c47c4] to-[#0b1d59] shadow-sm">
                   {avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -787,7 +757,7 @@ export function StudentProfileView({
                     </span>
                   )}
                   {avatarBusy ? (
-                    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px]">
+                    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/55">
                       <Loader2
                         className="size-6 animate-spin text-white"
                         aria-hidden="true"
@@ -873,7 +843,7 @@ export function StudentProfileView({
           {/* Bloque Datos oficiales en solo lectura */}
           <section
             aria-label="Ficha de identidad oficial del estudiante"
-            className="siga-glass-surface flex flex-col justify-between gap-5 rounded-[28px] border p-5 sm:p-6 lg:col-span-7"
+            className="siga-surface flex flex-col justify-between gap-5 rounded-[20px] border p-5 sm:p-6 lg:col-span-7"
           >
             <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -893,13 +863,13 @@ export function StudentProfileView({
               </div>
 
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <dt className="text-[11px] text-muted-foreground">Nombres</dt>
                   <dd className="mt-1 text-sm font-semibold text-foreground">
                     {data.firstName}
                   </dd>
                 </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <dt className="text-[11px] text-muted-foreground">
                     Apellidos
                   </dt>
@@ -907,7 +877,7 @@ export function StudentProfileView({
                     {data.lastName}
                   </dd>
                 </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <dt className="text-[11px] text-muted-foreground">
                     Cédula de identidad
                   </dt>
@@ -915,7 +885,7 @@ export function StudentProfileView({
                     {formattedCedula}
                   </dd>
                 </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <dt className="text-[11px] text-muted-foreground">
                     Correo institucional
                   </dt>
@@ -923,7 +893,7 @@ export function StudentProfileView({
                     {data.institutionalEmail ?? "Pendiente de activación"}
                   </dd>
                 </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <dt className="text-[11px] text-muted-foreground">
                     Especialidad y mención
                   </dt>
@@ -933,7 +903,7 @@ export function StudentProfileView({
                       : "Sin matrícula activa"}
                   </dd>
                 </div>
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <dt className="text-[11px] text-muted-foreground">
                     Año, sección y período
                   </dt>
@@ -970,7 +940,7 @@ export function StudentProfileView({
               </p>
 
               {data.recentAuditEntries.length > 0 ? (
-                <div className="siga-glass-inner rounded-2xl border p-3.5">
+                <div className="siga-subsurface rounded-2xl border p-3.5">
                   <p className="text-[11px] font-semibold text-foreground">
                     Últimos cambios registrados en tu perfil
                   </p>
@@ -1008,7 +978,7 @@ export function StudentProfileView({
       <TabsContent value="contacto" className="mt-0">
         <form
           onSubmit={handleSaveContact}
-          className="siga-glass-surface space-y-6 rounded-[28px] border p-5 sm:p-6"
+          className="siga-surface space-y-6 rounded-[20px] border p-5 sm:p-6"
         >
           <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
             <div>
@@ -1035,7 +1005,7 @@ export function StudentProfileView({
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Contacto personal */}
-            <div className="siga-glass-inner space-y-4 rounded-2xl border p-4.5">
+            <div className="siga-subsurface space-y-4 rounded-2xl border p-4.5">
               <div className="flex items-center gap-2">
                 <Mail className="size-4 text-primary dark:text-sky-300" aria-hidden="true" />
                 <h4 className="text-sm font-semibold text-foreground">
@@ -1084,7 +1054,7 @@ export function StudentProfileView({
             </div>
 
             {/* Contacto de emergencia */}
-            <div className="siga-glass-inner space-y-4 rounded-2xl border p-4.5">
+            <div className="siga-subsurface space-y-4 rounded-2xl border p-4.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <UserCheck
@@ -1197,7 +1167,7 @@ export function StudentProfileView({
           <div className="flex flex-col gap-5 lg:col-span-7">
             <section
               aria-label="Estado de cuenta institucional Google Workspace"
-              className="siga-glass-surface space-y-4 rounded-[28px] border p-5 sm:p-6"
+              className="siga-surface space-y-4 rounded-[20px] border p-5 sm:p-6"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -1217,7 +1187,7 @@ export function StudentProfileView({
                 </Badge>
               </div>
 
-              <div className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center">
+              <div className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center">
                 <div className="space-y-1">
                   <p className="text-xs font-semibold text-foreground">
                     {data.institutionalEmail ??
@@ -1253,7 +1223,7 @@ export function StudentProfileView({
             {/* Cambio de contraseña */}
             <section
               aria-label="Cambio de contraseña"
-              className="siga-glass-surface space-y-4 rounded-[28px] border p-5 sm:p-6"
+              className="siga-surface space-y-4 rounded-[20px] border p-5 sm:p-6"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1265,7 +1235,7 @@ export function StudentProfileView({
                     correo institucional.
                   </p>
                 </div>
-                <span className="siga-glass-inner flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-sky-300">
+                <span className="siga-subsurface flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-sky-300">
                   <KeyRound className="size-4" aria-hidden="true" />
                 </span>
               </div>
@@ -1440,7 +1410,7 @@ export function StudentProfileView({
           <div className="flex flex-col gap-5 lg:col-span-5">
             <section
               aria-label="Llaves biométricas del dispositivo"
-              className="siga-glass-surface space-y-4 rounded-[28px] border p-5 sm:p-6"
+              className="siga-surface space-y-4 rounded-[20px] border p-5 sm:p-6"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1452,13 +1422,13 @@ export function StudentProfileView({
                     teléfono o computador.
                   </p>
                 </div>
-                <span className="siga-glass-inner flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-sky-300">
+                <span className="siga-subsurface flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary dark:text-sky-300">
                   <Fingerprint className="size-4" aria-hidden="true" />
                 </span>
               </div>
 
               {!isVerified ? (
-                <div className="siga-glass-inner rounded-2xl border border-dashed p-4 text-xs leading-relaxed text-muted-foreground">
+                <div className="siga-subsurface rounded-2xl border border-dashed p-4 text-xs leading-relaxed text-muted-foreground">
                   El registro de llaves biométricas se habilita al activar tu
                   cuenta institucional{" "}
                   <strong className="font-semibold text-foreground">
@@ -1474,7 +1444,7 @@ export function StudentProfileView({
               ) : (
                 <>
                   {passkeySupported ? (
-                    <div className="siga-glass-inner space-y-3 rounded-2xl border p-4">
+                    <div className="siga-subsurface space-y-3 rounded-2xl border p-4">
                       <div className="space-y-1.5">
                         <Label htmlFor="passkey-device-name" className="text-xs">
                           Nombre del dispositivo
@@ -1511,7 +1481,7 @@ export function StudentProfileView({
                       </Button>
                     </div>
                   ) : (
-                    <div className="siga-glass-inner rounded-2xl border p-3.5 text-xs leading-relaxed text-muted-foreground">
+                    <div className="siga-subsurface rounded-2xl border p-3.5 text-xs leading-relaxed text-muted-foreground">
                       Este navegador o dispositivo no reporta un lector
                       biométrico compatible en este momento.
                     </div>
@@ -1522,7 +1492,7 @@ export function StudentProfileView({
                       {passkeys.map((pk) => (
                         <li
                           key={pk.id}
-                          className="siga-glass-inner flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs"
+                          className="siga-subsurface flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs"
                         >
                           <div className="min-w-0">
                             <p className="truncate font-semibold text-foreground">
@@ -1565,7 +1535,7 @@ export function StudentProfileView({
             {/* Sesiones en otros dispositivos */}
             <section
               aria-label="Control de sesiones activas"
-              className="siga-glass-surface space-y-3.5 rounded-[28px] border p-5 sm:p-6"
+              className="siga-surface space-y-3.5 rounded-[20px] border p-5 sm:p-6"
             >
               <div>
                 <h3 className="text-base font-semibold tracking-[-0.02em] text-foreground">
@@ -1598,26 +1568,24 @@ export function StudentProfileView({
         </div>
       </TabsContent>
 
-      {/* ==================== PESTAÑA 4: PREFERENCIAS DE INTERFAZ ==================== */}
+      {/* ==================== PESTAÑA 4: APARIENCIA Y NAVEGACIÓN ==================== */}
       <TabsContent value="preferencias" className="mt-0 space-y-5">
-        {/* Galería de Paletas Cromáticas Predefinidas */}
         <section
-          aria-label="Paletas de color predefinidas"
-          className="siga-glass-surface space-y-5 rounded-[28px] border p-5 sm:p-6"
+          aria-label="Apariencia dinámica y navegación"
+          className="siga-surface space-y-7 rounded-[20px] p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <span className="siga-glass-inner flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary">
-                <Palette className="size-4" aria-hidden="true" />
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--fy-soft)] text-[var(--fy-text)]">
+                <Palette className="size-5" aria-hidden="true" />
               </span>
               <div>
-                <h3 className="text-base font-semibold tracking-[-0.02em] text-foreground">
-                  Paletas de color del portal
+                <h3 className="text-[20px] font-semibold tracking-[-0.02em] text-foreground">
+                  Apariencia y Navegación
                 </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Cambia la atmósfera, acentos, botones y reflejos de toda la
-                  aplicación con combinaciones diseñadas para modo claro y
-                  oscuro.
+                <p className="mt-0.5 text-[14px] text-muted-foreground">
+                  El tema, el color de acento dinámico y el estilo de navegación
+                  se adaptan al instante en toda la aplicación.
                 </p>
               </div>
             </div>
@@ -1627,274 +1595,101 @@ export function StudentProfileView({
               variant="ghost"
               size="sm"
               onClick={handleResetVisualDefaults}
-              className="rounded-xl text-xs"
+              className="cursor-pointer rounded-full px-4 text-xs"
             >
               <RotateCcw data-icon="inline-start" aria-hidden="true" />
-              Restablecer todo
+              Restablecer
             </Button>
           </div>
 
-          <div
-            role="radiogroup"
-            aria-label="Seleccionar paleta de color"
-            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            {COLOR_PALETTES.map((pal) => {
-              const isSelected = settings.palette === pal.id;
-              return (
-                <button
-                  key={pal.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  onClick={() => handleSelectPalette(pal.id, pal.label)}
-                  className={cn(
-                    "siga-glass-inner group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border p-3 text-left transition-all hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                    isSelected
-                      ? "border-primary/70 ring-2 ring-primary/35 shadow-md"
-                      : "hover:border-primary/40"
-                  )}
-                >
-                  {/* Mini vista previa atmosférica */}
-                  <div
-                    style={{ background: pal.previewGradient }}
-                    className="relative mb-3 flex h-16 w-full items-end justify-between overflow-hidden rounded-xl p-2.5 shadow-inner"
-                  >
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-6 -right-6 size-20 rounded-full bg-white/25 blur-xl"
-                    />
-                    <div className="flex items-center gap-1.5">
-                      {pal.swatches.map((hex) => (
-                        <span
-                          key={hex}
-                          style={{ backgroundColor: hex }}
-                          className="size-4 rounded-full border border-white/75 shadow-xs"
-                          aria-hidden="true"
-                        />
-                      ))}
-                    </div>
+          <AppRadios<AppThemeMode>
+            label="Tema de interfaz"
+            value={theme}
+            onChange={handleSetTheme}
+            options={[
+              { id: "light", label: "Claro", icon: Sun },
+              { id: "dark", label: "Oscuro", icon: Moon },
+            ]}
+          />
 
-                    {isSelected ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-slate-900 shadow-xs">
-                        <Check className="size-3" aria-hidden="true" />
-                        Activa
-                      </span>
-                    ) : null}
-                  </div>
+          <div className="space-y-4">
+            <AppRadios<string>
+              label="Color de acento institucional"
+              value={accent}
+              onChange={handleSelectAccent}
+              options={ACCENT_PRESETS.map((p) => ({
+                id: p.hex,
+                label: p.label,
+                hex: p.hex,
+              }))}
+            />
 
-                  <p className="text-xs font-semibold text-foreground">
-                    {pal.label}
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                    {pal.tagline}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Tema y Barra lateral */}
-          <section
-            aria-label="Tema visual y comportamiento de navegación"
-            className="siga-glass-surface space-y-5 rounded-[28px] border p-5 sm:p-6 lg:col-span-5"
-          >
-            <div>
-              <h3 className="text-base font-semibold tracking-[-0.02em] text-foreground">
-                Tema y navegación
-              </h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Ajusta el modo claro u oscuro y la barra lateral en este
-                navegador.
-              </p>
-            </div>
-
-            <div className="space-y-2.5">
-              <p className="text-xs font-medium text-foreground">
-                Modo de apariencia
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  aria-pressed={!isDark}
-                  onClick={() => handleSetTheme("light")}
-                  className={cn(
-                    "siga-glass-inner flex cursor-pointer flex-col items-center gap-2 rounded-2xl border p-4 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                    !isDark
-                      ? "border-primary/60 ring-2 ring-primary/35 text-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Sun className="size-5" aria-hidden="true" />
-                  <span>Tema Claro</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={isDark}
-                  onClick={() => handleSetTheme("dark")}
-                  className={cn(
-                    "siga-glass-inner flex cursor-pointer flex-col items-center gap-2 rounded-2xl border p-4 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                    isDark
-                      ? "border-primary/60 ring-2 ring-primary/35 text-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Moon className="size-5" aria-hidden="true" />
-                  <span>Tema Oscuro</span>
-                </button>
-              </div>
-            </div>
-
-            <Separator />
-
-            <div className="space-y-2.5">
-              <p className="text-xs font-medium text-foreground">
-                Barra lateral en escritorio
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  aria-pressed={!sidebarExpandedPref}
-                  onClick={() => handleToggleSidebarPref(false)}
-                  className={cn(
-                    "siga-glass-inner cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-medium transition-all",
-                    !sidebarExpandedPref
-                      ? "border-primary/60 ring-2 ring-primary/30 text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Compacta (íconos)
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={sidebarExpandedPref}
-                  onClick={() => handleToggleSidebarPref(true)}
-                  className={cn(
-                    "siga-glass-inner cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-medium transition-all",
-                    sidebarExpandedPref
-                      ? "border-primary/60 ring-2 ring-primary/30 text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Expandida (etiquetas)
-                </button>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Se aplicará la próxima vez que abras el portal en pantalla de
-                escritorio.
-              </p>
-            </div>
-          </section>
-
-          {/* Efecto Glassmorphism */}
-          <section
-            aria-label="Personalización de efecto cristal"
-            className="siga-glass-surface space-y-5 rounded-[28px] border p-5 sm:p-6 lg:col-span-7"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <span className="siga-glass-inner flex size-9 shrink-0 items-center justify-center rounded-xl border text-primary">
-                  <Sparkles className="size-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="text-base font-semibold tracking-[-0.02em] text-foreground">
-                    Efecto Cristal (Glassmorphism)
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Personaliza en tiempo real la transparencia y el desenfoque
-                    de las tarjetas del portal.
-                  </p>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleResetVisualDefaults}
-                className="rounded-xl text-xs"
+            {/* Selector dinámico de cualquier color hex */}
+            <div className="flex flex-wrap items-center gap-3 rounded-[16px] bg-muted p-3.5">
+              <label
+                htmlFor="siga-custom-accent-picker"
+                className="flex cursor-pointer items-center gap-3 text-[13.5px] font-medium text-foreground"
               >
-                <RotateCcw data-icon="inline-start" aria-hidden="true" />
-                Restablecer
-              </Button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 rounded-2xl bg-muted/60 p-1.5">
-              {(["solido", "glass", "cristal"] as const).map((presetKey) => {
-                const active = settings.preset === presetKey;
-                return (
-                  <button
-                    key={presetKey}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => applyPreset(presetKey)}
-                    className={cn(
-                      "cursor-pointer rounded-xl py-2 text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
-                      active
-                        ? "bg-primary text-primary-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {GLASS_PRESETS[presetKey].label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="siga-glass-inner space-y-4 rounded-2xl border p-4.5">
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <label
-                    htmlFor="profile-glass-opacity"
-                    className="flex items-center gap-1.5 font-medium text-foreground"
-                  >
-                    <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-                    Opacidad de tarjetas
-                  </label>
-                  <span className="font-semibold text-primary tabular-nums">
-                    {settings.opacityPct}%
+                <span
+                  className="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full shadow-[0_0_0_2px_var(--card),0_0_0_3.5px_var(--border)]"
+                  style={{ background: accent }}
+                >
+                  <input
+                    id="siga-custom-accent-picker"
+                    type="color"
+                    value={accent}
+                    onChange={(e) => setAccent(e.target.value)}
+                    aria-label="Elegir cualquier color personalizado de acento"
+                    className="absolute inset-0 size-full cursor-pointer opacity-0"
+                  />
+                </span>
+                <span>
+                  <span className="block font-semibold text-foreground">
+                    Color personalizado libre
                   </span>
-                </div>
-                <input
-                  id="profile-glass-opacity"
-                  type="range"
-                  min={16}
-                  max={92}
-                  step={2}
-                  value={settings.opacityPct}
-                  onChange={(e) => setOpacityPct(Number(e.target.value))}
-                  className="h-2 w-full cursor-pointer accent-primary"
-                />
-              </div>
-
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <label
-                    htmlFor="profile-glass-blur"
-                    className="font-medium text-foreground"
-                  >
-                    Desenfoque de fondo
-                  </label>
-                  <span className="font-semibold text-primary tabular-nums">
-                    {settings.blurPx} px
+                  <span className="block text-xs text-muted-foreground">
+                    Elige cualquier tono y toda la paleta se adaptará
+                    automáticamente.
                   </span>
-                </div>
-                <input
-                  id="profile-glass-blur"
-                  type="range"
-                  min={4}
-                  max={24}
-                  step={1}
-                  value={settings.blurPx}
-                  onChange={(e) => setBlurPx(Number(e.target.value))}
-                  className="h-2 w-full cursor-pointer accent-primary"
-                />
-              </div>
+                </span>
+              </label>
+
+              <span className="ml-auto rounded-full bg-card px-3 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-foreground shadow-[var(--fy-shadow)]">
+                {accent}
+              </span>
             </div>
-          </section>
-        </div>
+          </div>
+
+          <Separator />
+
+          <AppRadios<NavLayoutMode>
+            label="Estilo de navegación en escritorio"
+            value={navLayout}
+            onChange={handleSelectNavLayout}
+            options={[
+              { id: "sidebar", label: "Barra lateral", icon: PanelLeft },
+              { id: "dock", label: "Dock inferior", icon: PanelBottom },
+            ]}
+          />
+
+          <AppRadios<"0" | "1">
+            label="La semana en el calendario comienza en"
+            value={String(weekStart)}
+            onChange={(v) => {
+              const next = v === "0" ? 0 : 1;
+              setWeekStart(next);
+              toast.success(
+                next === 1
+                  ? "Los calendarios ahora inician en lunes."
+                  : "Los calendarios ahora inician en domingo."
+              );
+            }}
+            options={[
+              { id: "1", label: "Lunes" },
+              { id: "0", label: "Domingo" },
+            ]}
+          />
+        </section>
       </TabsContent>
     </Tabs>
   );

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
-import { CountUp } from "@/components/dashboard/SigaAnalyticsBento";
+import { CountUp } from "@/components/dashboard/AppPrimitives";
 import {
   Dialog,
   DialogContent,
@@ -224,7 +224,7 @@ export function OrientacionDashboardView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
       {/* Cabecera confidencial */}
-      <header className="siga-glass-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
+      <header className="siga-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
@@ -254,7 +254,7 @@ export function OrientacionDashboardView({
 
       {/* Indicadores */}
       <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] text-muted-foreground">
               Expedientes totales
@@ -265,7 +265,7 @@ export function OrientacionDashboardView({
           </div>
           <HeartHandshake className="size-5 text-primary" />
         </div>
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] text-muted-foreground">
               Casos activos / seguimiento
@@ -278,7 +278,7 @@ export function OrientacionDashboardView({
           </div>
           <ShieldCheck className="size-5 text-emerald-500" />
         </div>
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] text-muted-foreground">Riesgo alto</p>
             <p className="font-kpi-num mt-1 text-2xl font-light text-rose-500">
@@ -289,7 +289,7 @@ export function OrientacionDashboardView({
           </div>
           <AlertTriangle className="size-5 text-rose-500" />
         </div>
-        <div className="siga-glass-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
+        <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] text-muted-foreground">
               Derivaciones de aula
@@ -334,7 +334,7 @@ export function OrientacionDashboardView({
                   "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
                   tab === t.key
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "siga-glass-pill text-muted-foreground hover:text-foreground"
+                    : "siga-pill text-muted-foreground hover:text-foreground"
                 )}
               >
                 <Icon className="size-3.5" />
@@ -351,14 +351,14 @@ export function OrientacionDashboardView({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar estudiante o código..."
-            className="siga-glass-inner h-9 w-full rounded-full border pr-3 pl-8 text-xs outline-none"
+            className="siga-subsurface h-9 w-full rounded-full border pr-3 pl-8 text-xs outline-none"
           />
         </div>
       </div>
 
       {/* TAB 1: EXPEDIENTES */}
       {tab === "expedientes" && (
-        <div className="siga-glass-surface space-y-4 rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface space-y-4 rounded-[26px] border p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-medium text-foreground">
               Expedientes Confidenciales
@@ -373,7 +373,7 @@ export function OrientacionDashboardView({
                     "rounded-full px-3 py-1 text-xs font-medium transition",
                     riskFilter === lvl
                       ? "bg-primary text-primary-foreground"
-                      : "siga-glass-inner border text-muted-foreground hover:text-foreground"
+                      : "siga-subsurface border text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {lvl === "all" ? "Todos" : RISK_LEVEL_LABELS[lvl]}
@@ -383,7 +383,7 @@ export function OrientacionDashboardView({
           </div>
 
           {filteredRecords.length === 0 ? (
-            <div className="siga-glass-inner rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+            <div className="siga-subsurface rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
               No hay expedientes confidenciales registrados para este filtro.
             </div>
           ) : (
@@ -393,7 +393,7 @@ export function OrientacionDashboardView({
                   key={rec.id}
                   type="button"
                   onClick={() => handleOpenRecordDetail(rec)}
-                  className="siga-glass-inner flex flex-col gap-2 rounded-2xl border p-4 text-left transition hover:border-primary/40"
+                  className="siga-subsurface flex flex-col gap-2 rounded-2xl border p-4 text-left transition hover:border-primary/40"
                 >
                   <div className="flex w-full items-start justify-between gap-2">
                     <div>
@@ -433,19 +433,19 @@ export function OrientacionDashboardView({
 
       {/* TAB 2: DERIVACIONES DE AULA */}
       {tab === "derivaciones" && (
-        <div className="siga-glass-surface space-y-3 rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface space-y-3 rounded-[26px] border p-5 sm:p-6">
           <h2 className="text-base font-medium text-foreground">
             Derivaciones desde Diario de Clases
           </h2>
           {data.referrals.length === 0 ? (
-            <div className="siga-glass-inner rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+            <div className="siga-subsurface rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
               No hay derivaciones docentes pendientes de revisión.
             </div>
           ) : (
             data.referrals.map((ref) => (
               <div
                 key={ref.id}
-                className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
+                className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
               >
                 <div>
                   <p className="text-xs font-semibold text-foreground">
@@ -482,7 +482,7 @@ export function OrientacionDashboardView({
       {tab === "citaciones" && (
         <form
           onSubmit={handleSendCitation}
-          className="siga-glass-surface max-w-2xl space-y-4 rounded-[26px] border p-5 sm:p-6"
+          className="siga-surface max-w-2xl space-y-4 rounded-[26px] border p-5 sm:p-6"
         >
           <div>
             <h2 className="text-base font-medium text-foreground">
@@ -502,7 +502,7 @@ export function OrientacionDashboardView({
               required
               value={citStudentId}
               onChange={(e) => setCitStudentId(e.target.value)}
-              className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+              className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
             >
               {data.students.map((st) => (
                 <option key={st.studentUserId} value={st.studentUserId}>
@@ -520,7 +520,7 @@ export function OrientacionDashboardView({
               required
               value={citTitle}
               onChange={(e) => setCitTitle(e.target.value)}
-              className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+              className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
             />
           </div>
 
@@ -534,7 +534,7 @@ export function OrientacionDashboardView({
               value={citBody}
               onChange={(e) => setCitBody(e.target.value)}
               placeholder="Ej. Se agradece asistir al Departamento de Orientación el martes a las 9:00 a.m."
-              className="siga-glass-inner w-full rounded-xl border p-3 text-xs outline-none"
+              className="siga-subsurface w-full rounded-xl border p-3 text-xs outline-none"
             />
           </div>
 
@@ -551,7 +551,7 @@ export function OrientacionDashboardView({
 
       {/* MODAL NUEVO EXPEDIENTE */}
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="siga-glass-surface max-w-xl rounded-[28px] border p-6 backdrop-blur-2xl">
+        <DialogContent className="siga-surface max-w-xl rounded-[20px] border p-6">
           <DialogHeader>
             <DialogTitle className="text-lg font-medium">
               Nuevo Expediente Confidencial
@@ -572,7 +572,7 @@ export function OrientacionDashboardView({
                   required
                   value={studentId}
                   onChange={(e) => setStudentId(e.target.value)}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   {data.students.map((st) => (
                     <option key={st.studentUserId} value={st.studentUserId}>
@@ -589,7 +589,7 @@ export function OrientacionDashboardView({
                   required
                   value={caseCode}
                   onChange={(e) => setCaseCode(e.target.value.toUpperCase())}
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs uppercase outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs uppercase outline-none"
                 />
               </div>
             </div>
@@ -604,7 +604,7 @@ export function OrientacionDashboardView({
                   onChange={(e) =>
                     setCategory(e.target.value as OrientationRecordCategory)
                   }
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   {RECORD_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
@@ -622,7 +622,7 @@ export function OrientacionDashboardView({
                   onChange={(e) =>
                     setRiskLevel(e.target.value as "low" | "medium" | "high")
                   }
-                  className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                  className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
                 >
                   <option value="low">Bajo</option>
                   <option value="medium">Medio</option>
@@ -639,7 +639,7 @@ export function OrientacionDashboardView({
                 required
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+                className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
               />
             </div>
 
@@ -651,7 +651,7 @@ export function OrientacionDashboardView({
                 rows={4}
                 value={confidentialNotes}
                 onChange={(e) => setConfidentialNotes(e.target.value)}
-                className="siga-glass-inner w-full rounded-xl border p-3 text-xs outline-none"
+                className="siga-subsurface w-full rounded-xl border p-3 text-xs outline-none"
               />
             </div>
 
@@ -659,7 +659,7 @@ export function OrientacionDashboardView({
               <button
                 type="button"
                 onClick={() => setNewOpen(false)}
-                className="siga-glass-inner rounded-full border px-4 py-2 text-xs"
+                className="siga-subsurface rounded-full border px-4 py-2 text-xs"
               >
                 Cancelar
               </button>
@@ -681,7 +681,7 @@ export function OrientacionDashboardView({
         open={Boolean(selectedRecord)}
         onOpenChange={(open) => !open && setSelectedRecord(null)}
       >
-        <DialogContent className="siga-glass-surface max-h-[88vh] max-w-2xl overflow-y-auto rounded-[28px] border p-6 backdrop-blur-2xl">
+        <DialogContent className="siga-surface max-h-[88vh] max-w-2xl overflow-y-auto rounded-[20px] border p-6">
           {selectedRecord && (
             <>
               <DialogHeader>
@@ -695,14 +695,14 @@ export function OrientacionDashboardView({
               </DialogHeader>
 
               <div className="space-y-4">
-                <div className="siga-glass-inner rounded-2xl border p-3.5 text-xs">
+                <div className="siga-subsurface rounded-2xl border p-3.5 text-xs">
                   <p className="font-medium text-foreground">Resumen</p>
                   <p className="mt-1 text-muted-foreground">
                     {selectedRecord.summary}
                   </p>
                 </div>
 
-                <div className="siga-glass-inner rounded-2xl border p-3.5 text-xs">
+                <div className="siga-subsurface rounded-2xl border p-3.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-foreground">
                       Notas confidenciales cifradas
@@ -730,7 +730,7 @@ export function OrientacionDashboardView({
 
                 <form
                   onSubmit={handleAddFollowup}
-                  className="siga-glass-inner space-y-3 rounded-2xl border p-4"
+                  className="siga-subsurface space-y-3 rounded-2xl border p-4"
                 >
                   <p className="text-xs font-medium text-foreground">
                     Registrar sesión de seguimiento
@@ -741,20 +741,20 @@ export function OrientacionDashboardView({
                     placeholder="Observaciones de la entrevista o evolución..."
                     value={followupObs}
                     onChange={(e) => setFollowupObs(e.target.value)}
-                    className="siga-glass-inner w-full rounded-xl border p-2.5 text-xs outline-none"
+                    className="siga-subsurface w-full rounded-xl border p-2.5 text-xs outline-none"
                   />
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <input
                       placeholder="Acuerdos / compromisos"
                       value={followupAgreements}
                       onChange={(e) => setFollowupAgreements(e.target.value)}
-                      className="siga-glass-inner h-8 rounded-xl border px-2.5 text-xs outline-none"
+                      className="siga-subsurface h-8 rounded-xl border px-2.5 text-xs outline-none"
                     />
                     <input
                       type="date"
                       value={followupNextDate}
                       onChange={(e) => setFollowupNextDate(e.target.value)}
-                      className="siga-glass-inner h-8 rounded-xl border px-2.5 text-xs outline-none"
+                      className="siga-subsurface h-8 rounded-xl border px-2.5 text-xs outline-none"
                     />
                     <select
                       value={followupStatus}
@@ -763,7 +763,7 @@ export function OrientacionDashboardView({
                           e.target.value as "open" | "monitoring" | "closed"
                         )
                       }
-                      className="siga-glass-inner h-8 rounded-xl border px-2.5 text-xs outline-none"
+                      className="siga-subsurface h-8 rounded-xl border px-2.5 text-xs outline-none"
                     >
                       <option value="open">Abierto</option>
                       <option value="monitoring">En seguimiento</option>
@@ -787,7 +787,7 @@ export function OrientacionDashboardView({
                     {recordFollowups.map((f) => (
                       <div
                         key={f.id}
-                        className="siga-glass-inner rounded-xl border p-3 text-xs"
+                        className="siga-subsurface rounded-xl border p-3 text-xs"
                       >
                         <div className="flex justify-between text-[11px] text-muted-foreground">
                           <span>{f.sessionDate}</span>

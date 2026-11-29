@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { Award, ChevronDown, ChevronUp, Sparkles, TrendingUp } from "lucide-react";
@@ -55,7 +55,7 @@ export function PortfolioScoreMeter({
   const style = LEVEL_STYLES[evaluation.levelCode];
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-card/90 p-4 shadow-xs backdrop-blur-sm">
+    <div className="rounded-2xl border border-border/80 bg-card/90 p-4 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-muted/40">

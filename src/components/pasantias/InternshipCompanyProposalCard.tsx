@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -258,7 +258,7 @@ export function InternshipCompanyProposalCard({
     <div className="space-y-5">
       {/* Estado actual cuando ya existe una postulación abierta */}
       {openProposal && !editing ? (
-        <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+        <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -323,7 +323,7 @@ export function InternshipCompanyProposalCard({
           )}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="siga-glass-inner rounded-2xl border p-3.5 text-xs">
+            <div className="siga-subsurface rounded-2xl border p-3.5 text-xs">
               <p className="text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
                 Área / Departamento
               </p>
@@ -335,7 +335,7 @@ export function InternshipCompanyProposalCard({
               </p>
             </div>
 
-            <div className="siga-glass-inner rounded-2xl border p-3.5 text-xs">
+            <div className="siga-subsurface rounded-2xl border p-3.5 text-xs">
               <p className="text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
                 Tutor Empresarial
               </p>
@@ -359,7 +359,7 @@ export function InternshipCompanyProposalCard({
               ) : null}
             </div>
 
-            <div className="siga-glass-inner rounded-2xl border p-3.5 text-xs">
+            <div className="siga-subsurface rounded-2xl border p-3.5 text-xs">
               <p className="text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
                 Período tentativo
               </p>
@@ -386,7 +386,7 @@ export function InternshipCompanyProposalCard({
         </section>
       ) : (
         /* Formulario para postular empresa (nueva o del directorio) */
-        <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+        <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div className="flex items-center gap-2">
@@ -505,7 +505,7 @@ export function InternshipCompanyProposalCard({
                   </div>
 
                   {selectedDirectoryCompany ? (
-                    <div className="siga-glass-inner rounded-2xl border p-3.5 text-xs text-muted-foreground">
+                    <div className="siga-subsurface rounded-2xl border p-3.5 text-xs text-muted-foreground">
                       <p className="font-semibold text-foreground">
                         {selectedDirectoryCompany.businessName} · RIF{" "}
                         {selectedDirectoryCompany.rif}
@@ -822,7 +822,7 @@ export function InternshipCompanyProposalCard({
 
       {/* Historial de postulaciones anteriores (si existieran) */}
       {pastProposals.length > 0 ? (
-        <section className="siga-glass-surface rounded-[24px] border p-5">
+        <section className="siga-surface rounded-[20px] border p-5">
           <h3 className="text-sm font-semibold text-foreground">
             Historial de postulaciones anteriores ({pastProposals.length})
           </h3>
@@ -830,7 +830,7 @@ export function InternshipCompanyProposalCard({
             {pastProposals.map((item) => (
               <div
                 key={item.id}
-                className="siga-glass-inner flex flex-col gap-1.5 rounded-2xl border p-3.5 text-xs"
+                className="siga-subsurface flex flex-col gap-1.5 rounded-2xl border p-3.5 text-xs"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">

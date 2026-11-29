@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -229,7 +229,7 @@ function NormativeReviewPanel({
             {review.chaptersChecklist.map((ch, idx) => (
               <div
                 key={idx}
-                className="siga-glass-inner flex items-start gap-2 rounded-xl border px-3 py-2 text-xs"
+                className="siga-subsurface flex items-start gap-2 rounded-xl border px-3 py-2 text-xs"
               >
                 {ch.detected ? (
                   <CheckCircle2
@@ -264,7 +264,7 @@ function NormativeReviewPanel({
           {review.findings.map((finding, idx) => (
             <div
               key={idx}
-              className="siga-glass-inner rounded-xl border p-3 text-xs"
+              className="siga-subsurface rounded-xl border p-3 text-xs"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
@@ -544,7 +544,7 @@ export function StudentInternshipPortalView({
   return (
     <div className="space-y-6 pb-8">
       {/* ==================== CABECERA Y ESTADO DEL PASANTE ==================== */}
-      <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+      <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -587,7 +587,7 @@ export function StudentInternshipPortalView({
           </div>
 
           {isOperativo && placement ? (
-            <div className="siga-glass-inner min-w-0 rounded-2xl border px-4 py-3 text-xs lg:max-w-sm">
+            <div className="siga-subsurface min-w-0 rounded-2xl border px-4 py-3 text-xs lg:max-w-sm">
               <p className="text-[10.5px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
                 Empresa asignada
               </p>
@@ -671,7 +671,7 @@ export function StudentInternshipPortalView({
         onValueChange={(v) => setActiveTab(v as StudentInternshipTab)}
         className="space-y-5"
       >
-        <TabsList className="siga-glass-surface flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-2xl border p-1.5">
+        <TabsList className="siga-surface flex h-auto w-full flex-wrap justify-start gap-1.5 rounded-2xl border p-1.5">
           <TabsTrigger
             value="practica"
             className="gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium"
@@ -718,7 +718,7 @@ export function StudentInternshipPortalView({
         {/* ==================== TAB 1: MI PRÁCTICA (BITÁCORA + EVALUACIONES) ==================== */}
         <TabsContent value="practica" className="space-y-5">
           {!isOperativo ? (
-            <div className="siga-glass-surface rounded-[24px] border p-8">
+            <div className="siga-surface rounded-[20px] border p-8">
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -764,7 +764,7 @@ export function StudentInternshipPortalView({
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
               <div className="space-y-5">
                 {/* Formulario de Bitácora Semanal */}
-                <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+                <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-base font-semibold text-foreground">
@@ -884,7 +884,7 @@ export function StudentInternshipPortalView({
                 </section>
 
                 {/* Historial cronológico de semanas */}
-                <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+                <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-semibold text-foreground">
                       Historial de semanas registradas ({weeklyLogs.length})
@@ -904,7 +904,7 @@ export function StudentInternshipPortalView({
                       {weeklyLogs.map((log) => (
                         <article
                           key={log.id}
-                          className="siga-glass-inner rounded-2xl border p-4"
+                          className="siga-subsurface rounded-2xl border p-4"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
@@ -970,12 +970,12 @@ export function StudentInternshipPortalView({
 
               {/* Columna lateral: Tutores y Evaluaciones */}
               <aside className="space-y-5">
-                <section className="siga-glass-surface rounded-[24px] border p-5">
+                <section className="siga-surface rounded-[20px] border p-5">
                   <h2 className="text-sm font-semibold text-foreground">
                     Tutores y datos de asignación
                   </h2>
                   <div className="mt-3.5 space-y-3 text-xs">
-                    <div className="siga-glass-inner rounded-xl border p-3">
+                    <div className="siga-subsurface rounded-xl border p-3">
                       <p className="text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
                         Tutor Empresarial
                       </p>
@@ -989,7 +989,7 @@ export function StudentInternshipPortalView({
                       ) : null}
                     </div>
 
-                    <div className="siga-glass-inner rounded-xl border p-3">
+                    <div className="siga-subsurface rounded-xl border p-3">
                       <p className="text-[10.5px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
                         Tutor Académico (E.T.C.)
                       </p>
@@ -1016,7 +1016,7 @@ export function StudentInternshipPortalView({
                   </div>
                 </section>
 
-                <section className="siga-glass-surface rounded-[24px] border p-5">
+                <section className="siga-surface rounded-[20px] border p-5">
                   <div className="flex items-center gap-2">
                     <Award
                       className="size-4 text-primary dark:text-sky-300"
@@ -1037,7 +1037,7 @@ export function StudentInternshipPortalView({
                       {evaluations.map((ev) => (
                         <div
                           key={ev.id}
-                          className="siga-glass-inner rounded-xl border p-3 text-xs"
+                          className="siga-subsurface rounded-xl border p-3 text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
@@ -1077,7 +1077,7 @@ export function StudentInternshipPortalView({
         {/* ==================== TAB 2: INFORME FINAL Y REVISOR NORMATIVO IA ==================== */}
         <TabsContent value="informe" className="space-y-5">
           {!isOperativo ? (
-            <div className="siga-glass-surface rounded-[24px] border p-8">
+            <div className="siga-surface rounded-[20px] border p-8">
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1105,7 +1105,7 @@ export function StudentInternshipPortalView({
               </Empty>
             </div>
           ) : !placement ? (
-            <div className="siga-glass-surface rounded-[24px] border p-8">
+            <div className="siga-surface rounded-[20px] border p-8">
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -1123,7 +1123,7 @@ export function StudentInternshipPortalView({
           ) : (
             <div className="space-y-5">
               {/* Formulario de carga de borrador PDF */}
-              <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+              <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h2 className="text-base font-semibold text-foreground">
@@ -1144,7 +1144,7 @@ export function StudentInternshipPortalView({
                 </div>
 
                 <form onSubmit={handleUploadReport} className="mt-4 space-y-4">
-                  <div className="siga-glass-inner flex flex-col gap-3 rounded-2xl border border-dashed p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="siga-subsurface flex flex-col gap-3 rounded-2xl border border-dashed p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <Label
                         htmlFor="internship-report-pdf"
@@ -1201,7 +1201,7 @@ export function StudentInternshipPortalView({
               </section>
 
               {/* Versiones cargadas + Botón Revisor Normativo IA */}
-              <section className="siga-glass-surface rounded-[24px] border p-5 sm:p-6">
+              <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
                 <h2 className="text-base font-semibold text-foreground">
                   Historial de versiones del informe ({reports.length})
                 </h2>
@@ -1222,7 +1222,7 @@ export function StudentInternshipPortalView({
                       return (
                         <article
                           key={report.id}
-                          className="siga-glass-inner rounded-2xl border p-4"
+                          className="siga-subsurface rounded-2xl border p-4"
                         >
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div>

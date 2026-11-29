@@ -1,9 +1,9 @@
-import { Skeleton } from "@/components/ui/skeleton";
+﻿import { Skeleton } from "@/components/ui/skeleton";
 
 export default function PasantiasLoading() {
   return (
     <div className="space-y-6 pb-8">
-      <div className="siga-glass-surface rounded-[24px] border p-6">
+      <div className="siga-surface rounded-[20px] border p-6">
         <div className="flex flex-wrap gap-2">
           <Skeleton className="h-6 w-48 rounded-full" />
           <Skeleton className="h-6 w-32 rounded-full" />
@@ -18,8 +18,8 @@ export default function PasantiasLoading() {
       <Skeleton className="h-12 w-full rounded-2xl" />
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Skeleton className="h-56 rounded-[24px]" />
-        <Skeleton className="h-56 rounded-[24px]" />
+        <Skeleton className="h-56 rounded-[20px]" />
+        <Skeleton className="h-56 rounded-[20px]" />
       </div>
     </div>
   );

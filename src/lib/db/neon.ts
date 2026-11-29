@@ -69,7 +69,7 @@ export function getNeonPool(): Pool {
     connectionString: normalizedConnectionString,
     ssl: isLocal ? false : { rejectUnauthorized: true },
     max: 10,
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: 60_000,
     connectionTimeoutMillis: 10_000,
     statement_timeout: 15_000,
     keepAlive: true,
@@ -84,6 +84,11 @@ export function getNeonPool(): Pool {
   return pool;
 }
 
+/** Escapa un literal de texto para el protocolo simple de PostgreSQL (duplicando comillas simples). */
+function escapePgLiteral(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
 async function runInRoleTransaction<T>(
   role: "authenticated" | "anon" | "service_role",
   claims: Record<string, string>,
@@ -94,34 +99,20 @@ async function runInRoleTransaction<T>(
 
   try {
     // Roles literales fijos (nunca interpolar entrada de usuario en SET LOCAL ROLE).
-    // Se agrupan sentencias sin parámetros con el protocolo simple de PostgreSQL
-    // para ahorrar viajes de red (TCP round-trips) hacia Neon en cada transacción.
-    const hasCustomClaims = Object.keys(claims).length > 0;
-    if (!hasCustomClaims && role === "service_role") {
-      await client.query(
-        "BEGIN; SET LOCAL ROLE service_role; SELECT set_config('request.jwt.claim.role', 'service_role', true), set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '{\"role\":\"service_role\"}', true)"
-      );
-    } else if (!hasCustomClaims && role === "anon") {
-      await client.query(
-        "BEGIN; SET LOCAL ROLE anon; SELECT set_config('request.jwt.claim.role', 'anon', true), set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '{\"role\":\"anon\"}', true)"
-      );
-    } else {
-      if (role === "authenticated") {
-        await client.query("BEGIN; SET LOCAL ROLE authenticated");
-      } else if (role === "anon") {
-        await client.query("BEGIN; SET LOCAL ROLE anon");
-      } else {
-        await client.query("BEGIN; SET LOCAL ROLE service_role");
-      }
+    // Se agrupan BEGIN + SET LOCAL ROLE + set_config en un único viaje de red TCP
+    // hacia Neon (ahorra 1 round-trip por cada transacción RLS).
+    const sub = claims.sub ?? "";
+    const claimsJson = JSON.stringify({ role, ...claims });
+    const roleSql =
+      role === "authenticated"
+        ? "authenticated"
+        : role === "anon"
+          ? "anon"
+          : "service_role";
 
-      await client.query(
-        `SELECT
-           set_config('request.jwt.claim.role', $1, true),
-           set_config('request.jwt.claim.sub', $2, true),
-           set_config('request.jwt.claims', $3, true)`,
-        [role, claims.sub ?? "", JSON.stringify({ role, ...claims })]
-      );
-    }
+    await client.query(
+      `BEGIN; SET LOCAL ROLE ${roleSql}; SELECT set_config('request.jwt.claim.role', ${escapePgLiteral(role)}, true), set_config('request.jwt.claim.sub', ${escapePgLiteral(sub)}, true), set_config('request.jwt.claims', ${escapePgLiteral(claimsJson)}, true)`
+    );
 
     const result = await fn(client);
     await client.query("COMMIT");

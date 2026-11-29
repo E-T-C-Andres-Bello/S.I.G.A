@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+﻿import { Skeleton } from "@/components/ui/skeleton";
 
 export default function EstudianteHistorialLoading() {
   return (
@@ -11,7 +11,7 @@ export default function EstudianteHistorialLoading() {
         <Skeleton className="h-10 w-80 rounded-2xl" />
       </div>
 
-      <div className="siga-glass-surface space-y-4 rounded-[24px] border p-5 sm:p-6">
+      <div className="siga-surface space-y-4 rounded-[20px] border p-5 sm:p-6">
         <div className="flex items-center justify-between">
           <Skeleton className="h-4 w-40 rounded-md" />
           <Skeleton className="h-6 w-32 rounded-full" />
@@ -31,7 +31,7 @@ export default function EstudianteHistorialLoading() {
         <Skeleton className="h-8 w-40 rounded-xl" />
       </div>
 
-      <div className="siga-glass-surface space-y-3 rounded-[24px] border p-5 sm:p-6">
+      <div className="siga-surface space-y-3 rounded-[20px] border p-5 sm:p-6">
         <Skeleton className="h-5 w-44 rounded-lg" />
         {Array.from({ length: 6 }).map((_, i) => (
           <Skeleton key={i} className="h-8 w-full rounded-lg" />

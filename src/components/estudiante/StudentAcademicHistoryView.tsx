@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -212,7 +212,7 @@ export function StudentAcademicHistoryView({
           </p>
         </div>
 
-        <TabsList className="siga-glass-surface h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border p-1 group-data-[orientation=horizontal]/tabs:h-auto sm:w-fit">
+        <TabsList className="siga-surface h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border p-1 group-data-[orientation=horizontal]/tabs:h-auto sm:w-fit">
           <TabsTrigger
             value="pensum"
             className="flex-none cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium"
@@ -240,7 +240,7 @@ export function StudentAcademicHistoryView({
       {/* Bloque fijo: Información General (distribución limpia en 2 columnas adaptada a S.I.G.A.) */}
       <section
         aria-label="Información general del estudiante"
-        className="siga-glass-surface rounded-[24px] border p-5 sm:p-6"
+        className="siga-surface rounded-[20px] border p-5 sm:p-6"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
           <h2 className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
@@ -395,7 +395,7 @@ export function StudentAcademicHistoryView({
         {/* Bloque 1: Materias / Áreas Inscritas */}
         <section
           aria-label="Áreas inscritas en el período vigente"
-          className="siga-glass-surface space-y-3.5 rounded-[24px] border p-5 sm:p-6"
+          className="siga-surface space-y-3.5 rounded-[20px] border p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -511,7 +511,7 @@ export function StudentAcademicHistoryView({
         {academicHistory.pendingAttempts.length > 0 ? (
           <section
             aria-label="Materias pendientes por recuperación"
-            className="siga-glass-surface space-y-3 rounded-[24px] border border-amber-500/35 p-5 sm:p-6"
+            className="siga-surface space-y-3 rounded-[20px] border border-amber-500/35 p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -569,7 +569,7 @@ export function StudentAcademicHistoryView({
         {/* Bloque 2: Materias Pendientes del Pensum (tabla limpia estilo referencia adaptada) */}
         <section
           aria-label="Áreas pendientes del pensum oficial"
-          className="siga-glass-surface space-y-3.5 rounded-[24px] border p-5 sm:p-6"
+          className="siga-surface space-y-3.5 rounded-[20px] border p-5 sm:p-6"
         >
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
@@ -595,7 +595,7 @@ export function StudentAcademicHistoryView({
                     "cursor-pointer rounded-xl border px-2.5 py-1 font-medium transition-colors",
                     gradeFilter === "all"
                       ? "border-primary/40 bg-primary text-primary-foreground shadow-xs"
-                      : "siga-glass-inner text-muted-foreground hover:text-foreground"
+                      : "siga-subsurface text-muted-foreground hover:text-foreground"
                   )}
                 >
                   Todos ({remainingCurriculum.length})
@@ -609,7 +609,7 @@ export function StudentAcademicHistoryView({
                       "cursor-pointer rounded-xl border px-2.5 py-1 font-medium tabular-nums transition-colors",
                       gradeFilter === yr
                         ? "border-primary/40 bg-primary text-primary-foreground shadow-xs"
-                        : "siga-glass-inner text-muted-foreground hover:text-foreground"
+                        : "siga-subsurface text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {yr}.º Año
@@ -681,7 +681,7 @@ export function StudentAcademicHistoryView({
 
         <section
           aria-label="Historial de calificaciones por año escolar"
-          className="siga-glass-surface space-y-4 rounded-[24px] border p-5 sm:p-6"
+          className="siga-surface space-y-4 rounded-[20px] border p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -705,7 +705,7 @@ export function StudentAcademicHistoryView({
           </div>
 
           {academicHistory.periods.length === 0 ? (
-            <Empty className="siga-glass-inner rounded-2xl border border-dashed py-8">
+            <Empty className="siga-subsurface rounded-2xl border border-dashed py-8">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <History aria-hidden="true" />
@@ -742,7 +742,7 @@ export function StudentAcademicHistoryView({
                         "inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors",
                         isActive
                           ? "border-primary/40 bg-primary text-primary-foreground shadow-xs"
-                          : "siga-glass-inner text-muted-foreground hover:text-foreground"
+                          : "siga-subsurface text-muted-foreground hover:text-foreground"
                       )}
                     >
                       <span className="tabular-nums">
@@ -853,7 +853,7 @@ export function StudentAcademicHistoryView({
       <TabsContent value="boletines" className="mt-0">
         <section
           aria-label="Boletines y certificaciones oficiales con código QR"
-          className="siga-glass-surface space-y-4 rounded-[24px] border p-5 sm:p-6"
+          className="siga-surface space-y-4 rounded-[20px] border p-5 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -879,7 +879,7 @@ export function StudentAcademicHistoryView({
           </div>
 
           {officialBulletins.length === 0 ? (
-            <Empty className="siga-glass-inner rounded-2xl border border-dashed py-8">
+            <Empty className="siga-subsurface rounded-2xl border border-dashed py-8">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <FileCheck2 aria-hidden="true" />
@@ -912,7 +912,7 @@ export function StudentAcademicHistoryView({
                 return (
                   <div
                     key={doc.id}
-                    className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
+                    className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">

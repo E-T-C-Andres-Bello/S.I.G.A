@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -986,7 +986,7 @@ export function BulletinEditorialStudioView({
   ) => {
     if (list.length === 0) {
       return (
-        <div className="siga-glass-surface flex flex-col items-center justify-center rounded-[24px] border border-dashed px-6 py-14 text-center">
+        <div className="siga-surface flex flex-col items-center justify-center rounded-[20px] border border-dashed px-6 py-14 text-center">
           <FileText className="size-8 text-muted-foreground" aria-hidden="true" />
           <p className="mt-3 text-sm font-semibold text-foreground">
             {emptyTitle}
@@ -1014,7 +1014,7 @@ export function BulletinEditorialStudioView({
           return (
             <article
               key={item.id}
-              className="siga-glass-surface flex flex-col justify-between gap-4 rounded-[22px] border p-4 sm:p-5"
+              className="siga-surface flex flex-col justify-between gap-4 rounded-[22px] border p-4 sm:p-5"
             >
               <div className="flex items-start gap-3.5">
                 <div
@@ -1151,10 +1151,10 @@ export function BulletinEditorialStudioView({
   return (
     <div className="flex flex-col gap-5 pb-10">
       {/* Cabecera del Estudio Editorial */}
-      <header className="siga-glass-surface flex flex-col justify-between gap-4 rounded-[28px] border p-5 sm:flex-row sm:items-center sm:p-6">
+      <header className="siga-surface flex flex-col justify-between gap-4 rounded-[20px] border p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="siga-glass-inner inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold text-primary dark:text-[#7dd3fc]">
+            <span className="siga-subsurface inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold text-primary dark:text-[#7dd3fc]">
               <FileEdit className="size-3.5" aria-hidden="true" />
               Estudio Editorial · {initialData.departmentLabel}
             </span>
@@ -1201,7 +1201,7 @@ export function BulletinEditorialStudioView({
         }
         className="flex flex-col gap-5"
       >
-        <TabsList className="siga-glass-surface h-auto w-fit flex-wrap justify-start gap-1 rounded-2xl border p-1.5">
+        <TabsList className="siga-surface h-auto w-fit flex-wrap justify-start gap-1 rounded-2xl border p-1.5">
           <TabsTrigger value="redactar" className="rounded-xl px-4 py-2 text-xs">
             <FileEdit className="mr-1.5 size-3.5" aria-hidden="true" />
             {editingId ? "Editando comunicado" : "Redactar comunicado"}
@@ -1232,7 +1232,7 @@ export function BulletinEditorialStudioView({
               {/* Plantillas rápidas escolares en 1 clic */}
               <section
                 aria-label="Plantillas rápidas escolares"
-                className="siga-glass-surface rounded-[24px] border p-4"
+                className="siga-surface rounded-[20px] border p-4"
               >
                 <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
                   <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
@@ -1244,7 +1244,7 @@ export function BulletinEditorialStudioView({
                       key={tpl.id}
                       type="button"
                       onClick={() => applyTemplate(tpl)}
-                      className="siga-glass-inner flex cursor-pointer flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-colors hover:border-primary/45 hover:bg-primary/8"
+                      className="siga-subsurface flex cursor-pointer flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-colors hover:border-primary/45 hover:bg-primary/8"
                     >
                       <span className="text-xs font-semibold text-foreground">
                         {tpl.name}
@@ -1261,7 +1261,7 @@ export function BulletinEditorialStudioView({
               <section
                 ref={sheetRef}
                 aria-label="Hoja de redacción"
-                className="siga-glass-surface relative space-y-4 rounded-[28px] border p-5 sm:p-6"
+                className="siga-surface relative space-y-4 rounded-[20px] border p-5 sm:p-6"
               >
                 <BulletinAgentsOverlay
                   active={aiAnimating}
@@ -1624,7 +1624,7 @@ export function BulletinEditorialStudioView({
 
             {/* COLUMNA DERECHA (5 cols): VISTA PREVIA EN VIVO + PUBLICAR / BORRADOR */}
             <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:col-span-5">
-              <div className="siga-glass-surface overflow-hidden rounded-[28px] border">
+              <div className="siga-surface overflow-hidden rounded-[20px] border">
                 <div className="flex items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <Eye className="size-4 text-primary" aria-hidden="true" />
@@ -1692,7 +1692,7 @@ export function BulletinEditorialStudioView({
 
                         <div className="relative z-10 flex items-center justify-between gap-2">
                           <span
-                            className="inline-flex items-center rounded-full border border-white/25 px-2.5 py-0.5 text-[10px] font-semibold backdrop-blur-md"
+                            className="inline-flex items-center rounded-full border border-white/25 px-2.5 py-0.5 text-[10px] font-semibold"
                             style={{
                               background: hexToRgba(palette.primary, 0.72),
                             }}

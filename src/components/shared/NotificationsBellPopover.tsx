@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -41,7 +42,7 @@ export const NOTIFICATION_CATEGORY_ICONS: Record<
 };
 
 export interface NotificationsBellPopoverProps {
-  /** Disparador personalizado (si se omite, renderiza la píldora «Avisos» del encabezado). */
+  /** Disparador personalizado (si se omite, renderiza el botón circular de campana del encabezado). */
   trigger?: React.ReactNode;
   side?: "top" | "right" | "bottom" | "left";
   align?: "start" | "center" | "end";
@@ -50,13 +51,14 @@ export interface NotificationsBellPopoverProps {
 }
 
 /**
- * Campana interactiva en tiempo real compartida entre la barra superior y el sidebar.
+ * Campana interactiva con bandeja flotante estilo Fernly (`Tray`),
+ * sin glassmorphism y con punto indicador animado de avisos sin leer.
  */
 export function NotificationsBellPopover({
   trigger,
   side = "bottom",
   align = "end",
-  sideOffset = 8,
+  sideOffset = 10,
   onNavigate,
 }: NotificationsBellPopoverProps) {
   const router = useRouter();
@@ -108,19 +110,29 @@ export function NotificationsBellPopover({
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
       <Popover.Trigger asChild>
         {trigger ?? (
-          <button
+          <motion.button
             type="button"
-            aria-label={`Notificaciones (${unreadCount} sin leer)`}
-            className="siga-glass-pill relative inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-medium text-foreground transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none"
+            whileHover={{ y: -2 }}
+            aria-label={
+              unreadCount > 0
+                ? `Notificaciones, ${unreadCount} sin leer`
+                : "Notificaciones"
+            }
+            className="siga-focus relative grid size-11 cursor-pointer place-items-center rounded-full bg-card text-foreground shadow-[var(--fy-shadow)] transition-colors hover:bg-[var(--fy-soft)] sm:size-12"
           >
-            <Bell className="size-3.5 text-primary" aria-hidden="true" />
-            <span className="hidden md:inline">Avisos</span>
-            {unreadCount > 0 ? (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold tabular-nums text-primary-foreground">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            ) : null}
-          </button>
+            <Bell className="size-5" strokeWidth={1.8} aria-hidden="true" />
+            <AnimatePresence>
+              {unreadCount > 0 ? (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  exit={{ scale: 0 }}
+                  aria-hidden="true"
+                  className="absolute right-[11px] top-[10px] size-2 rounded-full bg-[var(--fy-rose)] shadow-[0_0_0_2px_var(--card)] sm:right-[13px] sm:top-3"
+                />
+              ) : null}
+            </AnimatePresence>
+          </motion.button>
         )}
       </Popover.Trigger>
 
@@ -129,17 +141,18 @@ export function NotificationsBellPopover({
           side={side}
           align={align}
           sideOffset={sideOffset}
-          className="siga-glass-surface font-hero z-50 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border text-xs text-foreground shadow-2xl outline-none"
+          collisionPadding={12}
+          className="siga-portal z-50 w-[min(92vw,376px)] rounded-[20px] bg-card p-4 text-foreground shadow-[var(--fy-pop)] outline-none"
         >
           {/* Cabecera */}
-          <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <p className="text-xs font-semibold text-foreground">
+              <p className="text-[15px] font-semibold text-foreground">
                 Notificaciones
               </p>
               {unreadCount > 0 ? (
-                <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary tabular-nums">
-                  {unreadCount} sin leer
+                <span className="rounded-full bg-[var(--fy-soft)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--fy-text)]">
+                  {unreadCount} {unreadCount === 1 ? "nueva" : "nuevas"}
                 </span>
               ) : null}
             </div>
@@ -149,145 +162,124 @@ export function NotificationsBellPopover({
                 type="button"
                 disabled={busyAll}
                 onClick={() => void markAllAsRead()}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+                className="siga-focus inline-flex cursor-pointer items-center gap-1 rounded-md text-[13px] font-semibold text-[var(--fy-text)] hover:underline hover:underline-offset-[3px] disabled:opacity-50"
               >
                 {busyAll ? (
-                  <Loader2 className="size-3 animate-spin" aria-hidden="true" />
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
                 ) : (
                   <CheckCheck className="size-3.5" aria-hidden="true" />
                 )}
-                <span>Leer todo</span>
+                <span>Marcar leídas</span>
               </button>
             ) : null}
           </div>
 
-          {/* Filtro rápido */}
-          <div className="flex items-center gap-1 border-b border-border/50 px-3 py-2">
-            {(
-              [
-                { id: "all", label: "Todas" },
-                { id: "unread", label: `Sin leer (${unreadCount})` },
-              ] as const
-            ).map((tab) => {
-              const active = filterMode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setFilterMode(tab.id)}
-                  className={cn(
-                    "cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors",
-                    active
-                      ? "bg-primary/15 text-primary"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+          {/* Filtro compacto */}
+          <div className="mb-3 flex items-center gap-1 rounded-full bg-muted p-1">
+            <button
+              type="button"
+              onClick={() => setFilterMode("all")}
+              className={cn(
+                "flex-1 cursor-pointer rounded-full py-1.5 text-xs font-medium transition-colors",
+                filterMode === "all"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Todas ({notifications.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilterMode("unread")}
+              className={cn(
+                "flex-1 cursor-pointer rounded-full py-1.5 text-xs font-medium transition-colors",
+                filterMode === "unread"
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Sin leer ({unreadCount})
+            </button>
           </div>
 
-          {/* Lista de avisos */}
-          <div className="max-h-80 overflow-y-auto p-2">
+          {/* Lista */}
+          <div className="siga-scroll max-h-[340px] space-y-1 overflow-y-auto pr-0.5">
             {loading && notifications.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+              <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 <span>Cargando avisos…</span>
               </div>
             ) : visibleItems.length === 0 ? (
-              <div className="px-3 py-8 text-center">
-                <Bell
-                  className="mx-auto size-6 text-muted-foreground/50"
-                  aria-hidden="true"
-                />
-                <p className="mt-2 font-medium text-foreground">
+              <div className="rounded-[14px] bg-muted px-4 py-8 text-center">
+                <p className="text-[13.5px] font-semibold text-foreground">
                   {filterMode === "unread"
-                    ? "Estás al día"
-                    : "Sin notificaciones recientes"}
+                    ? "Todo al día"
+                    : "Sin avisos recientes"}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {filterMode === "unread"
-                    ? "No tienes avisos pendientes por leer."
-                    : "Aquí aparecerán tus avisos de notas, tareas y trámites."}
+                    ? "No tienes notificaciones pendientes por revisar."
+                    : "Aquí aparecerán tus calificaciones, trámites y avisos escolares."}
                 </p>
               </div>
             ) : (
-              <ul className="space-y-1">
-                {visibleItems.map((item) => {
-                  const meta = NOTIFICATION_CATEGORY_META[item.category];
-                  const Icon = NOTIFICATION_CATEGORY_ICONS[item.category];
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenItem(item)}
-                        className={cn(
-                          "group flex w-full cursor-pointer items-start gap-2.5 rounded-xl p-2.5 text-left transition-colors hover:bg-primary/8 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                          !item.isRead && "bg-primary/[0.06]"
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl",
-                            meta.iconBgTone
-                          )}
-                        >
-                          <Icon className="size-4" aria-hidden="true" />
+              visibleItems.map((item) => {
+                const Icon =
+                  NOTIFICATION_CATEGORY_ICONS[item.category] ?? Bell;
+                const meta = NOTIFICATION_CATEGORY_META[item.category];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => void handleOpenItem(item)}
+                    className={cn(
+                      "siga-focus group flex w-full cursor-pointer items-start gap-3 rounded-[14px] p-2.5 text-left transition-colors hover:bg-muted",
+                      !item.isRead && "bg-[var(--fy-soft)]"
+                    )}
+                  >
+                    <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-card text-[var(--fy-text)] shadow-xs">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13.5px] font-semibold text-foreground">
+                          {item.title}
                         </span>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <p
-                              className={cn(
-                                "line-clamp-1 text-xs leading-snug",
-                                item.isRead
-                                  ? "font-medium text-foreground/85"
-                                  : "font-semibold text-foreground"
-                              )}
-                            >
-                              {item.title}
-                            </p>
-                            {!item.isRead ? (
-                              <span
-                                aria-label="Sin leer"
-                                className="mt-1 size-2 shrink-0 rounded-full bg-primary"
-                              />
-                            ) : null}
-                          </div>
-
-                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
-                            {item.body}
-                          </p>
-
-                          <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground">
-                            <span>{meta.label}</span>
-                            <span className="tabular-nums">
-                              {formatRelativeNotificationTime(item.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                        <span className="shrink-0 text-[11px] text-[var(--fy-faint)]">
+                          {formatRelativeNotificationTime(item.createdAt)}
+                        </span>
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-muted-foreground">
+                        {item.body}
+                      </span>
+                      <span className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--fy-text)]">
+                        <span>{meta?.label ?? "Aviso"}</span>
+                        {!item.isRead ? (
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-[var(--fy-700)]"
+                          />
+                        ) : null}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })
             )}
           </div>
 
-          {/* Pie de enlace a la bandeja completa */}
-          <div className="border-t border-border/60 p-2">
+          {/* Pie */}
+          <div className="mt-3 border-t border-border pt-2.5">
             <Link
               href="/notificaciones"
-              prefetch={true}
               onClick={() => {
                 setOpen(false);
                 onNavigate?.();
               }}
-              className="siga-glass-inner flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border text-xs font-medium text-foreground transition-colors hover:border-primary/45 hover:text-primary"
+              className="siga-focus flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-muted text-[13px] font-semibold text-foreground transition-colors hover:bg-[var(--fy-soft)] hover:text-[var(--fy-text)]"
             >
-              <span>Ver bandeja completa</span>
+              <span>Ver centro de notificaciones</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </div>
