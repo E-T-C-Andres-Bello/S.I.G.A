@@ -2,11 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
-// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
-// Remove this opt-out after verifying the segment passes validation without it.
-// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
-export const instant = false;
-
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",

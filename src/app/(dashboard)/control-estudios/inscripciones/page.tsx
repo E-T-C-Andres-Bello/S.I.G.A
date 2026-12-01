@@ -6,11 +6,6 @@ import { getControlEstudiosInscripcionesData } from "@/features/control-estudios
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
 import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 
-// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
-// Remove this opt-out after verifying the segment passes validation without it.
-// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
-export const instant = false;
-
 export const metadata: Metadata = {
   title: 'Inscripciones y Prosecución · Control de Estudios — S.I.G.A.',
 };
