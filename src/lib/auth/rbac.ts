@@ -23,6 +23,10 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
     allowedRoles: ["control_estudios", "direccion"],
   },
   {
+    prefix: "/analitica/roles",
+    allowedRoles: ["direccion", "control_estudios"],
+  },
+  {
     prefix: "/analitica",
     allowedRoles: ["direccion", "control_estudios", "coordinador_mencion"],
   },
@@ -31,6 +35,7 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
     allowedRoles: [
       "coordinador_pasantias",
       "direccion",
+      "control_estudios",
       "docente",
       "coordinador_mencion",
       "estudiante",

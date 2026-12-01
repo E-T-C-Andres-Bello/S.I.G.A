@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
-import { RoleGenericDashboardView } from "@/components/dashboard/RoleGenericDashboardView";
+import { PasantiasCoordinacionView } from "@/components/pasantias/PasantiasCoordinacionView";
 import { StudentInternshipPortalView } from "@/components/pasantias/StudentInternshipPortalView";
+import { getPasantiasCoordinacionData } from "@/features/pasantias/coordinacion-server";
 import { getStudentInternshipPortalData } from "@/features/pasantias/student-internship-data";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
 import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
@@ -10,30 +11,6 @@ import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 export const metadata: Metadata = {
   title: 'Portal de Pasantías · S.I.G.A. — E.T.C. "Andrés Bello"',
 };
-
-function getCaracasTimeContext(): { todayIso: string; greeting: string } {
-  const now = new Date();
-  const dateFormatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Caracas",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  const hourFormatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Caracas",
-    hour: "numeric",
-    hour12: false,
-  });
-
-  const hour = Number(hourFormatter.format(now));
-  const greeting =
-    hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
-
-  return {
-    todayIso: dateFormatter.format(now),
-    greeting,
-  };
-}
 
 export default async function PasantiasHomePage() {
   const profile = await getAuthenticatedDashboardContext();
@@ -61,14 +38,14 @@ export default async function PasantiasHomePage() {
     redirect("/pasantias/tutor");
   }
 
-  const { todayIso, greeting } = getCaracasTimeContext();
+  const res = await getPasantiasCoordinacionData(profile);
+  if (!res.ok) {
+    return (
+      <div className="siga-glass-surface mx-auto max-w-3xl rounded-[26px] border p-8 text-center text-sm text-muted-foreground">
+        {res.message}
+      </div>
+    );
+  }
 
-  return (
-    <RoleGenericDashboardView
-      profile={profile}
-      workspaceKey="pasantias"
-      todayIso={todayIso}
-      greeting={greeting}
-    />
-  );
+  return <PasantiasCoordinacionView data={res.data} />;
 }

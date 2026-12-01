@@ -21,6 +21,7 @@ import {
   Layers,
   Megaphone,
   Settings,
+  ShieldCheck,
   SquarePen,
   type LucideIcon,
 } from "lucide-react";
@@ -285,6 +286,24 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
           icon: FileText,
           group: "menu",
           keywords: "solicitudes emitir constancias qr solvencias",
+        },
+        {
+          id: "pasantias-coord",
+          label: "Pasantías 6.º Año",
+          shortLabel: "Pasantías",
+          href: "/pasantias",
+          icon: BriefcaseBusiness,
+          group: "menu",
+          keywords: "pasantias empresas matchmaking magic link",
+        },
+        {
+          id: "roles-auditoria",
+          label: "Roles y Auditoría",
+          shortLabel: "Roles",
+          href: "/analitica/roles",
+          icon: ShieldCheck,
+          group: "menu",
+          keywords: "roles permisos auditoria respaldo bitacora",
         }
       );
     }
