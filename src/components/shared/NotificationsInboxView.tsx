@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -176,7 +176,7 @@ export function NotificationsInboxView({
             size="sm"
             disabled={refreshing}
             onClick={() => void handleManualRefresh()}
-            className="siga-glass-inner rounded-xl text-xs"
+            className="siga-subsurface rounded-xl text-xs"
           >
             <RefreshCw
               className={cn(refreshing && "animate-spin")}
@@ -208,7 +208,7 @@ export function NotificationsInboxView({
         aria-label="Resumen de notificaciones"
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <span className="text-[11px] font-medium text-muted-foreground">
             Sin leer
           </span>
@@ -217,7 +217,7 @@ export function NotificationsInboxView({
           </p>
         </div>
 
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <span className="text-[11px] font-medium text-muted-foreground">
             Total recibidas
           </span>
@@ -226,7 +226,7 @@ export function NotificationsInboxView({
           </p>
         </div>
 
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <span className="text-[11px] font-medium text-muted-foreground">
             Leídas
           </span>
@@ -235,7 +235,7 @@ export function NotificationsInboxView({
           </p>
         </div>
 
-        <div className="siga-glass-surface flex flex-col justify-between rounded-2xl border p-4">
+        <div className="siga-surface flex flex-col justify-between rounded-2xl border p-4">
           <span className="text-[11px] font-medium text-muted-foreground">
             Canal en vivo y correo
           </span>
@@ -267,7 +267,7 @@ export function NotificationsInboxView({
       {/* Barra de búsqueda y filtros */}
       <section
         aria-label="Filtros de notificaciones"
-        className="siga-glass-surface space-y-3 rounded-[24px] border p-4"
+        className="siga-surface space-y-3 rounded-[20px] border p-4"
       >
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
           <div
@@ -293,7 +293,7 @@ export function NotificationsInboxView({
                     "cursor-pointer rounded-xl px-3 py-1.5 text-xs font-medium transition-colors",
                     active
                       ? "bg-primary text-primary-foreground shadow-xs"
-                      : "siga-glass-inner border text-muted-foreground hover:text-foreground"
+                      : "siga-subsurface border text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {tab.label}
@@ -313,7 +313,7 @@ export function NotificationsInboxView({
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar avisos…"
               aria-label="Buscar notificaciones"
-              className="siga-glass-inner h-9 rounded-xl pl-8 text-xs"
+              className="siga-subsurface h-9 rounded-xl pl-8 text-xs"
             />
           </div>
         </div>
@@ -363,7 +363,7 @@ export function NotificationsInboxView({
 
       {/* Listado agrupado por fecha */}
       {groupedByDate.length === 0 ? (
-        <Empty className="siga-glass-surface rounded-[28px] border border-dashed py-12">
+        <Empty className="siga-surface rounded-[20px] border border-dashed py-12">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               {statusFilter === "unread" ? (
@@ -414,7 +414,7 @@ export function NotificationsInboxView({
                     <li
                       key={item.id}
                       className={cn(
-                        "siga-glass-surface group rounded-2xl border p-4 transition-all",
+                        "siga-surface group rounded-2xl border p-4 transition-all",
                         !item.isRead &&
                           "border-primary/40 ring-1 ring-primary/20"
                       )}
@@ -520,7 +520,7 @@ export function NotificationsInboxView({
       )}
 
       {/* Aviso de respaldo por correo */}
-      <div className="siga-glass-inner flex flex-col justify-between gap-2 rounded-2xl border px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center">
+      <div className="siga-subsurface flex flex-col justify-between gap-2 rounded-2xl border px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center">
         <span>
           Los avisos importantes de trámites y cuenta también se respaldan por
           correo electrónico institucional.

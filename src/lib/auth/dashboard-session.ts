@@ -31,6 +31,7 @@ export interface DashboardUserProfile {
   avatarWebpUrl: string | null;
   primaryRole: InstitutionalRoleCode;
   unreadNotificationsCount: number;
+  currentGradeYear: number | null;
 }
 
 interface UserProfileQueryRow {
@@ -58,6 +59,7 @@ interface SessionContextRpcPayload {
   avatar_webp_url?: string | null;
   primary_role?: InstitutionalRoleCode;
   unread_notifications_count?: number;
+  current_grade_year?: number | null;
 }
 
 function isUndefinedFunctionError(error: unknown): boolean {
@@ -117,6 +119,11 @@ export const resolveDashboardUserContextOrNull = cache(
             unreadNotificationsCount: Number(
               fastCtx.unread_notifications_count ?? 0
             ),
+            currentGradeYear:
+              fastCtx.current_grade_year !== null &&
+              fastCtx.current_grade_year !== undefined
+                ? Number(fastCtx.current_grade_year)
+                : null,
           },
         };
       }
@@ -156,7 +163,12 @@ export const resolveDashboardUserContextOrNull = cache(
     const combined = await withUserDb(
       { authUserId: session.authUserId, email: session.email },
       (client) =>
-        querySingleRow<UserProfileQueryRow & { unread_total: number }>(
+        querySingleRow<
+          UserProfileQueryRow & {
+            unread_total: number;
+            current_grade_year: number | null;
+          }
+        >(
           client,
           `SELECT u.first_name,
                   u.last_name,
@@ -171,7 +183,16 @@ export const resolveDashboardUserContextOrNull = cache(
                       FROM public.notifications n
                      WHERE n.recipient_user_id = u.id
                        AND n.is_read = false
-                  ) AS unread_total
+                  ) AS unread_total,
+                  (
+                    SELECT e.grade_year
+                      FROM public.enrollments e
+                      JOIN public.school_years sy ON sy.id = e.school_year_id
+                     WHERE e.student_user_id = u.id
+                       AND e.deleted_at IS NULL
+                     ORDER BY sy.is_current DESC, sy.start_date DESC NULLS LAST, e.grade_year DESC
+                     LIMIT 1
+                  ) AS current_grade_year
              FROM public.users u
             WHERE u.id = $1::uuid
             LIMIT 1`,
@@ -199,6 +220,12 @@ export const resolveDashboardUserContextOrNull = cache(
         avatarWebpUrl: combined.avatar_webp_url,
         primaryRole: verification.primaryRole,
         unreadNotificationsCount: combined.unread_total ?? 0,
+        currentGradeYear:
+          verification.primaryRole === "estudiante" &&
+          combined.current_grade_year !== null &&
+          combined.current_grade_year !== undefined
+            ? Number(combined.current_grade_year)
+            : null,
       },
     };
   }

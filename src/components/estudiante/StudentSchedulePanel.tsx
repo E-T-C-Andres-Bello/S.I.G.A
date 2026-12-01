@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
@@ -146,7 +146,7 @@ export function StudentSchedulePanel({
   return (
     <section
       aria-label="Horario escolar fijo de la sección"
-      className="siga-glass-surface rounded-[28px] border p-5 sm:p-6"
+      className="siga-surface rounded-[20px] border p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -192,7 +192,7 @@ export function StudentSchedulePanel({
                 onClick={() => void handleExportPdf("download")}
                 disabled={exportingMode !== null}
                 aria-label="Descargar horario en PDF"
-                className="siga-glass-inner rounded-xl text-xs"
+                className="siga-subsurface rounded-xl text-xs"
               >
                 {exportingMode === "download" ? (
                   <>
@@ -212,7 +212,7 @@ export function StudentSchedulePanel({
       </div>
 
       {scheduleBlocks.length === 0 ? (
-        <Empty className="siga-glass-inner mt-5 rounded-2xl border border-dashed">
+        <Empty className="siga-subsurface mt-5 rounded-2xl border border-dashed">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <CalendarClock aria-hidden="true" />
@@ -234,7 +234,7 @@ export function StudentSchedulePanel({
             <div
               role="tablist"
               aria-label="Seleccionar día de la semana"
-              className="siga-glass-inner grid grid-cols-5 gap-1 rounded-2xl border p-1"
+              className="siga-subsurface grid grid-cols-5 gap-1 rounded-2xl border p-1"
             >
               {SCHOOL_DAYS.map((d) => {
                 const isSelected = selectedDay === d.day;
@@ -263,7 +263,7 @@ export function StudentSchedulePanel({
             </div>
 
             {mobileDayBlocks.length === 0 ? (
-              <div className="siga-glass-inner rounded-2xl border border-dashed p-4 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface rounded-2xl border border-dashed p-4 text-center text-xs text-muted-foreground">
                 Sin bloques asignados para el día{" "}
                 {SCHOOL_DAYS.find((d) => d.day === selectedDay)?.label}.
               </div>
@@ -285,7 +285,7 @@ export function StudentSchedulePanel({
                 <div
                   key={d.day}
                   className={cn(
-                    "siga-glass-inner flex flex-col gap-2.5 rounded-2xl border p-3",
+                    "siga-subsurface flex flex-col gap-2.5 rounded-2xl border p-3",
                     isToday && "ring-1 ring-primary/45"
                   )}
                 >

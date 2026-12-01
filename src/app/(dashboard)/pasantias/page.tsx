@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
 import { RoleGenericDashboardView } from "@/components/dashboard/RoleGenericDashboardView";
+import { StudentInternshipPortalView } from "@/components/pasantias/StudentInternshipPortalView";
+import { getStudentInternshipPortalData } from "@/features/pasantias/student-internship-data";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
 import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 
@@ -11,7 +13,7 @@ import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: 'Coordinación de Pasantías · S.I.G.A. — E.T.C. "Andrés Bello"',
+  title: 'Portal de Pasantías · S.I.G.A. — E.T.C. "Andrés Bello"',
 };
 
 function getCaracasTimeContext(): { todayIso: string; greeting: string } {
@@ -43,6 +45,27 @@ export default async function PasantiasHomePage() {
   if (!canRoleAccessDashboardPath(profile.primaryRole, "/pasantias")) {
     redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
   }
+
+  if (profile.primaryRole === "estudiante") {
+    if (profile.accessTier !== "verified_workspace") {
+      redirect("/estudiante");
+    }
+
+    const portalData = await getStudentInternshipPortalData(profile);
+    if (portalData.accessMode === "blocked") {
+      redirect("/estudiante");
+    }
+
+    return <StudentInternshipPortalView data={portalData} />;
+  }
+
+  if (
+    profile.primaryRole === "docente" ||
+    profile.primaryRole === "coordinador_mencion"
+  ) {
+    redirect("/pasantias/tutor");
+  }
+
   const { todayIso, greeting } = getCaracasTimeContext();
 
   return (

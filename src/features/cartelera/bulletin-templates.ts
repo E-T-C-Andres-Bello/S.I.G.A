@@ -81,7 +81,7 @@ export const BULLETIN_TEMPLATES: readonly BulletinTemplate[] = [
       "",
       "---",
       "",
-      "Para consultar tu promedio proyectado antes del cierre, utiliza el simulador de notas en tu pantalla de inicio.",
+      "Para consultar tu promedio y calificaciones acumuladas, ingresa a tu sección de Resumen Académico.",
     ].join("\n"),
   },
   {

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -165,7 +165,7 @@ export function ControlEstudiosNotasView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
       {!embedded && (
-        <header className="siga-glass-surface flex flex-col gap-3 rounded-[26px] border p-5 sm:flex-row sm:items-center sm:justify-between">
+        <header className="siga-surface flex flex-col gap-3 rounded-[26px] border p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
               <ClipboardCheck className="size-3.5" />
@@ -216,7 +216,7 @@ export function ControlEstudiosNotasView({
                 "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition",
                 tab === t.key
                   ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "siga-glass-pill text-muted-foreground hover:text-foreground"
+                  : "siga-pill text-muted-foreground hover:text-foreground"
               )}
             >
               <Icon className="size-3.5" />
@@ -228,14 +228,14 @@ export function ControlEstudiosNotasView({
 
       {/* TAB 1: CONSOLIDACIÓN MPPE */}
       {tab === "actas" && (
-        <div className="siga-glass-surface space-y-4 rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface space-y-4 rounded-[26px] border p-5 sm:p-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <select
               value={data.selectedSectionId ?? ""}
               onChange={(e) =>
                 handleFilterNav(e.target.value, data.selectedMomentoId, null)
               }
-              className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+              className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
             >
               {data.sections.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -253,7 +253,7 @@ export function ControlEstudiosNotasView({
                   data.selectedCurriculumSubjectId
                 )
               }
-              className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+              className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
             >
               {data.momentos.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -271,7 +271,7 @@ export function ControlEstudiosNotasView({
                   e.target.value
                 )
               }
-              className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+              className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
             >
               {sectionSubjects.map((cs) => (
                 <option key={cs.id} value={cs.id}>
@@ -284,12 +284,12 @@ export function ControlEstudiosNotasView({
               value={auditReason}
               onChange={(e) => setAuditReason(e.target.value)}
               placeholder="Motivo de corrección / acta"
-              className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+              className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
             />
           </div>
 
           {data.gradeRows.length === 0 ? (
-            <div className="siga-glass-inner rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+            <div className="siga-subsurface rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
               No hay estudiantes activos en la sección seleccionada.
             </div>
           ) : (
@@ -337,7 +337,7 @@ export function ControlEstudiosNotasView({
                                   [row.enrollmentId]: e.target.value,
                                 }))
                               }
-                              className="siga-glass-inner h-8 w-24 rounded-lg border px-2 text-xs outline-none"
+                              className="siga-subsurface h-8 w-24 rounded-lg border px-2 text-xs outline-none"
                             >
                               <option value="">—</option>
                               {["A", "B", "C", "D", "E"].map((lit) => (
@@ -361,7 +361,7 @@ export function ControlEstudiosNotasView({
                                   [row.enrollmentId]: e.target.value,
                                 }))
                               }
-                              className="siga-glass-inner h-8 w-20 rounded-lg border px-2 text-xs outline-none"
+                              className="siga-subsurface h-8 w-20 rounded-lg border px-2 text-xs outline-none"
                             />
                           )}
                         </td>
@@ -391,7 +391,7 @@ export function ControlEstudiosNotasView({
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <form
             onSubmit={handleSavePending}
-            className="siga-glass-surface space-y-3 rounded-[26px] border p-5 sm:p-6 lg:col-span-4"
+            className="siga-surface space-y-3 rounded-[26px] border p-5 sm:p-6 lg:col-span-4"
           >
             <h2 className="text-base font-medium text-foreground">
               Registrar Materia Pendiente
@@ -404,7 +404,7 @@ export function ControlEstudiosNotasView({
               required
               value={pendStudentId}
               onChange={(e) => setPendStudentId(e.target.value)}
-              className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+              className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
             >
               {data.gradeRows.map((g) => (
                 <option key={g.studentUserId} value={g.studentUserId}>
@@ -417,7 +417,7 @@ export function ControlEstudiosNotasView({
               required
               value={pendSubjectId}
               onChange={(e) => setPendSubjectId(e.target.value)}
-              className="siga-glass-inner h-9 w-full rounded-xl border px-3 text-xs outline-none"
+              className="siga-subsurface h-9 w-full rounded-xl border px-3 text-xs outline-none"
             >
               {data.curriculumSubjects.map((cs) => (
                 <option key={cs.id} value={cs.id}>
@@ -430,7 +430,7 @@ export function ControlEstudiosNotasView({
               <select
                 value={pendAttempt}
                 onChange={(e) => setPendAttempt(Number(e.target.value))}
-                className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+                className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
               >
                 {[1, 2, 3, 4].map((n) => (
                   <option key={n} value={n}>
@@ -444,7 +444,7 @@ export function ControlEstudiosNotasView({
                 max={20}
                 value={pendGrade}
                 onChange={(e) => setPendGrade(Number(e.target.value))}
-                className="siga-glass-inner h-9 rounded-xl border px-3 text-xs outline-none"
+                className="siga-subsurface h-9 rounded-xl border px-3 text-xs outline-none"
               />
             </div>
 
@@ -458,12 +458,12 @@ export function ControlEstudiosNotasView({
             </button>
           </form>
 
-          <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
+          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
             <h2 className="text-base font-medium text-foreground">
               Historial de Materias Pendientes
             </h2>
             {data.pendingAttempts.length === 0 ? (
-              <div className="siga-glass-inner mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface mt-4 rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
                 No hay evaluaciones de materia pendiente registradas.
               </div>
             ) : (
@@ -517,20 +517,20 @@ export function ControlEstudiosNotasView({
 
       {/* TAB 3: AUDITORÍA INMUTABLE */}
       {tab === "auditoria" && (
-        <div className="siga-glass-surface rounded-[26px] border p-5 sm:p-6">
+        <div className="siga-surface rounded-[26px] border p-5 sm:p-6">
           <h2 className="text-base font-medium text-foreground">
             Bitácora Inmutable de Calificaciones y Cierres
           </h2>
           <div className="mt-4 space-y-2">
             {data.recentAuditLogs.length === 0 ? (
-              <div className="siga-glass-inner rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+              <div className="siga-subsurface rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
                 Sin movimientos registrados en la bitácora.
               </div>
             ) : (
               data.recentAuditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="siga-glass-inner flex flex-col justify-between gap-2 rounded-2xl border px-4 py-3 text-xs sm:flex-row sm:items-center"
+                  className="siga-subsurface flex flex-col justify-between gap-2 rounded-2xl border px-4 py-3 text-xs sm:flex-row sm:items-center"
                 >
                   <div>
                     <p className="font-medium text-foreground">

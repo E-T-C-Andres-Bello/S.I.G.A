@@ -1,29 +1,34 @@
-import * as Sentry from "@sentry/nextjs";
-import {
-  SIGA_DATA_COLLECTION,
-  getSentryEnvironment,
-  getSentryTracesSampleRate,
-  isSentryRuntimeEnabled,
-  scrubSentryBreadcrumb,
-  scrubSentryEvent,
-} from "@/lib/analytics/sentry-scrub";
-
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim();
-const sentryActive = isSentryRuntimeEnabled(dsn);
+const sentryActive =
+  Boolean(dsn) &&
+  (process.env.NODE_ENV === "production" ||
+    process.env.NEXT_PUBLIC_SENTRY_DEV_ENABLED === "1");
 
-if (sentryActive) {
-  Sentry.init({
-    dsn,
-    enabled: true,
-    environment: getSentryEnvironment(),
-    dataCollection: SIGA_DATA_COLLECTION,
-    tunnel: true,
-    tracesSampleRate: getSentryTracesSampleRate(),
-    beforeSend: scrubSentryEvent,
-    beforeBreadcrumb: scrubSentryBreadcrumb,
+let routerTransitionCapture: ((href: string, navigationType: string) => void) | null =
+  null;
+
+if (sentryActive && dsn) {
+  void Promise.all([
+    import("@sentry/nextjs"),
+    import("@/lib/analytics/sentry-scrub"),
+  ]).then(([Sentry, scrub]) => {
+    Sentry.init({
+      dsn,
+      enabled: true,
+      environment: scrub.getSentryEnvironment(),
+      dataCollection: scrub.SIGA_DATA_COLLECTION,
+      tunnel: true,
+      tracesSampleRate: scrub.getSentryTracesSampleRate(),
+      beforeSend: scrub.scrubSentryEvent,
+      beforeBreadcrumb: scrub.scrubSentryBreadcrumb,
+    });
+    routerTransitionCapture = Sentry.captureRouterTransitionStart;
   });
 }
 
-export const onRouterTransitionStart = sentryActive
-  ? Sentry.captureRouterTransitionStart
-  : () => {};
+export function onRouterTransitionStart(
+  href: string,
+  navigationType: string
+): void {
+  routerTransitionCapture?.(href, navigationType);
+}

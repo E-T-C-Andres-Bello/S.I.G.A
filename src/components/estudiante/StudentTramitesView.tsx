@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -612,7 +612,7 @@ export function StudentTramitesView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-8">
       {embedded ? (
-        <div className="siga-glass-surface flex flex-col justify-between gap-3 rounded-[28px] border p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="siga-surface flex flex-col justify-between gap-3 rounded-[20px] border p-5 sm:flex-row sm:items-center sm:p-6">
           <div>
             <h2 className="text-base leading-snug font-semibold tracking-[-0.02em] text-foreground">
               Trámites Express y Constancias
@@ -665,7 +665,7 @@ export function StudentTramitesView({
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* Columna izquierda: Nueva Solicitud */}
-        <Card className="siga-glass-surface rounded-[28px] lg:col-span-5">
+        <Card className="siga-surface rounded-[20px] lg:col-span-5">
           <CardHeader>
             <CardTitle className="text-base">Nueva Solicitud</CardTitle>
             <CardDescription>
@@ -689,7 +689,7 @@ export function StudentTramitesView({
                   >
                     <SelectTrigger
                       id="request-type-select"
-                      className="siga-glass-inner w-full rounded-xl"
+                      className="siga-subsurface w-full rounded-xl"
                     >
                       <SelectValue placeholder="Selecciona un trámite" />
                     </SelectTrigger>
@@ -802,7 +802,7 @@ export function StudentTramitesView({
                 ) : (
                   <>
                     {/* Tarjeta de arancel vigente y datos de pago */}
-                    <div className="siga-glass-inner flex flex-col gap-2.5 rounded-2xl border p-3.5 text-xs">
+                    <div className="siga-subsurface flex flex-col gap-2.5 rounded-2xl border p-3.5 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
                           <Banknote
@@ -954,7 +954,7 @@ export function StudentTramitesView({
                       >
                         <SelectTrigger
                           id="payment-method-select"
-                          className="siga-glass-inner w-full rounded-xl"
+                          className="siga-subsurface w-full rounded-xl"
                         >
                           <SelectValue placeholder="Selecciona cómo cubrir el arancel" />
                         </SelectTrigger>
@@ -997,7 +997,7 @@ export function StudentTramitesView({
                           >
                             <SelectTrigger
                               id="payment-bank-select"
-                              className="siga-glass-inner w-full rounded-xl"
+                              className="siga-subsurface w-full rounded-xl"
                             >
                               <SelectValue placeholder="Selecciona tu banco" />
                             </SelectTrigger>
@@ -1028,7 +1028,7 @@ export function StudentTramitesView({
                               placeholder="Ej. 00123456"
                               maxLength={16}
                               disabled={formFieldsDisabled}
-                              className="siga-glass-inner rounded-xl font-mono"
+                              className="siga-subsurface rounded-xl font-mono"
                             />
                           </Field>
 
@@ -1046,7 +1046,7 @@ export function StudentTramitesView({
                                 if (formError) setFormError(null);
                               }}
                               disabled={formFieldsDisabled}
-                              className="siga-glass-inner rounded-xl"
+                              className="siga-subsurface rounded-xl"
                             />
                           </Field>
                         </div>
@@ -1154,7 +1154,7 @@ export function StudentTramitesView({
                           }}
                           placeholder="Explica brevemente tu situación o el motivo por el cual solicitas la exoneración del arancel..."
                           disabled={formFieldsDisabled}
-                          className="siga-glass-inner rounded-xl"
+                          className="siga-subsurface rounded-xl"
                         />
                         <FieldDescription>
                           Mínimo 10 caracteres. Control de Estudios o Dirección
@@ -1186,7 +1186,7 @@ export function StudentTramitesView({
                             : "Ej. Requerida para trámite de beca o pasantías..."
                         }
                         aria-invalid={Boolean(formError) || undefined}
-                        className="siga-glass-inner rounded-xl"
+                        className="siga-subsurface rounded-xl"
                       />
                       <FieldDescription>
                         Máximo 600 caracteres. Las constancias y solvencias
@@ -1224,7 +1224,7 @@ export function StudentTramitesView({
         {/* Columna derecha: Seguimiento en tiempo real + Documentos Emitidos */}
         <div className="flex flex-col gap-5 lg:col-span-7">
           {/* Documentos Oficiales Emitidos */}
-          <Card className="siga-glass-surface rounded-[28px]">
+          <Card className="siga-surface rounded-[20px]">
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -1243,7 +1243,7 @@ export function StudentTramitesView({
             </CardHeader>
             <CardContent>
               {officialDocs.length === 0 ? (
-                <Empty className="siga-glass-inner rounded-2xl border border-dashed py-8">
+                <Empty className="siga-subsurface rounded-2xl border border-dashed py-8">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <FileCheck2 aria-hidden="true" />
@@ -1270,7 +1270,7 @@ export function StudentTramitesView({
                     return (
                       <div
                         key={doc.id}
-                        className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
+                        className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1367,7 +1367,7 @@ export function StudentTramitesView({
           </Card>
 
           {/* Historial de Solicitudes */}
-          <Card className="siga-glass-surface rounded-[28px]">
+          <Card className="siga-surface rounded-[20px]">
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -1387,7 +1387,7 @@ export function StudentTramitesView({
             </CardHeader>
             <CardContent>
               {trackingRequests.length === 0 ? (
-                <Empty className="siga-glass-inner rounded-2xl border border-dashed py-8">
+                <Empty className="siga-subsurface rounded-2xl border border-dashed py-8">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <FileText aria-hidden="true" />
@@ -1409,7 +1409,7 @@ export function StudentTramitesView({
                   {trackingRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
+                      className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">

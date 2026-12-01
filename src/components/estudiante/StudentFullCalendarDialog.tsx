@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -201,7 +201,7 @@ export function StudentFullCalendarDialog({
             type="button"
             variant="outline"
             size="sm"
-            className="siga-glass-inner w-full cursor-pointer rounded-xl text-xs"
+            className="siga-subsurface w-full cursor-pointer rounded-xl text-xs"
           >
             <CalendarDays data-icon="inline-start" aria-hidden="true" />
             Ver calendario completo
@@ -209,7 +209,7 @@ export function StudentFullCalendarDialog({
         )}
       </DialogTrigger>
 
-      <DialogContent className="font-hero max-h-[90vh] overflow-y-auto rounded-[28px] p-5 sm:max-w-4xl sm:p-6">
+      <DialogContent className="font-hero max-h-[90vh] overflow-y-auto rounded-[20px] p-5 sm:max-w-4xl sm:p-6">
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2 pr-8">
             <DialogTitle className="flex items-center gap-2 text-lg">

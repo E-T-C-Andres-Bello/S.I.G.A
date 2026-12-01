@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+﻿import { Skeleton } from "@/components/ui/skeleton";
 
 export default function EstudianteLoading() {
   return (
@@ -18,15 +18,15 @@ export default function EstudianteLoading() {
       <Skeleton className="h-11 w-full rounded-2xl sm:w-96" />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <Skeleton className="h-64 rounded-[28px] lg:col-span-8" />
-        <Skeleton className="h-64 rounded-[28px] lg:col-span-4" />
+        <Skeleton className="h-64 rounded-[20px] lg:col-span-8" />
+        <Skeleton className="h-64 rounded-[20px] lg:col-span-4" />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Skeleton className="h-36 rounded-[24px]" />
-        <Skeleton className="h-36 rounded-[24px]" />
-        <Skeleton className="h-36 rounded-[24px]" />
-        <Skeleton className="h-36 rounded-[24px]" />
+        <Skeleton className="h-36 rounded-[20px]" />
+        <Skeleton className="h-36 rounded-[20px]" />
+        <Skeleton className="h-36 rounded-[20px]" />
+        <Skeleton className="h-36 rounded-[20px]" />
       </div>
     </div>
   );

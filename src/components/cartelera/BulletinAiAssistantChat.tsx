@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
@@ -336,7 +336,7 @@ export function BulletinAiAssistantChat({
   return (
     <section
       aria-label="Asistente IA para redactar comunicados"
-      className="siga-glass-surface overflow-hidden rounded-[28px] border"
+      className="siga-surface overflow-hidden rounded-[20px] border"
     >
       {/* Cabecera del asistente */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5">
@@ -443,7 +443,7 @@ export function BulletinAiAssistantChat({
                       ? "rounded-br-sm text-white"
                       : msg.isError
                         ? "rounded-bl-sm border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-200"
-                        : "siga-glass-inner rounded-bl-sm border text-foreground"
+                        : "siga-subsurface rounded-bl-sm border text-foreground"
                   )}
                   style={
                     msg.role === "user"
@@ -544,7 +544,7 @@ export function BulletinAiAssistantChat({
         )}
 
         {loading ? (
-          <div className="siga-glass-inner flex w-fit items-center gap-2 rounded-2xl rounded-bl-sm border px-3.5 py-2 text-xs text-muted-foreground">
+          <div className="siga-subsurface flex w-fit items-center gap-2 rounded-2xl rounded-bl-sm border px-3.5 py-2 text-xs text-muted-foreground">
             <Spinner className="size-3.5" />
             <span>Preparando propuesta editorial...</span>
           </div>

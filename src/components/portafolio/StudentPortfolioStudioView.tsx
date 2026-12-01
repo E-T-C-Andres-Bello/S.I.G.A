@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
@@ -316,7 +316,7 @@ export function StudentPortfolioStudioView({
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5 pb-10">
       {/* Barra superior del Estudio de Portafolio */}
-      <header className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card/90 p-4 shadow-xs backdrop-blur-sm lg:flex-row lg:items-center lg:justify-between">
+      <header className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card/90 p-4 shadow-xs lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">

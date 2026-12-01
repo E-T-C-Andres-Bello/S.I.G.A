@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
@@ -36,7 +36,7 @@ export function ControlEstudiosUnifiedView({
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
       {/* Cabecera unificada de Control de Estudios y Secretaría */}
-      <header className="siga-glass-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
+      <header className="siga-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
             <GraduationCap className="size-3.5" />
@@ -56,7 +56,7 @@ export function ControlEstudiosUnifiedView({
         <div
           role="tablist"
           aria-label="Secciones de Control de Estudios y Secretaría"
-          className="siga-glass-inner flex flex-wrap items-center gap-1 rounded-2xl border p-1"
+          className="siga-subsurface flex flex-wrap items-center gap-1 rounded-2xl border p-1"
         >
           {(
             [

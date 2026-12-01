@@ -221,7 +221,7 @@ export default async function AulaVirtualCourseStandalonePage({
                     href={`/estudiante/asignaturas/${encodeURIComponent(course.subjectCode)}`}
                   >
                     <BookOpen data-icon="inline-start" />
-                    Consultar notas y simulador de esta materia
+                    Consultar notas y evaluaciones de esta materia
                   </Link>
                 </Button>
               ) : null}

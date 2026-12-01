@@ -7,7 +7,6 @@ import {
   type NeonAuthSessionContext,
 } from "@/lib/db/neon";
 import { EVALUATION_TYPE_LABELS } from "./curriculum-tracks";
-import type { SubjectSimulatorInput } from "./grade-simulator";
 import { computeStudentMedals, type StudentMedal } from "./medals";
 import {
   normalizeAffectedBlocksJson,
@@ -106,7 +105,6 @@ export interface StudentDashboardData {
   calendarEvents: StudentCalendarEventItem[];
   scheduleBlocks: StudentScheduleBlock[];
   teacherAbsenceAlerts: StudentTeacherAbsenceAlert[];
-  simulatorSubjects: SubjectSimulatorInput[];
   pendingSubjects: PendingSubjectAttemptSummary[];
   medals: StudentMedal[];
 }
@@ -258,7 +256,6 @@ const EMPTY_STUDENT_DASHBOARD: StudentDashboardData = {
   calendarEvents: [],
   scheduleBlocks: [],
   teacherAbsenceAlerts: [],
-  simulatorSubjects: [],
   pendingSubjects: [],
   medals: computeStudentMedals({
     accessTier: "verified_workspace",
@@ -272,8 +269,8 @@ const EMPTY_STUDENT_DASHBOARD: StudentDashboardData = {
 };
 
 /**
- * Carga exclusivamente datos reales de matrícula, rendimiento, horario fijo,
- * simulador y medallas para el estudiante verificado bajo RLS en Neon.
+ * Carga exclusivamente datos reales de matrícula, rendimiento, horario fijo
+ * y medallas para el estudiante verificado bajo RLS en Neon.
  */
 export async function getStudentDashboardData(
   internalUserId: string,
@@ -675,54 +672,9 @@ export async function getStudentDashboardData(
       ? Math.round((gradedSubjectsCount / subjectsSummary.length) * 100)
       : 0;
 
-  const planByAssignmentId = new Map(
-    publishedPlans.map((p) => [p.teacher_assignment_id, p])
-  );
   const scoreRowByItemId = new Map(
     scoresForEnrollment.map((s) => [s.evaluation_item_id, s])
   );
-  const itemsByPlanId = new Map<string, typeof evalItemsForMoment>();
-  for (const item of evalItemsForMoment) {
-    const bucket = itemsByPlanId.get(item.evaluation_plan_id) ?? [];
-    bucket.push(item);
-    itemsByPlanId.set(item.evaluation_plan_id, bucket);
-  }
-
-  const simulatorSubjects: SubjectSimulatorInput[] = curriculumList
-    .map((item) => {
-      const subj = unwrapSingle(item.subjects);
-      if (!subj) return null;
-      const assignmentId = assignmentBySubjectId.get(item.id);
-      const plan = assignmentId ? planByAssignmentId.get(assignmentId) : undefined;
-      const items = plan ? itemsByPlanId.get(plan.id) ?? [] : [];
-
-      return {
-        curriculumSubjectId: item.id,
-        subjectCode: subj.code,
-        subjectName: subj.name,
-        gradingScale: subj.grading_scale,
-        passingThreshold: Number(subj.passing_threshold || 10),
-        planTitle: plan?.title ?? null,
-        planStatus: plan?.status ?? null,
-        items: items.map((ei) => {
-          const sc = scoreRowByItemId.get(ei.id);
-          return {
-            id: ei.id,
-            title: ei.title,
-            evaluationType: ei.evaluation_type,
-            weightPercent: Number(ei.weight_percent),
-            maxPoints: Number(ei.max_points ?? 20),
-            scheduledDate: ei.scheduled_date,
-            recordedScore:
-              sc?.numeric_score !== null && sc?.numeric_score !== undefined
-                ? Number(sc.numeric_score)
-                : null,
-          };
-        }),
-      };
-    })
-    .filter((s): s is SubjectSimulatorInput => s !== null)
-    .sort((a, b) => a.subjectName.localeCompare(b.subjectName, "es"));
 
   const scheduleRows = Array.isArray(scheduleRpcResult.data)
     ? (scheduleRpcResult.data as ScheduleRpcRow[])
@@ -891,7 +843,6 @@ export async function getStudentDashboardData(
     calendarEvents,
     scheduleBlocks,
     teacherAbsenceAlerts,
-    simulatorSubjects,
     pendingSubjects,
     medals,
   };

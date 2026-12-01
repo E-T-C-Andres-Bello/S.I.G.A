@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -103,9 +103,9 @@ export function StudentSubjectDetailView({
       >
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Button asChild variant="outline" size="sm" className="rounded-xl">
-            <Link href="/estudiante/asignaturas" prefetch={true}>
+            <Link href="/estudiante/historial">
               <ArrowLeft data-icon="inline-start" />
-              Asignaturas y Pensum
+              Resumen Académico
             </Link>
           </Button>
           <span aria-hidden="true">/</span>
@@ -126,7 +126,7 @@ export function StudentSubjectDetailView({
             >
               <SelectTrigger
                 aria-label="Cambiar de asignatura rápidamente"
-                className="siga-glass-surface w-full rounded-xl"
+                className="siga-surface w-full rounded-xl"
               >
                 <SelectValue placeholder="Ir a otra asignatura" />
               </SelectTrigger>
@@ -147,7 +147,7 @@ export function StudentSubjectDetailView({
       {/* Hero de la asignatura */}
       <section
         aria-label={`Resumen de ${subject.subjectName}`}
-        className="siga-glass-hero relative overflow-hidden rounded-[28px] border p-6 text-white sm:p-7"
+        className="siga-hero relative overflow-hidden rounded-[20px] border p-6 text-white sm:p-7"
       >
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
           <div className="space-y-3">
@@ -254,7 +254,7 @@ export function StudentSubjectDetailView({
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="flex flex-col gap-6 xl:col-span-8">
           {!data.isCurrentlyEnrolledSubject ? (
-            <section className="siga-glass-surface rounded-[28px] border p-6">
+            <section className="siga-surface rounded-[20px] border p-6">
               <Empty className="border-0 p-2">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -276,7 +276,7 @@ export function StudentSubjectDetailView({
               </Empty>
             </section>
           ) : data.moments.length === 0 ? (
-            <section className="siga-glass-surface rounded-[28px] border p-6">
+            <section className="siga-surface rounded-[20px] border p-6">
               <Empty className="border-0 p-2">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -293,7 +293,7 @@ export function StudentSubjectDetailView({
               </Empty>
             </section>
           ) : (
-            <section className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
+            <section className="siga-surface rounded-[20px] border p-5 sm:p-6">
               <SubjectMomentsWorkspace
                 accessTier={data.accessTier}
                 schoolYearName={data.schoolYearName}
@@ -311,7 +311,7 @@ export function StudentSubjectDetailView({
         <aside className="flex flex-col gap-5 xl:col-span-4">
           <section
             aria-label="Horario de clases de la asignatura"
-            className="siga-glass-surface space-y-3.5 rounded-[24px] border p-5"
+            className="siga-surface space-y-3.5 rounded-[20px] border p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-foreground">
@@ -332,7 +332,7 @@ export function StudentSubjectDetailView({
                 {data.scheduleBlocks.map((block) => (
                   <li
                     key={block.id}
-                    className="siga-glass-inner flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
+                    className="siga-subsurface flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs"
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-foreground">
@@ -355,7 +355,7 @@ export function StudentSubjectDetailView({
           {data.attendance && data.attendance.totalSessions > 0 ? (
             <section
               aria-label="Asistencia en la asignatura"
-              className="siga-glass-surface space-y-3 rounded-[24px] border p-5"
+              className="siga-surface space-y-3 rounded-[20px] border p-5"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-foreground">
@@ -366,7 +366,7 @@ export function StudentSubjectDetailView({
                 </Badge>
               </div>
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="siga-glass-inner rounded-xl border p-2.5">
+                <div className="siga-subsurface rounded-xl border p-2.5">
                   <span className="text-[10.5px] text-muted-foreground">
                     Presente
                   </span>
@@ -374,7 +374,7 @@ export function StudentSubjectDetailView({
                     {data.attendance.presentCount}
                   </p>
                 </div>
-                <div className="siga-glass-inner rounded-xl border p-2.5">
+                <div className="siga-subsurface rounded-xl border p-2.5">
                   <span className="text-[10.5px] text-muted-foreground">
                     Retardo / Justif.
                   </span>
@@ -382,7 +382,7 @@ export function StudentSubjectDetailView({
                     {data.attendance.lateCount + data.attendance.justifiedCount}
                   </p>
                 </div>
-                <div className="siga-glass-inner col-span-2 flex items-center justify-between rounded-xl border px-3 py-2">
+                <div className="siga-subsurface col-span-2 flex items-center justify-between rounded-xl border px-3 py-2">
                   <span className="text-[11px] text-muted-foreground">
                     Inasistencias injustificadas
                   </span>
@@ -397,7 +397,7 @@ export function StudentSubjectDetailView({
           {data.progression ? (
             <section
               aria-label="Trayectoria curricular"
-              className="siga-glass-surface space-y-3.5 rounded-[24px] border p-5"
+              className="siga-surface space-y-3.5 rounded-[20px] border p-5"
             >
               <div>
                 <h2 className="text-sm font-semibold text-foreground">
@@ -426,7 +426,7 @@ export function StudentSubjectDetailView({
                           "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
                           isCurrent
                             ? "border-primary/50 bg-primary/10 font-semibold text-foreground dark:border-sky-400/50 dark:bg-sky-400/15"
-                            : "siga-glass-inner text-muted-foreground hover:text-foreground"
+                            : "siga-subsurface text-muted-foreground hover:text-foreground"
                         )}
                       >
                         <div className="min-w-0">
@@ -457,7 +457,7 @@ export function StudentSubjectDetailView({
           {data.pendingAttempts.length > 0 ? (
             <section
               aria-label="Intentos de materia pendiente"
-              className="siga-glass-surface space-y-3 rounded-[24px] border p-5"
+              className="siga-surface space-y-3 rounded-[20px] border p-5"
             >
               <h2 className="text-sm font-semibold text-foreground">
                 Materia Pendiente (Intentos)
@@ -466,7 +466,7 @@ export function StudentSubjectDetailView({
                 {data.pendingAttempts.map((att) => (
                   <div
                     key={att.id}
-                    className="siga-glass-inner flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+                    className="siga-subsurface flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
                   >
                     <span className="text-muted-foreground tabular-nums">
                       Intento {att.attemptNumber}/4 · {att.examDate}

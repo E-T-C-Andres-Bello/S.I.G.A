@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -318,10 +318,10 @@ export function SchoolBulletinView({
   return (
     <div className="flex flex-col gap-6 pb-8">
       {/* Cabecera institucional */}
-      <header className="siga-glass-surface flex flex-col justify-between gap-4 rounded-[28px] border p-5 sm:flex-row sm:items-center sm:p-6">
+      <header className="siga-surface flex flex-col justify-between gap-4 rounded-[20px] border p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="siga-glass-inner inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold text-primary dark:text-[#7dd3fc]">
+            <span className="siga-subsurface inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold text-primary dark:text-[#7dd3fc]">
               <Megaphone className="size-3.5" aria-hidden="true" />
               Canal Oficial E.T.C. &ldquo;Andrés Bello&rdquo;
             </span>
@@ -374,7 +374,7 @@ export function SchoolBulletinView({
         onValueChange={handleSectionChange}
         className="w-full"
       >
-        <TabsList className="siga-glass-surface h-auto w-fit gap-1 rounded-2xl border p-1.5">
+        <TabsList className="siga-surface h-auto w-fit gap-1 rounded-2xl border p-1.5">
           <TabsTrigger
             value="por_leer"
             className="cursor-pointer rounded-xl px-4 py-2 text-xs font-medium"
@@ -410,7 +410,7 @@ export function SchoolBulletinView({
       {/* Barra de búsqueda (adaptador listo para Algolia) y filtros */}
       <section
         aria-label="Filtros y buscador de comunicados"
-        className="siga-glass-surface flex flex-col gap-3.5 rounded-[24px] border p-4 sm:p-5"
+        className="siga-surface flex flex-col gap-3.5 rounded-[20px] border p-4 sm:p-5"
       >
         <div className="relative flex-1">
           <Search
@@ -476,10 +476,10 @@ export function SchoolBulletinView({
 
       {/* Feed de comunicados de la sección activa */}
       {filteredItems.length === 0 ? (
-        <section className="siga-glass-surface flex flex-col items-center justify-center rounded-[28px] border border-dashed px-6 py-14 text-center">
+        <section className="siga-surface flex flex-col items-center justify-center rounded-[20px] border border-dashed px-6 py-14 text-center">
           <span
             className={cn(
-              "siga-glass-inner flex size-14 items-center justify-center rounded-2xl border",
+              "siga-subsurface flex size-14 items-center justify-center rounded-2xl border",
               activeSection === "por_leer" && readItems.length > 0
                 ? "text-emerald-600 dark:text-emerald-400"
                 : "text-primary dark:text-[#7dd3fc]"
@@ -569,7 +569,7 @@ export function SchoolBulletinView({
             return (
               <article
                 key={item.id}
-                className="siga-glass-surface group flex flex-col overflow-hidden rounded-[24px] border transition-transform duration-200 hover:-translate-y-0.5"
+                className="siga-surface group flex flex-col overflow-hidden rounded-[20px] border transition-transform duration-200 hover:-translate-y-0.5"
               >
                 {/* Portada o cabecera cromática */}
                 <button
@@ -606,19 +606,19 @@ export function SchoolBulletinView({
                   )}
 
                   <div className="absolute inset-x-3.5 top-3 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-black/35 px-2.5 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-md">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-black/35 px-2.5 py-0.5 text-[10.5px] font-semibold text-white">
                       {meta.shortLabel}
                     </span>
                     <div className="flex items-center gap-1.5">
                       {countdown ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/40 px-2 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur-md">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/40 px-2 py-0.5 text-[10.5px] font-semibold text-white">
                           <CalendarDays className="size-3" aria-hidden="true" />
                           {countdown.label}
                         </span>
                       ) : null}
                       {item.isPinned ? (
                         <span
-                          className="inline-flex size-6 items-center justify-center rounded-full border border-amber-200/45 bg-amber-400/30 text-amber-100 backdrop-blur-md"
+                          className="inline-flex size-6 items-center justify-center rounded-full border border-amber-200/45 bg-amber-400/30 text-amber-100"
                           title="Fijado"
                         >
                           <Pin className="size-3" aria-hidden="true" />

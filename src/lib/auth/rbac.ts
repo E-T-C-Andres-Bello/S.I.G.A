@@ -32,6 +32,7 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
       "coordinador_pasantias",
       "direccion",
       "docente",
+      "coordinador_mencion",
       "estudiante",
     ],
   },

@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  analyzeSubjectSimulation,
-  computeMppeFinalNumeric,
-  simulateSubjectWhatIf,
-} from "../grade-simulator";
-import {
   classifyCurriculumAxis,
   formatCurriculumWorkload,
   getSubjectProgressionContext,
@@ -44,8 +39,16 @@ import {
   sanitizeNotificationActionUrl,
 } from "../../notificaciones/notification-meta";
 import {
+  buildFichaAcademicaData,
+  buildMultianualTrendSeries,
+  buildRemainingCurriculumRows,
   buildStudentAcademicHistory,
+  computeEfficiencyIndex,
+  computeMppeFinalNumeric,
+  computeTechnicalCoreAverage,
+  formatMppeGradeInWords,
   formatPromedioDisplay,
+  formatStudentExpedienteCode,
 } from "../academic-history";
 import {
   buildScheduleMatrix,
@@ -66,140 +69,6 @@ test("computeMppeFinalNumeric clamps and rounds according to MPPE scale 1-20", (
   assert.equal(computeMppeFinalNumeric(9.5), 10);
   assert.equal(computeMppeFinalNumeric(15.6), 16);
   assert.equal(computeMppeFinalNumeric(24), 20);
-});
-
-test("analyzeSubjectSimulation calculates achievable target across pending items", () => {
-  const analysis = analyzeSubjectSimulation({
-    curriculumSubjectId: "cs-1",
-    subjectCode: "MAT-5",
-    subjectName: "Matemática",
-    gradingScale: "NUMERIC_1_20",
-    passingThreshold: 10,
-    planTitle: "Plan I Momento",
-    planStatus: "published",
-    items: [
-      {
-        id: "i1",
-        title: "Prueba 1",
-        evaluationType: "classroom_activity",
-        weightPercent: 50,
-        maxPoints: 20,
-        scheduledDate: "2026-10-15",
-        recordedScore: 8,
-      },
-      {
-        id: "i2",
-        title: "Proyecto",
-        evaluationType: "project",
-        weightPercent: 50,
-        maxPoints: 20,
-        scheduledDate: "2026-11-20",
-        recordedScore: null,
-      },
-    ],
-  });
-
-  assert.equal(analysis.status, "achievable");
-  assert.equal(analysis.earnedWeightedPoints, 4);
-  assert.equal(analysis.pendingWeight, 50);
-  assert.equal(analysis.requiredUniformScore, 12);
-});
-
-test("analyzeSubjectSimulation identifies secured and unreachable states accurately", () => {
-  const secured = analyzeSubjectSimulation({
-    curriculumSubjectId: "cs-2",
-    subjectCode: "TEL-5",
-    subjectName: "Redes",
-    gradingScale: "NUMERIC_1_20",
-    passingThreshold: 10,
-    planTitle: "Plan",
-    planStatus: "published",
-    items: [
-      {
-        id: "a",
-        title: "Lab 1",
-        evaluationType: "lab_mention",
-        weightPercent: 60,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: 18,
-      },
-      {
-        id: "b",
-        title: "Lab 2",
-        evaluationType: "lab_mention",
-        weightPercent: 40,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: null,
-      },
-    ],
-  });
-  assert.equal(secured.status, "secured");
-  assert.equal(secured.requiredUniformScore, 0);
-
-  const unreachable = analyzeSubjectSimulation({
-    curriculumSubjectId: "cs-3",
-    subjectCode: "FIS-5",
-    subjectName: "Física",
-    gradingScale: "NUMERIC_1_20",
-    passingThreshold: 10,
-    planTitle: "Plan",
-    planStatus: "published",
-    items: [
-      {
-        id: "c",
-        title: "Parcial",
-        evaluationType: "classroom_activity",
-        weightPercent: 80,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: 2,
-      },
-      {
-        id: "d",
-        title: "Final",
-        evaluationType: "exam_online",
-        weightPercent: 20,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: null,
-      },
-    ],
-  });
-  assert.equal(unreachable.status, "unreachable");
-  assert.equal(unreachable.maxPossibleWeightedAvg, 5.6);
-});
-
-test("simulateSubjectWhatIf combines official scores with hypothetical values", () => {
-  const result = simulateSubjectWhatIf(
-    [
-      {
-        id: "i1",
-        title: "Evaluación 1",
-        evaluationType: "classroom_activity",
-        weightPercent: 40,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: 10,
-      },
-      {
-        id: "i2",
-        title: "Evaluación 2",
-        evaluationType: "project",
-        weightPercent: 60,
-        maxPoints: 20,
-        scheduledDate: null,
-        recordedScore: null,
-      },
-    ],
-    { i2: 14 },
-    10
-  );
-
-  assert.equal(result.projectedRawAvg, 12.4);
-  assert.equal(result.projectedMppeFinal, 12);
-  assert.equal(result.willApprove, true);
 });
 
 test("computeStudentMedals only unlocks achievements backed by real metrics", () => {
@@ -1014,4 +883,176 @@ test("resolveLiveSchoolDayPulse detects active class, teacher absence match, and
   const nov18 = cal.days.find((d) => d.dateIso === "2026-11-18");
   assert.equal(nov18?.dominantStatus, "absent");
   assert.equal(nov18?.sessions.length, 2);
+});
+
+test("Módulo 1.15: Ficha Académica, letras MPPE, Índice de Eficiencia, pensum restante y tendencia multianual", () => {
+  assert.equal(formatMppeGradeInWords(17, null, "approved"), "DIECISIETE");
+  assert.equal(formatMppeGradeInWords(20, null, "approved"), "VEINTE");
+  assert.equal(formatMppeGradeInWords(null, "b", "approved"), "LITERAL B");
+  assert.equal(formatMppeGradeInWords(null, null, "in_progress"), "EN CURSO");
+  assert.equal(formatMppeGradeInWords(null, null, "pending_recovery"), "PENDIENTE");
+
+  assert.equal(computeEfficiencyIndex(8, 10), 0.8);
+  assert.equal(computeEfficiencyIndex(0, 0), null);
+  assert.equal(
+    formatStudentExpedienteCode("a1b2c3d4-1111-2222-3333-444455556666", "2024-2025"),
+    "AB-2024-A1B2C3"
+  );
+
+  const curriculumSubjects = [
+    {
+      curriculumSubjectId: "cs-mat-4",
+      mencionId: "m-tel",
+      gradeYear: 4,
+      subjectCode: "MAT",
+      subjectName: "Matemática",
+      weeklyHours: 4,
+      annualHours: null,
+      displayOrder: 1,
+      gradingScale: "NUMERIC_1_20" as const,
+      passingThreshold: 10,
+      isTechnicalCore: false,
+    },
+    {
+      curriculumSubjectId: "cs-tel-4",
+      mencionId: "m-tel",
+      gradeYear: 4,
+      subjectCode: "TEL-PDSR",
+      subjectName: "Programación y Diseño de Software y Redes",
+      weeklyHours: 8,
+      annualHours: null,
+      displayOrder: 2,
+      gradingScale: "NUMERIC_1_20" as const,
+      passingThreshold: 10,
+      isTechnicalCore: true,
+    },
+    {
+      curriculumSubjectId: "cs-tel-5",
+      mencionId: "m-tel",
+      gradeYear: 5,
+      subjectCode: "TEL-PDSR",
+      subjectName: "Programación y Diseño de Software y Redes",
+      weeklyHours: 10,
+      annualHours: null,
+      displayOrder: 1,
+      gradingScale: "NUMERIC_1_20" as const,
+      passingThreshold: 10,
+      isTechnicalCore: true,
+    },
+    {
+      curriculumSubjectId: "cs-ppro-6",
+      mencionId: "m-tel",
+      gradeYear: 6,
+      subjectCode: "PPRO",
+      subjectName: "Práctica Profesional",
+      weeklyHours: 0,
+      annualHours: 1440,
+      displayOrder: 1,
+      gradingScale: "NUMERIC_1_20" as const,
+      passingThreshold: 10,
+      isTechnicalCore: true,
+    },
+  ];
+
+  const history = buildStudentAcademicHistory({
+    enrollments: [
+      {
+        enrollmentId: "enr-4",
+        schoolYearId: "sy-24",
+        schoolYearCode: "2024-2025",
+        schoolYearName: "2024–2025",
+        startDate: "2024-09-16",
+        isCurrent: false,
+        gradeYear: 4,
+        sectionLetter: "A",
+        mencionId: "m-tel",
+        mencionCode: "TELEMATICA",
+        mencionName: "Telemática",
+        mencionSpecialty: "Industrial",
+        enrollmentStatus: "promoted",
+      },
+      {
+        enrollmentId: "enr-5",
+        schoolYearId: "sy-25",
+        schoolYearCode: "2025-2026",
+        schoolYearName: "2025–2026",
+        startDate: "2025-09-15",
+        isCurrent: true,
+        gradeYear: 5,
+        sectionLetter: "A",
+        mencionId: "m-tel",
+        mencionCode: "TELEMATICA",
+        mencionName: "Telemática",
+        mencionSpecialty: "Industrial",
+        enrollmentStatus: "active",
+      },
+    ],
+    curriculumSubjects,
+    momentGrades: [
+      {
+        enrollmentId: "enr-4",
+        curriculumSubjectId: "cs-mat-4",
+        momentNumber: 1,
+        finalNumeric: 8,
+        finalLiteral: null,
+        isLocked: true,
+      },
+      {
+        enrollmentId: "enr-4",
+        curriculumSubjectId: "cs-tel-4",
+        momentNumber: 1,
+        finalNumeric: 18,
+        finalLiteral: null,
+        isLocked: true,
+      },
+      {
+        enrollmentId: "enr-5",
+        curriculumSubjectId: "cs-tel-5",
+        momentNumber: 1,
+        finalNumeric: 16,
+        finalLiteral: null,
+        isLocked: true,
+      },
+    ],
+    pendingAttempts: [
+      {
+        id: "att-1",
+        curriculumSubjectId: "cs-mat-4",
+        subjectCode: "MAT",
+        subjectName: "Matemática",
+        attemptNumber: 1,
+        examDate: "2025-10-15",
+        finalNumeric: 14,
+        passed: true,
+      },
+    ],
+  });
+
+  const ficha = buildFichaAcademicaData(history);
+  assert.equal(ficha.sections.length, 3); // 2024-2025, 2025-2026, RECUP. 2025
+  assert.equal(ficha.sections[0]?.periodLabel, "2024–2025");
+  assert.equal(ficha.sections[1]?.periodLabel, "2025–2026");
+  assert.equal(ficha.sections[2]?.isRecoveryBlock, true);
+  assert.equal(ficha.sections[0]?.rows[1]?.gradeInWords, "DIECIOCHO");
+  assert.equal(computeTechnicalCoreAverage(history.periods), 17);
+  assert.equal(ficha.efficiencyIndex, 1);
+
+  const remaining = buildRemainingCurriculumRows({
+    mencionId: "m-tel",
+    currentGradeYear: 5,
+    curriculumSubjects,
+    periods: history.periods,
+    activePendingSubjectIds: new Set<string>(),
+  });
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0]?.subjectCode, "PPRO");
+  assert.equal(remaining[0]?.workloadLabel, "1440 h/año");
+  assert.match(remaining[0]?.observation ?? "", /Práctica Profesional/);
+
+  const trend = buildMultianualTrendSeries(history.periods);
+  assert.equal(trend.byPeriod.length, 2);
+  assert.equal(trend.byPeriod[0]?.average, 16);
+  assert.equal(trend.byPeriod[1]?.average, 16);
+  assert.equal(trend.byPeriod[1]?.deltaFromPrevious, 0);
+  assert.equal(trend.byMoment.length, 2);
 });

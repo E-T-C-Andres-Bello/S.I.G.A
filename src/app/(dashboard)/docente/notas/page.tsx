@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
   AlertCircle,
@@ -43,7 +43,7 @@ export default async function DocenteNotasPage() {
       {/* Encabezado */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <span className="siga-glass-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-primary">
+          <span className="siga-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-primary">
             <FileSpreadsheet className="size-3.5" />
             Módulo 2.3 · Matriz Oficial de Calificaciones
           </span>
@@ -55,14 +55,14 @@ export default async function DocenteNotasPage() {
           </p>
         </div>
 
-        <span className="siga-glass-inner flex w-fit items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+        <span className="siga-subsurface flex w-fit items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
           <ShieldCheck className="size-4" />
           Auditoría Anti-Tamper Activa
         </span>
       </div>
 
       {/* Tarjeta de Información de la Asignatura */}
-      <div className="siga-glass-surface flex flex-wrap items-center justify-between gap-4 rounded-[24px] border p-5">
+      <div className="siga-surface flex flex-wrap items-center justify-between gap-4 rounded-[20px] border p-5">
         <div className="flex items-center gap-3.5">
           <span className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <BookOpen className="size-5" />
@@ -90,7 +90,7 @@ export default async function DocenteNotasPage() {
       </div>
 
       {/* Nómina de Calificaciones */}
-      <div className="siga-glass-surface overflow-hidden rounded-[24px] border">
+      <div className="siga-surface overflow-hidden rounded-[20px] border">
         <div className="border-b p-4 sm:p-5">
           <h3 className="text-sm font-semibold text-foreground">
             Estudiantes Matriculados ({students.length})

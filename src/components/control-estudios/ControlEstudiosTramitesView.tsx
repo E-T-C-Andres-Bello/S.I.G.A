@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -778,7 +778,7 @@ export function ControlEstudiosTramitesView({
         aria-label="Resumen de tiempos y volumen de trámites"
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Pendientes</span>
             <Clock className="size-3.5 text-primary" aria-hidden="true" />
@@ -791,7 +791,7 @@ export function ControlEstudiosTramitesView({
           </p>
         </div>
 
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Demorados (&gt; 48 h)</span>
             <AlertTriangle
@@ -814,7 +814,7 @@ export function ControlEstudiosTramitesView({
           </p>
         </div>
 
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Tiempo promedio</span>
             <ShieldCheck
@@ -832,7 +832,7 @@ export function ControlEstudiosTramitesView({
           </p>
         </div>
 
-        <div className="siga-glass-surface rounded-2xl border p-4">
+        <div className="siga-surface rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Documentos QR vigentes</span>
             <FileCheck2
@@ -863,7 +863,7 @@ export function ControlEstudiosTramitesView({
         }
         className="flex flex-col gap-4"
       >
-        <TabsList className="siga-glass-surface h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border p-1 sm:w-fit">
+        <TabsList className="siga-surface h-auto w-full flex-wrap justify-start gap-1 rounded-2xl border p-1 sm:w-fit">
           <TabsTrigger
             value="cola"
             className="flex-none cursor-pointer rounded-xl px-3.5 py-2 text-xs font-medium"
@@ -889,7 +889,7 @@ export function ControlEstudiosTramitesView({
 
         {/* ==================== PESTAÑA 1: COLA DE TRÁMITES ==================== */}
         <TabsContent value="cola" className="mt-0 flex flex-col gap-4">
-          <Card className="siga-glass-surface rounded-[28px]">
+          <Card className="siga-surface rounded-[20px]">
             <CardHeader className="gap-3">
               <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
                 <div>
@@ -915,7 +915,7 @@ export function ControlEstudiosTramitesView({
                       onChange={(e) => setReqSearch(e.target.value)}
                       placeholder="Estudiante, cédula o TRM-..."
                       aria-label="Buscar solicitud estudiantil"
-                      className="siga-glass-inner h-9 rounded-xl pl-8 text-xs"
+                      className="siga-subsurface h-9 rounded-xl pl-8 text-xs"
                     />
                   </div>
 
@@ -929,7 +929,7 @@ export function ControlEstudiosTramitesView({
                   >
                     <SelectTrigger
                       aria-label="Filtrar por estado"
-                      className="siga-glass-inner h-9 w-40 rounded-xl text-xs"
+                      className="siga-subsurface h-9 w-40 rounded-xl text-xs"
                     >
                       <SelectValue placeholder="Estado" />
                     </SelectTrigger>
@@ -954,7 +954,7 @@ export function ControlEstudiosTramitesView({
                   >
                     <SelectTrigger
                       aria-label="Filtrar por tipo de trámite"
-                      className="siga-glass-inner h-9 w-48 rounded-xl text-xs"
+                      className="siga-subsurface h-9 w-48 rounded-xl text-xs"
                     >
                       <SelectValue placeholder="Tipo de trámite" />
                     </SelectTrigger>
@@ -977,7 +977,7 @@ export function ControlEstudiosTramitesView({
                     >
                       <SelectTrigger
                         aria-label="Filtrar por mención"
-                        className="siga-glass-inner h-9 w-36 rounded-xl text-xs"
+                        className="siga-subsurface h-9 w-36 rounded-xl text-xs"
                       >
                         <SelectValue placeholder="Mención" />
                       </SelectTrigger>
@@ -1002,7 +1002,7 @@ export function ControlEstudiosTramitesView({
                   >
                     <SelectTrigger
                       aria-label="Filtrar por estado de pago"
-                      className="siga-glass-inner h-9 w-44 rounded-xl text-xs"
+                      className="siga-subsurface h-9 w-44 rounded-xl text-xs"
                     >
                       <SelectValue placeholder="Estado de pago" />
                     </SelectTrigger>
@@ -1028,7 +1028,7 @@ export function ControlEstudiosTramitesView({
 
             <CardContent>
               {filteredRequests.length === 0 ? (
-                <Empty className="siga-glass-inner rounded-2xl border border-dashed py-10">
+                <Empty className="siga-subsurface rounded-2xl border border-dashed py-10">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <FileText aria-hidden="true" />
@@ -1058,7 +1058,7 @@ export function ControlEstudiosTramitesView({
                     return (
                       <div
                         key={req.id}
-                        className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 lg:flex-row lg:items-center"
+                        className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 lg:flex-row lg:items-center"
                       >
                         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1209,7 +1209,7 @@ export function ControlEstudiosTramitesView({
 
         {/* ==================== PESTAÑA 2: DOCUMENTOS OFICIALES ==================== */}
         <TabsContent value="documentos" className="mt-0 flex flex-col gap-4">
-          <Card className="siga-glass-surface rounded-[28px]">
+          <Card className="siga-surface rounded-[20px]">
             <CardHeader className="gap-3">
               <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
                 <div>
@@ -1235,7 +1235,7 @@ export function ControlEstudiosTramitesView({
                       onChange={(e) => setDocSearch(e.target.value)}
                       placeholder="Código SIGA-, nombre o cédula"
                       aria-label="Buscar documento oficial"
-                      className="siga-glass-inner h-9 rounded-xl pl-8 text-xs"
+                      className="siga-subsurface h-9 rounded-xl pl-8 text-xs"
                     />
                   </div>
 
@@ -1247,7 +1247,7 @@ export function ControlEstudiosTramitesView({
                   >
                     <SelectTrigger
                       aria-label="Filtrar por vigencia"
-                      className="siga-glass-inner h-9 w-36 rounded-xl text-xs"
+                      className="siga-subsurface h-9 w-36 rounded-xl text-xs"
                     >
                       <SelectValue placeholder="Vigencia" />
                     </SelectTrigger>
@@ -1266,7 +1266,7 @@ export function ControlEstudiosTramitesView({
                   >
                     <SelectTrigger
                       aria-label="Filtrar por tipo documental"
-                      className="siga-glass-inner h-9 w-48 rounded-xl text-xs"
+                      className="siga-subsurface h-9 w-48 rounded-xl text-xs"
                     >
                       <SelectValue placeholder="Tipo documental" />
                     </SelectTrigger>
@@ -1287,7 +1287,7 @@ export function ControlEstudiosTramitesView({
 
             <CardContent>
               {filteredDocuments.length === 0 ? (
-                <Empty className="siga-glass-inner rounded-2xl border border-dashed py-10">
+                <Empty className="siga-subsurface rounded-2xl border border-dashed py-10">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <FileCheck2 aria-hidden="true" />
@@ -1312,7 +1312,7 @@ export function ControlEstudiosTramitesView({
                     return (
                       <div
                         key={doc.id}
-                        className="siga-glass-inner flex flex-col justify-between gap-3 rounded-2xl border p-4 lg:flex-row lg:items-center"
+                        className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 lg:flex-row lg:items-center"
                       >
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1424,7 +1424,7 @@ export function ControlEstudiosTramitesView({
             className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12"
           >
             {/* Tarifario editable en Bolívares */}
-            <Card className="siga-glass-surface rounded-[28px] lg:col-span-7">
+            <Card className="siga-surface rounded-[20px] lg:col-span-7">
               <CardHeader>
                 <CardTitle className="text-base">
                   Tarifario de Aranceles en Bolívares (Bs.)
@@ -1451,7 +1451,7 @@ export function ControlEstudiosTramitesView({
                   return (
                     <div
                       key={draft.requestType}
-                      className="siga-glass-inner flex flex-col gap-3 rounded-2xl border p-4"
+                      className="siga-subsurface flex flex-col gap-3 rounded-2xl border p-4"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -1528,7 +1528,7 @@ export function ControlEstudiosTramitesView({
                               );
                               if (feeConfigError) setFeeConfigError(null);
                             }}
-                            className="siga-glass-inner rounded-xl font-mono tabular-nums"
+                            className="siga-subsurface rounded-xl font-mono tabular-nums"
                           />
                         </Field>
 
@@ -1551,7 +1551,7 @@ export function ControlEstudiosTramitesView({
                               );
                               if (feeConfigError) setFeeConfigError(null);
                             }}
-                            className="siga-glass-inner rounded-xl"
+                            className="siga-subsurface rounded-xl"
                           />
                         </Field>
                       </div>
@@ -1562,7 +1562,7 @@ export function ControlEstudiosTramitesView({
             </Card>
 
             {/* Datos de Pago Móvil, Transferencia y Taquilla */}
-            <Card className="siga-glass-surface rounded-[28px] lg:col-span-5">
+            <Card className="siga-surface rounded-[20px] lg:col-span-5">
               <CardHeader>
                 <CardTitle className="text-base">
                   Canales de Pago Institucionales
@@ -1589,7 +1589,7 @@ export function ControlEstudiosTramitesView({
                         setPmBank(e.target.value);
                         if (feeConfigError) setFeeConfigError(null);
                       }}
-                      className="siga-glass-inner rounded-xl"
+                      className="siga-subsurface rounded-xl"
                     />
                   </Field>
 
@@ -1608,7 +1608,7 @@ export function ControlEstudiosTramitesView({
                           setPmPhone(e.target.value);
                           if (feeConfigError) setFeeConfigError(null);
                         }}
-                        className="siga-glass-inner rounded-xl font-mono"
+                        className="siga-subsurface rounded-xl font-mono"
                       />
                     </Field>
 
@@ -1626,7 +1626,7 @@ export function ControlEstudiosTramitesView({
                           setPmRif(e.target.value);
                           if (feeConfigError) setFeeConfigError(null);
                         }}
-                        className="siga-glass-inner rounded-xl font-mono uppercase"
+                        className="siga-subsurface rounded-xl font-mono uppercase"
                       />
                     </Field>
                   </div>
@@ -1645,7 +1645,7 @@ export function ControlEstudiosTramitesView({
                         setAccountHolder(e.target.value);
                         if (feeConfigError) setFeeConfigError(null);
                       }}
-                      className="siga-glass-inner rounded-xl"
+                      className="siga-subsurface rounded-xl"
                     />
                   </Field>
 
@@ -1663,7 +1663,7 @@ export function ControlEstudiosTramitesView({
                         setTransferAccount(e.target.value);
                         if (feeConfigError) setFeeConfigError(null);
                       }}
-                      className="siga-glass-inner rounded-xl font-mono"
+                      className="siga-subsurface rounded-xl font-mono"
                     />
                   </Field>
 
@@ -1682,11 +1682,11 @@ export function ControlEstudiosTramitesView({
                         setCashierInstructions(e.target.value);
                         if (feeConfigError) setFeeConfigError(null);
                       }}
-                      className="siga-glass-inner rounded-xl"
+                      className="siga-subsurface rounded-xl"
                     />
                   </Field>
 
-                  <div className="siga-glass-inner flex items-center justify-between gap-3 rounded-2xl border p-3.5">
+                  <div className="siga-subsurface flex items-center justify-between gap-3 rounded-2xl border p-3.5">
                     <div className="min-w-0">
                       <label
                         htmlFor="allow-exoneration-switch"

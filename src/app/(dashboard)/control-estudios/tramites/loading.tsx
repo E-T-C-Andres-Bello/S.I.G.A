@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+﻿import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ControlEstudiosTramitesLoading() {
   return (
@@ -13,7 +13,7 @@ export default function ControlEstudiosTramitesLoading() {
         <Skeleton className="h-24 rounded-2xl" />
         <Skeleton className="h-24 rounded-2xl" />
       </div>
-      <Skeleton className="h-96 w-full rounded-[28px]" />
+      <Skeleton className="h-96 w-full rounded-[20px]" />
     </div>
   );
 }

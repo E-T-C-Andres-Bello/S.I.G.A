@@ -78,7 +78,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     if (!hasSessionCookie) {
       if (process.env.NODE_ENV !== "production") {
         const presentCookieNames = request.cookies.getAll().map((c) => c.name);
-        console.warn("[SIGA:DEV][middleware] Redirigiendo ruta protegida sin cookie de sesión", {
+        console.warn("[SIGA:DEV][proxy] Redirigiendo ruta protegida sin cookie de sesión", {
           pathname,
           presentCookieNames,
         });
@@ -94,6 +94,6 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|images/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|_next/webpack-hmr|favicon.ico|images/|fonts/|manifest/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|otf)$).*)",
   ],
 };

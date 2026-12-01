@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -231,13 +231,13 @@ function EditorialPosterSurface({ item }: { item: SchoolAnnouncementItem }) {
       />
 
       <div className="relative z-10 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[10px] font-semibold tracking-wide backdrop-blur-md">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/25 px-2.5 py-1 text-[10px] font-semibold tracking-wide">
           <CategoryGlyph category={item.category} className="size-3" />
           <span>{meta.shortLabel}</span>
         </span>
         {item.isPinned ? (
           <span
-            className="inline-flex size-6 items-center justify-center rounded-full border border-amber-200/45 bg-amber-400/25 text-amber-100 backdrop-blur-md"
+            className="inline-flex size-6 items-center justify-center rounded-full border border-amber-200/45 bg-amber-400/25 text-amber-100"
             title="Fijado por Dirección"
           >
             <Pin className="size-3" aria-hidden="true" />
@@ -299,7 +299,7 @@ function PhotoPosterSurface({ item }: { item: SchoolAnnouncementItem }) {
       <div className="relative z-10 flex h-full flex-col justify-between p-3.5 text-white">
         <div className="flex items-center justify-between gap-2">
           <span
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-1 text-[10px] font-semibold backdrop-blur-md"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-2.5 py-1 text-[10px] font-semibold"
             style={{ background: hexToRgba(item.themePalette.primary, 0.72) }}
           >
             <CategoryGlyph category={item.category} className="size-3" />
@@ -307,7 +307,7 @@ function PhotoPosterSurface({ item }: { item: SchoolAnnouncementItem }) {
           </span>
           {item.isPinned ? (
             <span
-              className="inline-flex size-6 items-center justify-center rounded-full border border-amber-200/50 bg-amber-500/35 text-amber-100 backdrop-blur-md"
+              className="inline-flex size-6 items-center justify-center rounded-full border border-amber-200/50 bg-amber-500/35 text-amber-100"
               title="Fijado por Dirección"
             >
               <Pin className="size-3" aria-hidden="true" />
@@ -317,7 +317,7 @@ function PhotoPosterSurface({ item }: { item: SchoolAnnouncementItem }) {
 
         <div className="min-w-0">
           {countdown ? (
-            <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/45 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-md">
+            <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/45 px-2 py-0.5 text-[10px] font-semibold text-white">
               <CalendarDays className="size-2.5" aria-hidden="true" />
               {countdown.label}
             </span>
@@ -811,14 +811,14 @@ export function BellistaBulletinCardFan({
         <section
           aria-label="La Cartelera Bellista"
           className={cn(
-            "siga-glass-surface flex flex-col items-start justify-between gap-4 rounded-[28px] border p-5 sm:flex-row sm:items-center sm:p-6",
+            "siga-surface flex flex-col items-start justify-between gap-4 rounded-[20px] border p-5 sm:flex-row sm:items-center sm:p-6",
             className
           )}
         >
           <div className="flex items-center gap-3.5">
             <span
               className={cn(
-                "siga-glass-inner flex size-11 shrink-0 items-center justify-center rounded-2xl border",
+                "siga-subsurface flex size-11 shrink-0 items-center justify-center rounded-2xl border",
                 allCaughtUp
                   ? "text-emerald-600 dark:text-emerald-400"
                   : "text-primary dark:text-[#7dd3fc]"
@@ -849,7 +849,7 @@ export function BellistaBulletinCardFan({
               <button
                 type="button"
                 onClick={onOpenReadArchive}
-                className="siga-glass-inner inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-xs font-medium text-foreground transition-colors hover:bg-primary/10"
+                className="siga-subsurface inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-xs font-medium text-foreground transition-colors hover:bg-primary/10"
               >
                 <CheckCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Ver leídos ({readCountTotal})</span>
@@ -857,7 +857,7 @@ export function BellistaBulletinCardFan({
             ) : (
               <Link
                 href="/estudiante/cartelera?tab=leidos"
-                className="siga-glass-inner inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-medium text-foreground transition-colors hover:bg-primary/10"
+                className="siga-subsurface inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-medium text-foreground transition-colors hover:bg-primary/10"
               >
                 <CheckCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Ver leídos ({readCountTotal})</span>
@@ -867,7 +867,7 @@ export function BellistaBulletinCardFan({
           ) : variant === "dashboard" ? (
             <Link
               href="/estudiante/cartelera"
-              className="siga-glass-inner inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-medium text-foreground transition-colors hover:bg-primary/10"
+              className="siga-subsurface inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-xs font-medium text-foreground transition-colors hover:bg-primary/10"
             >
               <span>Abrir Cartelera</span>
               <ArrowUpRight className="size-3.5" aria-hidden="true" />
@@ -915,7 +915,7 @@ export function BellistaBulletinCardFan({
       <section
         className={cn(
           sc,
-          "relative w-full select-none overflow-hidden rounded-[28px] border border-border/70 backdrop-blur-xl",
+          "relative w-full select-none overflow-hidden rounded-[20px] border border-border/70",
           className
         )}
         style={{ background: "var(--bg)", ...dynamicVars }}
@@ -1024,7 +1024,7 @@ export function BellistaBulletinCardFan({
         {/* Píldora institucional superior + acceso a Cartelera completa */}
         <div className="pointer-events-none absolute inset-x-4 top-3.5 z-[180] flex items-center justify-between gap-2 sm:inset-x-5 sm:top-4">
           <div
-            className="pointer-events-auto inline-flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2 backdrop-blur-md"
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-full py-1.5 pr-3 pl-2"
             style={{
               background: "var(--glass)",
               boxShadow:
@@ -1057,7 +1057,7 @@ export function BellistaBulletinCardFan({
                   type="button"
                   onClick={onOpenReadArchive}
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
                   style={{
                     background: "var(--glass)",
                     boxShadow:
@@ -1071,7 +1071,7 @@ export function BellistaBulletinCardFan({
                 <Link
                   href="/estudiante/cartelera?tab=leidos"
                   onPointerDown={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+                  className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
                   style={{
                     background: "var(--glass)",
                     boxShadow:
@@ -1088,7 +1088,7 @@ export function BellistaBulletinCardFan({
               <Link
                 href="/estudiante/cartelera"
                 onPointerDown={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+                className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
                 style={{
                   background: "var(--glass)",
                   boxShadow:
@@ -1199,7 +1199,7 @@ export function BellistaBulletinCardFan({
           type="button"
           onClick={() => openDetailAndMarkRead(activeItem)}
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute bottom-4 left-4 z-[170] hidden cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none sm:inline-flex sm:bottom-5 sm:left-5"
+          className="absolute bottom-4 left-4 z-[170] hidden cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none sm:inline-flex sm:bottom-5 sm:left-5"
           style={{
             background: "var(--glass)",
             boxShadow:
@@ -1213,7 +1213,7 @@ export function BellistaBulletinCardFan({
         {/* Puntos de paginación */}
         {n > 1 ? (
           <div
-            className="absolute bottom-5 left-1/2 z-[170] flex -translate-x-1/2 items-center gap-1.5 rounded-full px-2.5 py-2 backdrop-blur-md"
+            className="absolute bottom-5 left-1/2 z-[170] flex -translate-x-1/2 items-center gap-1.5 rounded-full px-2.5 py-2"
             style={{
               background: "var(--glass)",
               boxShadow: "0 0 0 1px var(--glass-bd)",
@@ -1247,7 +1247,7 @@ export function BellistaBulletinCardFan({
               ? `Enterado confirmado · ${activeItem.readCount} confirmaciones`
               : `Confirmar lectura (Enterado) · ${activeItem.readCount} confirmaciones`
           }
-          className="group absolute right-4 bottom-4 z-[170] flex cursor-pointer items-center gap-2 rounded-full py-2 pr-3.5 pl-2.5 outline-none backdrop-blur-md transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-primary/60 sm:right-5 sm:bottom-5"
+          className="group absolute right-4 bottom-4 z-[170] flex cursor-pointer items-center gap-2 rounded-full py-2 pr-3.5 pl-2.5 outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-primary/60 sm:right-5 sm:bottom-5"
           style={{
             background: activeItem.hasRead
               ? hexToRgba(palette.primary, 0.18)

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import Link from "next/link";
@@ -8,7 +8,6 @@ import {
   FileCheck2,
   MessageSquareQuote,
 } from "lucide-react";
-import { StudentGradeSimulator } from "@/components/estudiante/StudentGradeSimulator";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,7 +48,6 @@ export interface SubjectMomentsWorkspaceProps {
   gradingScale: "NUMERIC_1_20" | "LITERAL_A_E";
   activeMomentNumber: number | null;
   moments: SubjectMomentDetail[];
-  /** En modo compacto (desplegable), el simulador y la comparativa anual siguen disponibles sin recargar página. */
   showReviewAction?: boolean;
 }
 
@@ -88,15 +86,13 @@ function renderItemStatusBadge(status: SubjectEvaluationItemDetail["itemStatus"]
 
 /**
  * Espacio reutilizable de evaluaciones por Momento Pedagógico (I, II, III y Anual)
- * más mini-simulador MPPE integrado. Usado tanto en tarjetas desplegables como
- * en el expediente completo por asignatura.
+ * para el expediente de cada asignatura.
  */
 export function SubjectMomentsWorkspace({
   accessTier,
   schoolYearName,
   subjectCode,
   subjectName,
-  gradingScale,
   activeMomentNumber,
   moments,
   showReviewAction = true,
@@ -117,7 +113,7 @@ export function SubjectMomentsWorkspace({
 
   if (accessTier === "provisional_cedula") {
     return (
-      <Alert className="siga-glass-inner rounded-2xl border-amber-500/40 bg-amber-500/10">
+      <Alert className="siga-subsurface rounded-2xl border-amber-500/40 bg-amber-500/10">
         <AlertCircle
           className="text-amber-600 dark:text-amber-300"
           aria-hidden="true"
@@ -125,8 +121,8 @@ export function SubjectMomentsWorkspace({
         <AlertTitle>Vista previa curricular (acceso provisional)</AlertTitle>
         <AlertDescription>
           <p>
-            Las evaluaciones detalladas, calificaciones y el simulador se
-            desbloquearán automáticamente al vincular tu correo institucional{" "}
+            Las evaluaciones detalladas y calificaciones se desbloquearán
+            automáticamente al vincular tu correo institucional{" "}
             <strong>@etcandresbello.org</strong>.
           </p>
         </AlertDescription>
@@ -136,7 +132,7 @@ export function SubjectMomentsWorkspace({
 
   if (moments.length === 0) {
     return (
-      <Empty className="siga-glass-inner rounded-2xl border border-dashed py-6">
+      <Empty className="siga-subsurface rounded-2xl border border-dashed py-6">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <CalendarClock aria-hidden="true" />
@@ -156,7 +152,7 @@ export function SubjectMomentsWorkspace({
   return (
     <Tabs defaultValue={defaultTab} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <TabsList className="siga-glass-inner h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border p-1 sm:w-fit">
+        <TabsList className="siga-subsurface h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border p-1 sm:w-fit">
           {moments.map((m) => (
             <TabsTrigger
               key={m.momentoId}
@@ -196,7 +192,7 @@ export function SubjectMomentsWorkspace({
           value={`m-${mom.momentNumber}`}
           className="space-y-4"
         >
-          <div className="siga-glass-inner space-y-4 rounded-2xl border p-4 sm:p-5">
+          <div className="siga-subsurface space-y-4 rounded-2xl border p-4 sm:p-5">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -337,20 +333,11 @@ export function SubjectMomentsWorkspace({
               </div>
             )}
           </div>
-
-          {gradingScale === "NUMERIC_1_20" ? (
-            <StudentGradeSimulator
-              simulatorSubjects={[mom.simulatorInput]}
-              pendingSubjects={[]}
-              activeMomentName={mom.momentName}
-              embeddedSingleSubject
-            />
-          ) : null}
         </TabsContent>
       ))}
 
       <TabsContent value="anual" className="space-y-4">
-        <div className="siga-glass-inner space-y-3 rounded-2xl border p-4 sm:p-5">
+        <div className="siga-subsurface space-y-3 rounded-2xl border p-4 sm:p-5">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
               Comparativa de los 3 Momentos Pedagógicos

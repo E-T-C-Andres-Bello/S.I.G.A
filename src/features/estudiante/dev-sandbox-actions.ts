@@ -116,9 +116,11 @@ async function requireQaStudentSession() {
 }
 
 function revalidateStudentRoutes() {
+  revalidatePath("/", "layout");
   revalidatePath("/estudiante");
   revalidatePath("/estudiante/asignaturas");
   revalidatePath("/estudiante/asignaturas", "layout");
+  revalidatePath("/estudiante/historial");
   revalidatePath("/estudiante/carnet");
   revalidatePath("/estudiante/tramites");
   revalidatePath("/aula-virtual");

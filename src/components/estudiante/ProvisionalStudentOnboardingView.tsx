@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
@@ -215,7 +215,7 @@ export function ProvisionalStudentOnboardingView({
       ) : null}
 
       {/* Hero de bienvenida y vinculación Google Workspace */}
-      <section className="siga-glass-hero rounded-[28px] border p-6 text-white sm:p-7">
+      <section className="siga-hero rounded-[20px] border p-6 text-white sm:p-7">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3 py-1 text-[11px] font-medium text-sky-100">
@@ -229,8 +229,9 @@ export function ProvisionalStudentOnboardingView({
               Por seguridad K12, en modo provisional solo puedes consultar tu
               ficha de inscripción, registrar un correo de recuperación y
               solicitar la activación. Al vincular tu correo institucional de
-              Google Workspace desbloquearás notas, simulador, horario, Carnet
-              QR, Aula Virtual, Tutor IA, menciones y trámites escolares.
+              Google Workspace desbloquearás notas, horario, historial
+              académico, Carnet QR, Aula Virtual, Tutor IA, menciones y
+              trámites escolares.
             </p>
           </div>
 
@@ -269,7 +270,7 @@ export function ProvisionalStudentOnboardingView({
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Tarjeta 1: Ficha de Inscripción */}
-        <Card className="siga-glass-surface rounded-[28px] lg:col-span-5">
+        <Card className="siga-surface rounded-[20px] lg:col-span-5">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-base">Ficha de Inscripción</CardTitle>
@@ -280,7 +281,7 @@ export function ProvisionalStudentOnboardingView({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-xs">
-            <div className="siga-glass-inner flex flex-col gap-2.5 rounded-2xl border p-4">
+            <div className="siga-subsurface flex flex-col gap-2.5 rounded-2xl border p-4">
               <InfoRow
                 label="Estudiante"
                 value={`${profile.firstName} ${profile.lastName}`}
@@ -328,7 +329,7 @@ export function ProvisionalStudentOnboardingView({
 
         {/* Tarjeta 2: Correo de Recuperación + Solicitud de Activación */}
         <div className="flex flex-col gap-5 lg:col-span-7">
-          <Card className="siga-glass-surface rounded-[28px]">
+          <Card className="siga-surface rounded-[20px]">
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-base">
@@ -359,7 +360,7 @@ export function ProvisionalStudentOnboardingView({
                         }}
                         placeholder="tu.nombre@correo.com"
                         aria-invalid={Boolean(recoveryError) || undefined}
-                        className="siga-glass-inner"
+                        className="siga-subsurface"
                       />
                       <Button
                         type="submit"
@@ -390,7 +391,7 @@ export function ProvisionalStudentOnboardingView({
             </CardContent>
           </Card>
 
-          <Card className="siga-glass-surface rounded-[28px]">
+          <Card className="siga-surface rounded-[20px]">
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-base">
@@ -404,7 +405,7 @@ export function ProvisionalStudentOnboardingView({
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 text-xs">
-              <ol className="siga-glass-inner flex flex-col gap-2 rounded-2xl border p-4 text-muted-foreground">
+              <ol className="siga-subsurface flex flex-col gap-2 rounded-2xl border p-4 text-muted-foreground">
                 <li>
                   <strong className="text-foreground">1.</strong> Registra tu
                   correo secundario de respaldo arriba.

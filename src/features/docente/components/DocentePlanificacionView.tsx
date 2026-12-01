@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
@@ -288,7 +288,7 @@ export function DocentePlanificacionView({
 
   if (assignments.length === 0) {
     return (
-      <div className="siga-glass-surface rounded-[28px] border p-8 text-center">
+      <div className="siga-surface rounded-[20px] border p-8 text-center">
         <GraduationCap className="mx-auto size-12 text-muted-foreground opacity-60" />
         <h2 className="mt-4 text-xl font-medium text-foreground">
           Sin asignaciones académicas vigentes
@@ -307,7 +307,7 @@ export function DocentePlanificacionView({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <span className="siga-glass-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-primary">
+            <span className="siga-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-primary">
               <ClipboardCheck className="size-3.5" />
               Módulo 2.1 · Planificación MPPE
             </span>
@@ -342,7 +342,7 @@ export function DocentePlanificacionView({
           <Button
             type="button"
             variant="outline"
-            className="siga-glass-surface rounded-full border px-4 text-xs font-medium text-primary hover:bg-primary/10"
+            className="siga-surface rounded-full border px-4 text-xs font-medium text-primary hover:bg-primary/10"
             onClick={() => setIsAiModalOpen(true)}
           >
             <Sparkles className="size-3.5 text-sky-500" />
@@ -397,7 +397,7 @@ export function DocentePlanificacionView({
       </AnimatePresence>
 
       {/* Selectores de Sección y Momento */}
-      <div className="siga-glass-surface grid grid-cols-1 gap-4 rounded-[24px] border p-5 sm:grid-cols-2 lg:grid-cols-12">
+      <div className="siga-surface grid grid-cols-1 gap-4 rounded-[20px] border p-5 sm:grid-cols-2 lg:grid-cols-12">
         <div className="lg:col-span-8">
           <label className="block text-xs font-medium text-muted-foreground">
             Asignatura y Sección Asignada
@@ -501,7 +501,7 @@ export function DocentePlanificacionView({
       </div>
 
       {/* Editor del Plan */}
-      <div className="siga-glass-surface rounded-[28px] border p-5 sm:p-6">
+      <div className="siga-surface rounded-[20px] border p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 border-b pb-4 sm:flex-row sm:items-center">
           <div className="w-full max-w-xl">
             <label className="block text-xs font-medium text-muted-foreground">
@@ -542,7 +542,7 @@ export function DocentePlanificacionView({
             {items.map((item, idx) => (
               <div
                 key={item.id ?? idx}
-                className="siga-glass-inner flex flex-col gap-3 rounded-2xl border p-4 transition-all lg:flex-row lg:items-center"
+                className="siga-subsurface flex flex-col gap-3 rounded-2xl border p-4 transition-all lg:flex-row lg:items-center"
               >
                 {/* Numerador y Título */}
                 <div className="flex items-center gap-2.5 lg:w-5/12">
@@ -631,7 +631,7 @@ export function DocentePlanificacionView({
 
       {/* Modal / Dialog del Asistente IA Curricular MPPE */}
       <Dialog open={isAiModalOpen} onOpenChange={setIsAiModalOpen}>
-        <DialogContent className="max-w-2xl rounded-[28px] border bg-background/95 backdrop-blur-xl p-6">
+        <DialogContent className="max-w-2xl rounded-[20px] border bg-background/95 p-6">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl font-normal">
               <Sparkles className="size-5 text-sky-500" />
@@ -644,7 +644,7 @@ export function DocentePlanificacionView({
           </DialogHeader>
 
           <div className="mt-3 space-y-4">
-            <div className="siga-glass-inner rounded-xl border p-3 text-xs">
+            <div className="siga-subsurface rounded-xl border p-3 text-xs">
               <p className="text-muted-foreground">Contexto curricular:</p>
               <p className="mt-1 font-semibold text-foreground">
                 {currentAssignment?.subjectName} · {currentAssignment?.sectionFullName} (

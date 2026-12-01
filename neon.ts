@@ -125,6 +125,31 @@ export default defineConfig({
         },
       },
     },
+    internshipai: {
+      name: "Revisor Normativo IA Pasantías",
+      source: "./neon/functions/workflow-internship-ai-reviewer/index.ts",
+      env: {
+        WORKFLOW_WEBHOOK_SECRET: {
+          value: process.env.WORKFLOW_WEBHOOK_SECRET,
+          required: true,
+        },
+        N8N_WEBHOOK_URL_INTERNSHIP_AI: {
+          value: process.env.N8N_WEBHOOK_URL_INTERNSHIP_AI,
+          required: false,
+          onUndefined: "skip",
+        },
+        N8N_WEBHOOK_BASE_URL: {
+          value: process.env.N8N_WEBHOOK_BASE_URL,
+          required: false,
+          onUndefined: "skip",
+        },
+        N8N_WEBHOOK_SECRET: {
+          value: process.env.N8N_WEBHOOK_SECRET,
+          required: false,
+          onUndefined: "skip",
+        },
+      },
+    },
   },
   // Branch policy: per-branch tuning
   branch: (branch) => {
