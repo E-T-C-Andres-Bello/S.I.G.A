@@ -3,6 +3,11 @@ import { SchoolBulletinView } from "@/components/shared/SchoolBulletinView";
 import { getSchoolBulletinData } from "@/features/cartelera/announcements-data";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
 
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+// Remove this opt-out after verifying the segment passes validation without it.
+// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+export const instant = false;
+
 export const metadata: Metadata = {
   title: 'La Cartelera Bellista · S.I.G.A. — E.T.C. "Andrés Bello"',
 };

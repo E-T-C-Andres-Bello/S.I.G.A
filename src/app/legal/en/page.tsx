@@ -2,6 +2,11 @@ import type { Metadata } from "next";
 import { SigaLegalDocument } from "@/components/legal/SigaLegalDocument";
 import { SIGA_LEGAL_ORIGIN } from "@/components/legal/siga-legal-data";
 
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+// Remove this opt-out after verifying the segment passes validation without it.
+// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+export const instant = false;
+
 export const metadata: Metadata = {
   title:
     'Legal Notice, Privacy, Trademarks & Open Source · S.I.G.A. — E.T.C. "Andrés Bello"',

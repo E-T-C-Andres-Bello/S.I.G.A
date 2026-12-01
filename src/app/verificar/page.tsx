@@ -4,6 +4,11 @@ import { ArrowLeft } from "lucide-react";
 import { PublicDocumentVerifier } from "@/components/qr/PublicDocumentVerifier";
 import { Button } from "@/components/ui/button";
 
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+// Remove this opt-out after verifying the segment passes validation without it.
+// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+export const instant = false;
+
 export const metadata: Metadata = {
   title: 'Verificación QR de Documentos · S.I.G.A. — E.T.C. "Andrés Bello"',
   description:

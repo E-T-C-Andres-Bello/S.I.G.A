@@ -3,6 +3,11 @@ import { ArrowLeft } from "lucide-react";
 import { LoginForm, SmokeyBackground } from "@/components/ui/login-form";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
+// @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
+// Remove this opt-out after verifying the segment passes validation without it.
+// See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+export const instant = false;
+
 interface LoginPageProps {
   searchParams: Promise<{ auth_error?: string }>;
 }
