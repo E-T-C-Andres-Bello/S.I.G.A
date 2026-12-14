@@ -1,6 +1,7 @@
 import * as React from "react";
 import type { Metadata } from "next";
 import { MencionCoordinationView } from "@/components/analitica/MencionCoordinationView";
+import type { SupervisionMode } from "@/features/menciones/coordinacion-schemas";
 import { getMencionCoordinationData } from "@/features/menciones/coordinacion-server";
 import {
   getAuthenticatedDashboardContext,
@@ -39,15 +40,17 @@ function getCaracasTimeContext(): { todayIso: string; greeting: string } {
 async function MencionAsyncContent({
   profile,
   mencionId,
+  mode,
   todayIso,
   greeting,
 }: {
   profile: DashboardUserProfile;
   mencionId: string | null;
+  mode: SupervisionMode;
   todayIso: string;
   greeting: string;
 }) {
-  const result = await getMencionCoordinationData(profile, mencionId);
+  const result = await getMencionCoordinationData(profile, mencionId, mode);
 
   return (
     <MencionCoordinationView
@@ -63,19 +66,25 @@ async function MencionAsyncContent({
 export default async function MencionCoordinationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mencionId?: string }>;
+  searchParams: Promise<{ mencionId?: string; mode?: string }>;
 }) {
   const [profile, resolvedParams] = await Promise.all([
     getAuthenticatedDashboardContext(),
     searchParams,
   ]);
   const { todayIso, greeting } = getCaracasTimeContext();
+  const mode: SupervisionMode =
+    resolvedParams.mode === "formacion_general" ||
+    resolvedParams.mode === "formacion_cientifica_tecnologica"
+      ? resolvedParams.mode
+      : "mencion";
 
   return (
     <React.Suspense fallback={<MencionCoordinationLoading />}>
       <MencionAsyncContent
         profile={profile}
         mencionId={resolvedParams.mencionId ?? null}
+        mode={mode}
         todayIso={todayIso}
         greeting={greeting}
       />

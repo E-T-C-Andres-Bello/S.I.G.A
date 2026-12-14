@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { z } from "zod";
+import type { BatchBoletinesPayload } from "@/components/pdf/BatchBoletinesPdf";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
 import { assertAuthorizedRole } from "@/lib/auth/rbac";
 import {
@@ -456,6 +458,69 @@ export async function saveTramiteFeeConfigAdminAction(
         updatedAt: raw?.updated_at ?? new Date().toISOString(),
       },
     };
+  } catch (err) {
+    const mapped = mapAdminPgRpcError(err);
+    return { ok: false, message: mapped.message, code: mapped.code };
+  }
+}
+
+const batchBoletinesInputSchema = z.object({
+  sectionId: z.string().uuid("Sección inválida."),
+  momentoId: z.string().uuid("Momento académico inválido."),
+});
+
+/**
+ * Emite o reutiliza en lote los boletines oficiales verificables por QR de toda una sección
+ * para el momento seleccionado, notificando automáticamente a los estudiantes activos.
+ */
+export async function issueSectionBoletinesBatchAction(input: {
+  sectionId: string;
+  momentoId: string;
+}): Promise<ActionResult<BatchBoletinesPayload>> {
+  const parsed = batchBoletinesInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "validation",
+      message:
+        parsed.error.issues[0]?.message ??
+        "Selecciona una sección y momento académico válidos.",
+    };
+  }
+
+  const gate = await requireControlEstudiosAdminProfile();
+  if (!gate.ok) {
+    return gate;
+  }
+
+  try {
+    const payload = await withUserDb(
+      { authUserId: gate.profile.authUserId, email: gate.profile.authEmail },
+      async (client) =>
+        callNeonRpcScalar<BatchBoletinesPayload & { ok?: boolean }>(
+          client,
+          "siga_emitir_boletines_seccion",
+          {
+            p_section_id: parsed.data.sectionId,
+            p_momento_id: parsed.data.momentoId,
+          }
+        )
+    );
+
+    if (!payload || !Array.isArray(payload.boletines)) {
+      return {
+        ok: false,
+        message: "No se recibieron datos de boletines para la sección.",
+      };
+    }
+
+    revalidatePath("/control-estudios/gestion");
+    revalidatePath("/control-estudios/tramites");
+    revalidatePath("/estudiante/tramites");
+    revalidatePath("/estudiante/historial");
+    revalidatePath("/notificaciones");
+
+    return { ok: true, data: payload };
   } catch (err) {
     const mapped = mapAdminPgRpcError(err);
     return { ok: false, message: mapped.message, code: mapped.code };

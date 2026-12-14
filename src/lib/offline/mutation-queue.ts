@@ -1,9 +1,14 @@
 "use client";
 
+import type { StudyMutationInput } from "@/lib/validators/study-zone";
+
 export type OfflineMutationKind =
   | "attendance_batch"
   | "grade_entry"
-  | "announcement_read";
+  | "announcement_read"
+  | "study_mutation";
+
+export type OfflineStudyMutationPayload = StudyMutationInput;
 
 export interface OfflineAnnouncementReadPayload {
   announcementId: string;
@@ -39,7 +44,8 @@ export interface QueuedOfflineMutation {
   payload:
     | OfflineAttendanceBatchPayload
     | OfflineGradeEntryPayload
-    | OfflineAnnouncementReadPayload;
+    | OfflineAnnouncementReadPayload
+    | OfflineStudyMutationPayload;
   createdAt: string;
   attempts: number;
   lastError: string | null;
@@ -83,7 +89,8 @@ export async function enqueueOfflineMutation(params: {
   payload:
     | OfflineAttendanceBatchPayload
     | OfflineGradeEntryPayload
-    | OfflineAnnouncementReadPayload;
+    | OfflineAnnouncementReadPayload
+    | OfflineStudyMutationPayload;
   clientMutationId?: string;
 }): Promise<QueuedOfflineMutation> {
   const db = await openOfflineQueueDb();

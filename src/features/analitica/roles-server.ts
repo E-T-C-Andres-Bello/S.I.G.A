@@ -28,7 +28,7 @@ export async function getRolesAndAuditData(
 > {
   const auth = assertAuthorizedRole(
     profile,
-    ["direccion", "control_estudios"],
+    ["direccion", "subdirector_academico", "control_estudios"],
     { requireVerifiedWorkspace: true }
   );
   if (!auth.ok) return auth;
@@ -55,35 +55,56 @@ export async function getRolesAndAuditData(
             `SELECT id, code, name, description
                FROM public.roles
               WHERE is_active = true
-              ORDER BY name ASC`
+              ORDER BY hierarchy_level DESC, name ASC`
           ),
           queryRows<{
             id: string;
+            first_name: string;
+            last_name: string;
             full_name: string;
             cedula: string;
             institutional_email: string | null;
+            recovery_email: string | null;
+            phone: string | null;
             access_tier: string;
+            is_active: boolean;
+            is_account_linked: boolean;
           }>(
             client,
             `SELECT u.id,
+                    u.first_name,
+                    u.last_name,
                     u.first_name || ' ' || u.last_name AS full_name,
-                    u.cedula, u.institutional_email, u.access_tier
+                    u.cedula,
+                    u.institutional_email,
+                    u.recovery_email,
+                    u.phone,
+                    u.access_tier,
+                    u.is_active,
+                    (u.auth_user_id IS NOT NULL) AS is_account_linked
                FROM public.users u
               WHERE u.deleted_at IS NULL
-                AND u.is_active = true
-                AND u.access_tier = 'verified_workspace'
                 AND (
-                  u.institutional_email ILIKE '%@etcandresbello.org'
-                  OR EXISTS (
-                    SELECT 1 FROM public.user_roles ur
-                    JOIN public.roles r ON r.id = ur.role_id
-                    WHERE ur.user_id = u.id
-                      AND ur.is_active = true
-                      AND r.code <> 'estudiante'
+                  EXISTS (
+                    SELECT 1
+                      FROM public.user_roles ur
+                      JOIN public.roles r ON r.id = ur.role_id
+                     WHERE ur.user_id = u.id
+                       AND r.code <> 'estudiante'
+                  )
+                  OR (
+                    u.institutional_email ILIKE '%@etcandresbello.org'
+                    AND NOT EXISTS (
+                      SELECT 1
+                        FROM public.user_roles ur2
+                        JOIN public.roles r2 ON r2.id = ur2.role_id
+                       WHERE ur2.user_id = u.id
+                         AND r2.code = 'estudiante'
+                    )
                   )
                 )
-              ORDER BY full_name ASC
-              LIMIT 150`
+              ORDER BY u.is_active DESC, u.last_name ASC, u.first_name ASC
+              LIMIT 250`
           ),
           queryRows<{
             id: string;
@@ -156,10 +177,16 @@ export async function getRolesAndAuditData(
 
       const staff: StaffMemberItem[] = staffRaw.map((u) => ({
         userId: u.id,
+        firstName: u.first_name,
+        lastName: u.last_name,
         fullName: u.full_name,
         cedula: u.cedula,
         institutionalEmail: u.institutional_email,
+        recoveryEmail: u.recovery_email,
+        phone: u.phone,
         accessTier: u.access_tier,
+        isActive: Boolean(u.is_active),
+        isAccountLinked: Boolean(u.is_account_linked),
         roles: rolesByUser.get(u.id) ?? [],
       }));
 
@@ -186,6 +213,7 @@ export async function getRolesAndAuditData(
       return {
         ok: true as const,
         data: {
+          currentUserId: profile.internalUserId,
           canMutateRoles: profile.primaryRole === "direccion",
           catalogRoles: rolesRaw as CatalogRoleItem[],
           menciones,
@@ -197,4 +225,3 @@ export async function getRolesAndAuditData(
     }
   );
 }
-

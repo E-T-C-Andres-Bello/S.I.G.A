@@ -824,6 +824,74 @@ export function StudentPortfolioStudioView({
                     </Button>
                   </div>
 
+                  {verified.verifiedPestProjects &&
+                  verified.verifiedPestProjects.length > 0 ? (
+                    <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-3">
+                      <p className="text-[11px] font-semibold text-primary">
+                        Proyectos Socioproductivos verificados (Área PEST)
+                      </p>
+                      <div className="space-y-1.5">
+                        {verified.verifiedPestProjects.map((pest) => {
+                          const alreadyAdded = draft.projects.some(
+                            (p) =>
+                              p.title.trim().toLowerCase() ===
+                              pest.title.trim().toLowerCase()
+                          );
+                          return (
+                            <div
+                              key={pest.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-2.5 py-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-foreground">
+                                  {pest.title}
+                                </p>
+                                <p className="truncate text-[11px] text-muted-foreground">
+                                  {pest.roleLabel} · {pest.schoolYearName}
+                                  {pest.rubricTotal !== null
+                                    ? ` · ${pest.rubricTotal}/20 pts`
+                                    : ""}
+                                </p>
+                              </div>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                className="h-7 text-[11px]"
+                                disabled={
+                                  alreadyAdded || draft.projects.length >= 10
+                                }
+                                onClick={() => {
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    projects: [
+                                      ...prev.projects,
+                                      {
+                                        id: makeUid("pr"),
+                                        title: pest.title.slice(0, 100),
+                                        role: pest.roleLabel.slice(0, 70),
+                                        period: pest.schoolYearName.slice(0, 40),
+                                        summary: pest.summary.slice(0, 550),
+                                        tools: [pest.productiveLine.slice(0, 40)],
+                                        impact: pest.impact.slice(0, 260),
+                                        url: "",
+                                      },
+                                    ],
+                                  }));
+                                  toast.success(
+                                    "Proyecto PEST importado a tu portafolio."
+                                  );
+                                }}
+                              >
+                                {alreadyAdded ? "Importado" : "Importar"}
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+
                   {draft.projects.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
                       Aún no agregas proyectos. Añade tu proyecto socioproductivo o tu

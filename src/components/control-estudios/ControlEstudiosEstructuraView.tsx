@@ -10,19 +10,38 @@ import {
   Loader2,
   Lock,
   LockOpen,
+  Pencil,
   Plus,
+  RefreshCw,
+  Trash2,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   assignTeacherAction,
   createSchoolYearAction,
   createSectionAction,
   manageMomentoStatusAction,
   manageSchoolYearAction,
+  manageTeacherAssignmentAction,
+  updateSectionAction,
 } from "@/features/control-estudios/core-actions";
-import type { ControlEstudiosEstructuraData } from "@/features/control-estudios/core-schemas";
+import type {
+  ControlEstudiosEstructuraData,
+  SectionItem,
+  TeacherAssignmentItem,
+} from "@/features/control-estudios/core-schemas";
 
 const MOMENTO_STATUS_LABELS: Record<string, string> = {
   scheduled: "Programado",
@@ -34,9 +53,11 @@ const MOMENTO_STATUS_LABELS: Record<string, string> = {
 export function ControlEstudiosEstructuraView({
   data,
   embedded = false,
+  readOnly = false,
 }: {
   data: ControlEstudiosEstructuraData;
   embedded?: boolean;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<"periodos" | "secciones" | "carga">(
@@ -67,6 +88,22 @@ export function ControlEstudiosEstructuraView({
   const [assignTeacherId, setAssignTeacherId] = React.useState(
     data.teachers[0]?.id ?? ""
   );
+
+  // Editar / desactivar sección
+  const [editSectionTarget, setEditSectionTarget] =
+    React.useState<SectionItem | null>(null);
+  const [editSecLetter, setEditSecLetter] = React.useState("A");
+  const [editSecCapacity, setEditSecCapacity] = React.useState(38);
+  const [confirmDeactivateSec, setConfirmDeactivateSec] = React.useState(false);
+
+  // Reasignar / retirar docente
+  const [reassignTarget, setReassignTarget] =
+    React.useState<TeacherAssignmentItem | null>(null);
+  const [reassignTeacherId, setReassignTeacherId] = React.useState(
+    data.teachers[0]?.id ?? ""
+  );
+  const [confirmRemoveAssignment, setConfirmRemoveAssignment] =
+    React.useState(false);
 
   const selectedAssignSection = React.useMemo(
     () => data.sections.find((s) => s.id === assignSectionId) ?? null,
@@ -236,6 +273,12 @@ export function ControlEstudiosEstructuraView({
         </header>
       )}
 
+      {readOnly && (
+        <div className="siga-subsurface rounded-2xl border px-4 py-2.5 text-xs text-muted-foreground">
+          Vista de supervisión en solo lectura. Los cambios de estructura, períodos, secciones y carga docente son exclusivos de Control de Estudios y Dirección.
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
         {(
           [
@@ -309,40 +352,42 @@ export function ControlEstudiosEstructuraView({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      {m.status !== "open" && (
-                        <button
-                          type="button"
-                          disabled={busyId === m.id}
-                          onClick={() => handleMomentoStatus(m.id, "open")}
-                          className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-                        >
-                          <LockOpen className="size-3" />
-                          <span>Abrir</span>
-                        </button>
-                      )}
-                      {m.status === "open" && (
-                        <button
-                          type="button"
-                          disabled={busyId === m.id}
-                          onClick={() => handleMomentoStatus(m.id, "locked")}
-                          className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1 text-[11px] font-medium text-white hover:bg-amber-700 disabled:opacity-50"
-                        >
-                          <Lock className="size-3" />
-                          <span>Bloquear</span>
-                        </button>
-                      )}
-                      {m.status !== "closed" && (
-                        <button
-                          type="button"
-                          disabled={busyId === m.id}
-                          onClick={() => handleMomentoStatus(m.id, "closed")}
-                          className="rounded-full border border-border/70 px-3 py-1 text-[11px] font-medium text-foreground hover:bg-muted/40 disabled:opacity-50"
-                        >
-                          Cerrar
-                        </button>
-                      )}
-                    </div>
+                    {!readOnly && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {m.status !== "open" && (
+                          <button
+                            type="button"
+                            disabled={busyId === m.id}
+                            onClick={() => handleMomentoStatus(m.id, "open")}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            <LockOpen className="size-3" />
+                            <span>Abrir</span>
+                          </button>
+                        )}
+                        {m.status === "open" && (
+                          <button
+                            type="button"
+                            disabled={busyId === m.id}
+                            onClick={() => handleMomentoStatus(m.id, "locked")}
+                            className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1 text-[11px] font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+                          >
+                            <Lock className="size-3" />
+                            <span>Bloquear</span>
+                          </button>
+                        )}
+                        {m.status !== "closed" && (
+                          <button
+                            type="button"
+                            disabled={busyId === m.id}
+                            onClick={() => handleMomentoStatus(m.id, "closed")}
+                            className="rounded-full border border-border/70 px-3 py-1 text-[11px] font-medium text-foreground hover:bg-muted/40 disabled:opacity-50"
+                          >
+                            Cerrar
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -367,7 +412,7 @@ export function ControlEstudiosEstructuraView({
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {!sy.isCurrent && sy.status !== "closed" && (
+                      {!readOnly && !sy.isCurrent && sy.status !== "closed" && (
                         <button
                           type="button"
                           disabled={busyId === sy.id}
@@ -388,10 +433,11 @@ export function ControlEstudiosEstructuraView({
                 ))}
               </div>
 
-              <form
-                onSubmit={handleCreateSchoolYear}
-                className="mt-5 space-y-3 border-t border-border/50 pt-4"
-              >
+              {!readOnly && (
+                <form
+                  onSubmit={handleCreateSchoolYear}
+                  className="mt-5 space-y-3 border-t border-border/50 pt-4"
+                >
                 <p className="text-xs font-medium text-foreground">
                   Registrar nuevo año escolar
                 </p>
@@ -438,6 +484,7 @@ export function ControlEstudiosEstructuraView({
                   <span>Crear período y 3 momentos</span>
                 </button>
               </form>
+              )}
             </div>
           </div>
         </div>
@@ -446,7 +493,8 @@ export function ControlEstudiosEstructuraView({
       {/* TAB 2: SECCIONES */}
       {tab === "secciones" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
+          {!readOnly && (
+            <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
             <h2 className="text-base font-medium text-foreground">
               Nueva Sección
             </h2>
@@ -520,9 +568,15 @@ export function ControlEstudiosEstructuraView({
                 <span>Crear sección</span>
               </button>
             </form>
-          </div>
+            </div>
+          )}
 
-          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
+          <div
+            className={cn(
+              "siga-surface rounded-[26px] border p-5 sm:p-6",
+              readOnly ? "lg:col-span-12" : "lg:col-span-8"
+            )}
+          >
             <h2 className="text-base font-medium text-foreground">
               Secciones Activas ({data.sections.length})
             </h2>
@@ -530,17 +584,35 @@ export function ControlEstudiosEstructuraView({
               {data.sections.map((s) => (
                 <div
                   key={s.id}
-                  className="siga-subsurface flex items-center justify-between rounded-2xl border px-3.5 py-2.5 text-xs"
+                  className="siga-subsurface flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs"
                 >
-                  <div>
-                    <p className="font-medium text-foreground">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">
                       {s.gradeYear}.º &quot;{s.sectionLetter}&quot; · {s.mencionName}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {s.enrolledCount}/{s.capacity} estudiantes
                     </p>
                   </div>
-                  <Users className="size-3.5 text-primary" />
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditSectionTarget(s);
+                          setEditSecLetter(s.sectionLetter);
+                          setEditSecCapacity(s.capacity);
+                          setConfirmDeactivateSec(false);
+                        }}
+                        title="Editar o desactivar sección"
+                        aria-label={`Editar sección ${s.gradeYear}.º ${s.sectionLetter}`}
+                        className="grid size-7 cursor-pointer place-items-center rounded-full bg-card text-muted-foreground transition-colors hover:bg-primary/15 hover:text-primary"
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                    <Users className="size-3.5 text-primary" aria-hidden="true" />
+                  </div>
                 </div>
               ))}
             </div>
@@ -551,7 +623,8 @@ export function ControlEstudiosEstructuraView({
       {/* TAB 3: CARGA DOCENTE */}
       {tab === "carga" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
+          {!readOnly && (
+            <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-4">
             <h2 className="text-base font-medium text-foreground">
               Asignar Cátedra Docente
             </h2>
@@ -617,9 +690,15 @@ export function ControlEstudiosEstructuraView({
                 <span>Asignar docente</span>
               </button>
             </form>
-          </div>
+            </div>
+          )}
 
-          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
+          <div
+            className={cn(
+              "siga-surface rounded-[26px] border p-5 sm:p-6",
+              readOnly ? "lg:col-span-12" : "lg:col-span-8"
+            )}
+          >
             <h2 className="text-base font-medium text-foreground">
               Carga Horaria Activa
             </h2>
@@ -634,7 +713,8 @@ export function ControlEstudiosEstructuraView({
                     <tr className="border-b border-border/60 text-muted-foreground">
                       <th className="py-2 pr-4 font-medium">Docente</th>
                       <th className="py-2 pr-4 font-medium">Asignatura</th>
-                      <th className="py-2 font-medium">Sección</th>
+                      <th className="py-2 pr-4 font-medium">Sección</th>
+                      <th className="py-2 text-right font-medium">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/40">
@@ -646,8 +726,28 @@ export function ControlEstudiosEstructuraView({
                         <td className="py-2.5 pr-4 text-foreground">
                           {a.subjectName}
                         </td>
-                        <td className="py-2.5 text-muted-foreground">
+                        <td className="py-2.5 pr-4 text-muted-foreground">
                           {a.sectionLabel}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReassignTarget(a);
+                                const otherTeacher =
+                                  data.teachers.find(
+                                    (t) => t.id !== a.teacherUserId
+                                  )?.id ?? a.teacherUserId;
+                                setReassignTeacherId(otherTeacher);
+                                setConfirmRemoveAssignment(false);
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border/70 px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                            >
+                              <RefreshCw className="size-3" aria-hidden="true" />
+                              <span>Reasignar</span>
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -658,6 +758,352 @@ export function ControlEstudiosEstructuraView({
           </div>
         </div>
       )}
+
+      {/* MODAL EDITAR / DESACTIVAR SECCIÓN */}
+      <Dialog
+        open={Boolean(editSectionTarget)}
+        onOpenChange={(open) => {
+          if (!open && busyId === null) {
+            setEditSectionTarget(null);
+            setConfirmDeactivateSec(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle>Editar sección</DialogTitle>
+            <DialogDescription>
+              {editSectionTarget
+                ? `${editSectionTarget.gradeYear}.º Año · ${editSectionTarget.mencionName} (${editSectionTarget.enrolledCount} inscritos)`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editSectionTarget || submitLockRef.current) return;
+              submitLockRef.current = true;
+              setBusyId("edit-sec");
+              try {
+                const res = await updateSectionAction({
+                  sectionId: editSectionTarget.id,
+                  sectionLetter: editSecLetter,
+                  capacity: editSecCapacity,
+                  deactivate: false,
+                });
+                if (!res.ok) {
+                  toast.error(res.message);
+                  return;
+                }
+                toast.success("Sección actualizada.");
+                setEditSectionTarget(null);
+                router.refresh();
+              } finally {
+                submitLockRef.current = false;
+                setBusyId(null);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">
+                  Letra de sección
+                </label>
+                <Input
+                  value={editSecLetter}
+                  onChange={(e) =>
+                    setEditSecLetter(e.target.value.toUpperCase())
+                  }
+                  maxLength={3}
+                  disabled={busyId !== null}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">
+                  Capacidad máxima
+                </label>
+                <Input
+                  type="number"
+                  min={Math.max(1, editSectionTarget?.enrolledCount ?? 1)}
+                  max={80}
+                  value={editSecCapacity}
+                  onChange={(e) => setEditSecCapacity(Number(e.target.value))}
+                  disabled={busyId !== null}
+                  required
+                />
+              </div>
+            </div>
+
+            {confirmDeactivateSec ? (
+              <div className="rounded-xl bg-[var(--fy-rose-bg)] p-3 text-xs text-[var(--fy-rose)]">
+                <p className="font-semibold">
+                  ¿Desactivar esta sección permanentemente?
+                </p>
+                <p className="mt-1">
+                  Solo es posible si no tiene estudiantes activos inscritos.
+                </p>
+                <div className="mt-2.5 flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setConfirmDeactivateSec(false)}
+                    disabled={busyId !== null}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={busyId !== null}
+                    onClick={async () => {
+                      if (!editSectionTarget || submitLockRef.current) return;
+                      submitLockRef.current = true;
+                      setBusyId("deact-sec");
+                      try {
+                        const res = await updateSectionAction({
+                          sectionId: editSectionTarget.id,
+                          sectionLetter: editSectionTarget.sectionLetter,
+                          capacity: editSectionTarget.capacity,
+                          deactivate: true,
+                        });
+                        if (!res.ok) {
+                          toast.error(res.message);
+                          return;
+                        }
+                        toast.success("Sección desactivada.");
+                        setEditSectionTarget(null);
+                        router.refresh();
+                      } finally {
+                        submitLockRef.current = false;
+                        setBusyId(null);
+                      }
+                    }}
+                  >
+                    {busyId === "deact-sec" ? (
+                      <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                    ) : null}
+                    Confirmar baja
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+              {!confirmDeactivateSec ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-[var(--fy-rose)] hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)]"
+                  disabled={
+                    busyId !== null ||
+                    (editSectionTarget?.enrolledCount ?? 0) > 0
+                  }
+                  title={
+                    (editSectionTarget?.enrolledCount ?? 0) > 0
+                      ? "Traslada a los estudiantes inscritos antes de desactivar"
+                      : "Desactivar sección"
+                  }
+                  onClick={() => setConfirmDeactivateSec(true)}
+                >
+                  <Trash2 className="mr-1.5 size-4" aria-hidden="true" />
+                  Desactivar
+                </Button>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditSectionTarget(null)}
+                  disabled={busyId !== null}
+                >
+                  Cancelar
+                </Button>
+                <Button type="submit" disabled={busyId !== null}>
+                  {busyId === "edit-sec" ? (
+                    <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  ) : null}
+                  Guardar
+                </Button>
+              </div>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL REASIGNAR / RETIRAR DOCENTE */}
+      <Dialog
+        open={Boolean(reassignTarget)}
+        onOpenChange={(open) => {
+          if (!open && busyId === null) {
+            setReassignTarget(null);
+            setConfirmRemoveAssignment(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle>Gestionar asignación docente</DialogTitle>
+            <DialogDescription>
+              {reassignTarget
+                ? `${reassignTarget.subjectName} · ${reassignTarget.sectionLabel} (Actual: ${reassignTarget.teacherName})`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!reassignTarget || submitLockRef.current) return;
+              submitLockRef.current = true;
+              setBusyId("reassign-ta");
+              try {
+                const res = await manageTeacherAssignmentAction({
+                  assignmentId: reassignTarget.id,
+                  action: "reassign",
+                  newTeacherUserId: reassignTeacherId,
+                });
+                if (!res.ok) {
+                  toast.error(res.message);
+                  return;
+                }
+                toast.success(
+                  "Docente reasignado y notificado correctamente."
+                );
+                setReassignTarget(null);
+                router.refresh();
+              } finally {
+                submitLockRef.current = false;
+                setBusyId(null);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">
+                Nuevo docente titular
+              </label>
+              <select
+                value={reassignTeacherId}
+                onChange={(e) => setReassignTeacherId(e.target.value)}
+                disabled={busyId !== null}
+                className="h-10 w-full rounded-xl border border-border bg-background px-3 text-xs outline-none"
+              >
+                {data.teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.fullName} ({t.cedula})
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-muted-foreground">
+                Se validará automáticamente que el nuevo docente no tenga choque
+                con el horario actual de esta asignatura.
+              </p>
+            </div>
+
+            {confirmRemoveAssignment ? (
+              <div className="rounded-xl bg-[var(--fy-rose-bg)] p-3 text-xs text-[var(--fy-rose)]">
+                <p className="font-semibold">
+                  ¿Retirar por completo esta asignación?
+                </p>
+                <p className="mt-1">
+                  Solo procede si la materia aún no tiene bloques en el horario
+                  ni notas/asistencias registradas.
+                </p>
+                <div className="mt-2.5 flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setConfirmRemoveAssignment(false)}
+                    disabled={busyId !== null}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={busyId !== null}
+                    onClick={async () => {
+                      if (!reassignTarget || submitLockRef.current) return;
+                      submitLockRef.current = true;
+                      setBusyId("remove-ta");
+                      try {
+                        const res = await manageTeacherAssignmentAction({
+                          assignmentId: reassignTarget.id,
+                          action: "deactivate",
+                        });
+                        if (!res.ok) {
+                          toast.error(res.message);
+                          return;
+                        }
+                        toast.success("Asignación docente retirada.");
+                        setReassignTarget(null);
+                        router.refresh();
+                      } finally {
+                        submitLockRef.current = false;
+                        setBusyId(null);
+                      }
+                    }}
+                  >
+                    {busyId === "remove-ta" ? (
+                      <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                    ) : null}
+                    Sí, retirar
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+              {!confirmRemoveAssignment ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-[var(--fy-rose)] hover:bg-[var(--fy-rose-bg)] hover:text-[var(--fy-rose)]"
+                  disabled={busyId !== null}
+                  onClick={() => setConfirmRemoveAssignment(true)}
+                >
+                  <Trash2 className="mr-1.5 size-4" aria-hidden="true" />
+                  Retirar asignación
+                </Button>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setReassignTarget(null)}
+                  disabled={busyId !== null}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={
+                    busyId !== null ||
+                    !reassignTeacherId ||
+                    reassignTeacherId === reassignTarget?.teacherUserId
+                  }
+                >
+                  {busyId === "reassign-ta" ? (
+                    <Loader2 className="mr-1.5 size-4 animate-spin" />
+                  ) : null}
+                  Reasignar docente
+                </Button>
+              </div>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

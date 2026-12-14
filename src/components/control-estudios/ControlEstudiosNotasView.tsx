@@ -3,34 +3,130 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
+  Archive,
   ClipboardCheck,
+  FileSpreadsheet,
   History,
   LockOpen,
   Plus,
+  Printer,
   Save,
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { BatchBoletinesPayload } from "@/components/pdf/BatchBoletinesPdf";
+import {
   manageMomentoStatusAction,
   saveControlEstudiosGradeAction,
   savePendingSubjectAttemptAction,
 } from "@/features/control-estudios/core-actions";
+import { issueSectionBoletinesBatchAction } from "@/features/control-estudios/tramites-admin-actions";
 import type { ControlEstudiosNotasData } from "@/features/control-estudios/core-schemas";
 
 export function ControlEstudiosNotasView({
   data,
   embedded = false,
+  readOnly = false,
+  canEmitBoletines = true,
 }: {
   data: ControlEstudiosNotasData;
   embedded?: boolean;
+  readOnly?: boolean;
+  canEmitBoletines?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<"actas" | "pendientes" | "auditoria">(
     "actas"
   );
   const [busy, setBusy] = React.useState(false);
+
+  // Emisión masiva 3-en-1 de boletines de la sección
+  const [boletinesOpen, setBoletinesOpen] = React.useState(false);
+  const [boletinesPayload, setBoletinesPayload] =
+    React.useState<BatchBoletinesPayload | null>(null);
+  const [boletinesBusy, setBoletinesBusy] = React.useState<
+    null | "issuing" | "pdf" | "zip"
+  >(null);
+  const [zipProgress, setZipProgress] = React.useState<{
+    current: number;
+    total: number;
+  } | null>(null);
+  const boletinesLockRef = React.useRef(false);
+
+  async function handleEmitSectionBoletines() {
+    if (!data.selectedSectionId || !data.selectedMomentoId) {
+      toast.error("Selecciona primero una sección y un momento académico.");
+      return;
+    }
+    if (boletinesLockRef.current) return;
+    boletinesLockRef.current = true;
+    setBoletinesBusy("issuing");
+    setBoletinesPayload(null);
+    setBoletinesOpen(true);
+    try {
+      const res = await issueSectionBoletinesBatchAction({
+        sectionId: data.selectedSectionId,
+        momentoId: data.selectedMomentoId,
+      });
+      if (!res.ok) {
+        toast.error(res.message);
+        setBoletinesOpen(false);
+        return;
+      }
+      setBoletinesPayload(res.data);
+      toast.success(
+        `Boletines listos para ${res.data.totalStudents} estudiantes (${res.data.issuedNewCount} nuevos emitidos, ${res.data.reusedCount} vigentes).`
+      );
+    } finally {
+      setBoletinesBusy(null);
+      boletinesLockRef.current = false;
+    }
+  }
+
+  async function handleDownloadSinglePdf() {
+    if (!boletinesPayload || boletinesBusy) return;
+    setBoletinesBusy("pdf");
+    try {
+      const { exportBatchBoletinesSinglePdf } = await import(
+        "@/components/pdf/BatchBoletinesPdf"
+      );
+      await exportBatchBoletinesSinglePdf(boletinesPayload);
+      toast.success("PDF multipágina descargado.");
+    } catch {
+      toast.error("No se pudo generar el PDF multipágina.");
+    } finally {
+      setBoletinesBusy(null);
+    }
+  }
+
+  async function handleDownloadZip() {
+    if (!boletinesPayload || boletinesBusy) return;
+    setBoletinesBusy("zip");
+    setZipProgress({ current: 0, total: boletinesPayload.totalStudents });
+    try {
+      const { exportBatchBoletinesZip } = await import(
+        "@/components/pdf/BatchBoletinesPdf"
+      );
+      await exportBatchBoletinesZip(boletinesPayload, (current, total) => {
+        setZipProgress({ current, total });
+      });
+      toast.success("Paquete ZIP de boletines individuales descargado.");
+    } catch {
+      toast.error("No se pudo generar el archivo ZIP de boletines.");
+    } finally {
+      setBoletinesBusy(null);
+      setZipProgress(null);
+    }
+  }
 
   // Edición de acta
   const [draftGrades, setDraftGrades] = React.useState<Record<string, string>>(
@@ -176,21 +272,47 @@ export function ControlEstudiosNotasView({
             </h1>
           </div>
 
-          {currentMomento && currentMomento.status !== "open" && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleReopenMomento}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-amber-600 px-4 text-xs font-medium text-white shadow-xs hover:bg-amber-700 disabled:opacity-50"
-            >
-              <LockOpen className="size-3.5" />
-              <span>Reabrir {currentMomento.name}</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {canEmitBoletines && (
+              <button
+                type="button"
+                disabled={
+                  busy ||
+                  boletinesBusy !== null ||
+                  !data.selectedSectionId ||
+                  !data.selectedMomentoId
+                }
+                onClick={handleEmitSectionBoletines}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground shadow-xs hover:opacity-95 disabled:opacity-50"
+              >
+                <FileSpreadsheet className="size-3.5" />
+                <span>Emitir boletines de la sección</span>
+              </button>
+            )}
+
+            {!readOnly && currentMomento && currentMomento.status !== "open" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleReopenMomento}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-amber-600 px-4 text-xs font-medium text-white shadow-xs hover:bg-amber-700 disabled:opacity-50"
+              >
+                <LockOpen className="size-3.5" />
+                <span>Reabrir {currentMomento.name}</span>
+              </button>
+            )}
+          </div>
         </header>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {readOnly && (
+        <div className="siga-subsurface rounded-2xl border px-4 py-2.5 text-xs text-muted-foreground">
+          Vista de supervisión en solo lectura. Puedes consultar las actas y registros de tu ámbito sin modificar calificaciones.
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
         {(
           [
             { key: "actas", label: "Consolidación MPPE", icon: ClipboardCheck },
@@ -224,6 +346,24 @@ export function ControlEstudiosNotasView({
             </button>
           );
         })}
+        </div>
+
+        {embedded && canEmitBoletines && (
+          <button
+            type="button"
+            disabled={
+              busy ||
+              boletinesBusy !== null ||
+              !data.selectedSectionId ||
+              !data.selectedMomentoId
+            }
+            onClick={handleEmitSectionBoletines}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground shadow-xs hover:opacity-95 disabled:opacity-50"
+          >
+            <FileSpreadsheet className="size-3.5" />
+            <span>Emitir boletines de la sección</span>
+          </button>
+        )}
       </div>
 
       {/* TAB 1: CONSOLIDACIÓN MPPE */}
@@ -324,7 +464,11 @@ export function ControlEstudiosNotasView({
                           {currentVal}
                         </td>
                         <td className="py-2.5 pr-4">
-                          {data.gradingScale === "LITERAL_A_E" ? (
+                          {readOnly ? (
+                            <span className="text-xs text-muted-foreground">
+                              Solo lectura
+                            </span>
+                          ) : data.gradingScale === "LITERAL_A_E" ? (
                             <select
                               value={
                                 draftGrades[row.enrollmentId] ??
@@ -366,15 +510,17 @@ export function ControlEstudiosNotasView({
                           )}
                         </td>
                         <td className="py-2.5 text-right">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleSaveGrade(row.enrollmentId)}
-                            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-medium text-primary-foreground"
-                          >
-                            <Save className="size-3" />
-                            <span>Guardar</span>
-                          </button>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleSaveGrade(row.enrollmentId)}
+                              className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-medium text-primary-foreground"
+                            >
+                              <Save className="size-3" />
+                              <span>Guardar</span>
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -389,10 +535,11 @@ export function ControlEstudiosNotasView({
       {/* TAB 2: MATERIAS PENDIENTES */}
       {tab === "pendientes" && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <form
-            onSubmit={handleSavePending}
-            className="siga-surface space-y-3 rounded-[26px] border p-5 sm:p-6 lg:col-span-4"
-          >
+          {!readOnly && (
+            <form
+              onSubmit={handleSavePending}
+              className="siga-surface space-y-3 rounded-[26px] border p-5 sm:p-6 lg:col-span-4"
+            >
             <h2 className="text-base font-medium text-foreground">
               Registrar Materia Pendiente
             </h2>
@@ -457,8 +604,14 @@ export function ControlEstudiosNotasView({
               <span>Registrar intento</span>
             </button>
           </form>
+          )}
 
-          <div className="siga-surface rounded-[26px] border p-5 sm:p-6 lg:col-span-8">
+          <div
+            className={cn(
+              "siga-surface rounded-[26px] border p-5 sm:p-6",
+              readOnly ? "lg:col-span-12" : "lg:col-span-8"
+            )}
+          >
             <h2 className="text-base font-medium text-foreground">
               Historial de Materias Pendientes
             </h2>
@@ -552,6 +705,118 @@ export function ControlEstudiosNotasView({
           </div>
         </div>
       )}
+
+      {/* DIÁLOGO DE EMISIÓN MASIVA 3-EN-1 DE BOLETINES */}
+      <Dialog open={boletinesOpen} onOpenChange={setBoletinesOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Emisión Masiva de Boletines Oficiales</DialogTitle>
+            <DialogDescription>
+              Generación verificable con código QR institucional para la sección y
+              momento académico seleccionados.
+            </DialogDescription>
+          </DialogHeader>
+
+          {boletinesBusy === "issuing" && !boletinesPayload ? (
+            <div className="rounded-2xl border border-border bg-muted/50 p-6 text-center text-xs text-muted-foreground">
+              Consolidando calificaciones, promedios de sección, posiciones y
+              sellos digitales de verificación...
+            </div>
+          ) : boletinesPayload ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-border bg-muted/40 p-3">
+                  <p className="text-[11px] text-muted-foreground">Estudiantes</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
+                    {boletinesPayload.totalStudents}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-muted/40 p-3">
+                  <p className="text-[11px] text-muted-foreground">Nuevos</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {boletinesPayload.issuedNewCount}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-muted/40 p-3">
+                  <p className="text-[11px] text-muted-foreground">Vigentes</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">
+                    {boletinesPayload.reusedCount}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-muted/40 p-3">
+                  <p className="text-[11px] text-muted-foreground">
+                    Prom. Sección
+                  </p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-primary dark:text-[#7dd3fc]">
+                    {boletinesPayload.sectionAverage !== null
+                      ? boletinesPayload.sectionAverage.toFixed(2)
+                      : "—"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-3.5 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">
+                  {boletinesPayload.gradeYear}.º Año Sección &quot;
+                  {boletinesPayload.sectionLetter}&quot; ·{" "}
+                  {boletinesPayload.mencionName}
+                </p>
+                <p className="mt-1">
+                  {boletinesPayload.momentoName} ({boletinesPayload.schoolYearName}
+                  ). Los estudiantes activos ya recibieron la notificación en su
+                  bandeja de trámites para consultar su boletín oficial.
+                </p>
+              </div>
+
+              {boletinesBusy === "zip" && zipProgress && (
+                <div className="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-foreground">
+                  Generando boletín {zipProgress.current} de{" "}
+                  {zipProgress.total} para el paquete ZIP...
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={boletinesBusy !== null || boletinesPayload.totalStudents === 0}
+                  onClick={handleDownloadSinglePdf}
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground shadow-xs hover:opacity-95 disabled:opacity-50"
+                >
+                  <Printer className="size-4" />
+                  <span>
+                    {boletinesBusy === "pdf"
+                      ? "Generando PDF..."
+                      : "PDF multipágina (Impresión)"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={boletinesBusy !== null || boletinesPayload.totalStudents === 0}
+                  onClick={handleDownloadZip}
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-muted px-4 text-xs font-medium text-foreground hover:bg-muted/80 disabled:opacity-50"
+                >
+                  <Archive className="size-4" />
+                  <span>
+                    {boletinesBusy === "zip"
+                      ? "Empaquetando ZIP..."
+                      : "ZIP individuales"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setBoletinesOpen(false)}
+              className="inline-flex h-9 items-center justify-center rounded-xl border border-border px-4 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Cerrar
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

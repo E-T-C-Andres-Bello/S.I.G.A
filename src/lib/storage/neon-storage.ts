@@ -1,6 +1,10 @@
 import { Files } from "files-sdk";
 import { neon } from "files-sdk/neon";
 import { INTERNSHIP_REPORT_KEY_REGEX } from "@/lib/validators/pasantias";
+import {
+  PEST_EVIDENCE_KEY_REGEX,
+  PEST_REPORT_KEY_REGEX,
+} from "@/lib/validators/proyectos";
 import { TRAMITE_RECEIPT_KEY_REGEX } from "@/lib/validators/tramites-aranceles";
 
 if (typeof window !== "undefined") {
@@ -328,5 +332,351 @@ export async function downloadInternshipReportPdfFromNeonStorage(
       status: 404,
       message: "No se encontró el archivo PDF del informe solicitado.",
     };
+  }
+}
+
+/**
+ * Sube una fotografía de evidencia `.webp` de Proyecto Socioproductivo (PEST)
+ * al bucket privado `uploads` bajo `pest-evidence/<projectId>/<evidenceId>.webp`.
+ */
+export async function uploadPestEvidenceToNeonStorage(params: {
+  projectId: string;
+  evidenceId: string;
+  bytes: Buffer;
+  contentType: string;
+}): Promise<{ ok: true; storageKey: string } | { ok: false; message: string }> {
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      message:
+        "El servicio de almacenamiento de evidencias no está habilitado en este entorno.",
+    };
+  }
+
+  const key = `pest-evidence/${params.projectId}/${params.evidenceId}.webp`;
+  if (!PEST_EVIDENCE_KEY_REGEX.test(key)) {
+    return {
+      ok: false,
+      message: "No se pudo generar un identificador válido para la evidencia.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.upload(key, params.bytes, {
+      contentType: params.contentType,
+    });
+    return { ok: true, storageKey: key };
+  } catch (error) {
+    console.error("[neon-storage] Error subiendo evidencia PEST:", error);
+    return {
+      ok: false,
+      message: "No se pudo guardar la fotografía de evidencia en este momento.",
+    };
+  }
+}
+
+/**
+ * Descarga una fotografía privada `.webp` de evidencia PEST desde `uploads`.
+ * Debe invocarse únicamente después de verificar autorización vía RLS.
+ */
+export async function downloadPestEvidenceFromNeonStorage(
+  storageKey: string
+): Promise<
+  | { ok: true; bytes: Buffer; contentType: string }
+  | { ok: false; status: number; message: string }
+> {
+  if (!PEST_EVIDENCE_KEY_REGEX.test(storageKey)) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Identificador de evidencia inválido.",
+    };
+  }
+
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      message: "El servicio de evidencias no está disponible temporalmente.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    const stored = await files.download(storageKey);
+    const arrayBuffer = await stored.arrayBuffer();
+    return {
+      ok: true,
+      bytes: Buffer.from(arrayBuffer),
+      contentType: stored.contentType || "image/webp",
+    };
+  } catch (error) {
+    console.error("[neon-storage] Error descargando evidencia PEST:", error);
+    return {
+      ok: false,
+      status: 404,
+      message: "No se encontró la evidencia fotográfica solicitada.",
+    };
+  }
+}
+
+/**
+ * Sube una versión PDF (Anteproyecto o Informe Final) de Proyecto Socioproductivo
+ * al bucket privado `uploads` bajo `pest-reports/<projectId>/v<version>-<uuid>.pdf`.
+ */
+export async function uploadPestReportPdfToNeonStorage(params: {
+  projectId: string;
+  versionHint: number;
+  fileUuid: string;
+  bytes: Buffer;
+}): Promise<{ ok: true; storageKey: string } | { ok: false; message: string }> {
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      message:
+        "El servicio de almacenamiento de entregas PDF aún no está habilitado en este entorno.",
+    };
+  }
+
+  const key = `pest-reports/${params.projectId}/v${params.versionHint}-${params.fileUuid}.pdf`;
+  if (!PEST_REPORT_KEY_REGEX.test(key)) {
+    return {
+      ok: false,
+      message: "No se pudo generar un identificador válido para el informe PDF.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.upload(key, params.bytes, {
+      contentType: "application/pdf",
+    });
+    return { ok: true, storageKey: key };
+  } catch (error) {
+    console.error("[neon-storage] Error subiendo informe PDF PEST:", error);
+    return {
+      ok: false,
+      message: "No se pudo guardar el archivo PDF del proyecto en este momento.",
+    };
+  }
+}
+
+/**
+ * Descarga un archivo PDF privado (Anteproyecto / Informe Final) de PEST desde `uploads`.
+ * Debe invocarse únicamente después de verificar permisos vía RLS.
+ */
+export async function downloadPestReportPdfFromNeonStorage(
+  storageKey: string
+): Promise<
+  | { ok: true; bytes: Buffer; contentType: string }
+  | { ok: false; status: number; message: string }
+> {
+  if (!PEST_REPORT_KEY_REGEX.test(storageKey)) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Identificador de entrega PDF inválido.",
+    };
+  }
+
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      message: "El servicio de descarga de entregas PDF no está disponible temporalmente.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    const stored = await files.download(storageKey);
+    const arrayBuffer = await stored.arrayBuffer();
+    return {
+      ok: true,
+      bytes: Buffer.from(arrayBuffer),
+      contentType: stored.contentType || "application/pdf",
+    };
+  } catch (error) {
+    console.error("[neon-storage] Error descargando informe PDF PEST:", error);
+    return {
+      ok: false,
+      status: 404,
+      message: "No se encontró el documento PDF solicitado.",
+    };
+  }
+}
+
+export const DOSSIER_DOCUMENT_TYPES = [
+  "cedula",
+  "birth_certificate",
+  "grade_certification",
+  "photo",
+  "medical_note",
+  "other",
+] as const;
+
+export type DossierDocumentType = (typeof DOSSIER_DOCUMENT_TYPES)[number];
+
+export const DOSSIER_FILE_KEY_REGEX =
+  /^dossiers\/[0-9a-f-]{36}\/(cedula|birth_certificate|grade_certification|photo|medical_note|other)-[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/i;
+
+export const MAX_DOSSIER_FILE_BYTES = 5 * 1024 * 1024;
+
+export function detectSafeDossierMime(
+  bytes: Buffer
+): { ext: "jpg" | "png" | "webp" | "pdf"; mime: string } | null {
+  if (bytes.length < 8 || bytes.length > MAX_DOSSIER_FILE_BYTES) {
+    return null;
+  }
+
+  // PDF: %PDF
+  if (
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46
+  ) {
+    return { ext: "pdf", mime: "application/pdf" };
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return { ext: "png", mime: "image/png" };
+  }
+
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { ext: "jpg", mime: "image/jpeg" };
+  }
+
+  // WebP: RIFF....WEBP
+  if (
+    bytes.length >= 12 &&
+    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return { ext: "webp", mime: "image/webp" };
+  }
+
+  return null;
+}
+
+export async function uploadStudentDossierFileToNeonStorage(params: {
+  studentUserId: string;
+  documentType: DossierDocumentType;
+  fileUuid: string;
+  bytes: Buffer;
+}): Promise<{ ok: true; storageKey: string; mime: string } | { ok: false; message: string }> {
+  const detected = detectSafeDossierMime(params.bytes);
+  if (!detected) {
+    return {
+      ok: false,
+      message:
+        "Archivo no permitido. Sube únicamente PDF, JPG, PNG o WebP de hasta 5 MB.",
+    };
+  }
+
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      message:
+        "El servicio de almacenamiento de recaudos aún no está habilitado en este entorno.",
+    };
+  }
+
+  const key = `dossiers/${params.studentUserId}/${params.documentType}-${params.fileUuid}.${detected.ext}`;
+  if (!DOSSIER_FILE_KEY_REGEX.test(key)) {
+    return {
+      ok: false,
+      message: "No se pudo generar una ruta segura para el recaudo.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.upload(key, params.bytes, {
+      contentType: detected.mime,
+    });
+    return { ok: true, storageKey: key, mime: detected.mime };
+  } catch (error) {
+    console.error("[neon-storage] Error subiendo recaudo estudiantil:", error);
+    return {
+      ok: false,
+      message: "No se pudo guardar el archivo del recaudo en este momento.",
+    };
+  }
+}
+
+export async function downloadStudentDossierFileFromNeonStorage(
+  storageKey: string
+): Promise<
+  | { ok: true; bytes: Buffer; contentType: string }
+  | { ok: false; status: number; message: string }
+> {
+  if (!DOSSIER_FILE_KEY_REGEX.test(storageKey)) {
+    return {
+      ok: false,
+      status: 400,
+      message: "Identificador de recaudo inválido.",
+    };
+  }
+
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      message: "El servicio de descarga de recaudos no está disponible temporalmente.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    const stored = await files.download(storageKey);
+    const arrayBuffer = await stored.arrayBuffer();
+    const bytes = Buffer.from(arrayBuffer);
+    const detected = detectSafeDossierMime(bytes);
+    return {
+      ok: true,
+      bytes,
+      contentType:
+        detected?.mime || stored.contentType || "application/octet-stream",
+    };
+  } catch (error) {
+    console.error("[neon-storage] Error descargando recaudo:", error);
+    return {
+      ok: false,
+      status: 404,
+      message: "No se encontró el archivo del recaudo solicitado.",
+    };
+  }
+}
+
+export async function deleteStudentDossierFileFromNeonStorage(
+  storageKey: string
+): Promise<void> {
+  if (!DOSSIER_FILE_KEY_REGEX.test(storageKey)) return;
+  const config = getNeonStorageConfig("uploads");
+  if (!config) return;
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.delete(storageKey);
+  } catch {
+    // Limpieza best-effort en storage privado
   }
 }

@@ -8,12 +8,17 @@ import {
 import { devWarn } from "@/lib/dev-logger";
 import { isInstitutionalEmail, type AuthErrorCode } from "@/lib/validators/auth";
 import {
+  readActiveRoleCookie,
+  resolveEffectiveActiveRole,
+} from "./active-role-cookie";
+import {
   getServerAuthSession,
   isAuthConfigured,
   signOutServerSession,
 } from "./server";
 import {
   verifyPreEnrolledAccess,
+  type ActiveRoleAssignment,
   type InstitutionalRoleCode,
 } from "./verification";
 
@@ -30,6 +35,9 @@ export interface DashboardUserProfile {
   accessTier: "provisional_cedula" | "verified_workspace" | "suspended";
   avatarWebpUrl: string | null;
   primaryRole: InstitutionalRoleCode;
+  highestRole: InstitutionalRoleCode;
+  activeRoles: ActiveRoleAssignment[];
+  activeRoleMencionId: string | null;
   unreadNotificationsCount: number;
   currentGradeYear: number | null;
 }
@@ -58,6 +66,7 @@ interface SessionContextRpcPayload {
   access_tier?: "provisional_cedula" | "verified_workspace" | "suspended";
   avatar_webp_url?: string | null;
   primary_role?: InstitutionalRoleCode;
+  active_roles?: ActiveRoleAssignment[];
   unread_notifications_count?: number;
   current_grade_year?: number | null;
 }
@@ -101,6 +110,25 @@ export const resolveDashboardUserContextOrNull = cache(
       );
 
       if (fastCtx?.ok && fastCtx.internal_user_id && fastCtx.primary_role) {
+        const cookieRole = await readActiveRoleCookie();
+        const activeRoles: ActiveRoleAssignment[] =
+          Array.isArray(fastCtx.active_roles) && fastCtx.active_roles.length > 0
+            ? fastCtx.active_roles
+            : [
+                {
+                  code: fastCtx.primary_role,
+                  name: fastCtx.primary_role,
+                  hierarchyLevel: 10,
+                  mencionId: null,
+                  mencionName: null,
+                },
+              ];
+        const { effectiveRole, mencionId } = resolveEffectiveActiveRole(
+          activeRoles,
+          fastCtx.primary_role,
+          cookieRole
+        );
+
         return {
           ok: true,
           profile: {
@@ -115,7 +143,10 @@ export const resolveDashboardUserContextOrNull = cache(
             phone: fastCtx.phone ?? null,
             accessTier: fastCtx.access_tier ?? "provisional_cedula",
             avatarWebpUrl: fastCtx.avatar_webp_url ?? null,
-            primaryRole: fastCtx.primary_role,
+            primaryRole: effectiveRole,
+            highestRole: fastCtx.primary_role,
+            activeRoles,
+            activeRoleMencionId: mencionId,
             unreadNotificationsCount: Number(
               fastCtx.unread_notifications_count ?? 0
             ),
@@ -204,6 +235,13 @@ export const resolveDashboardUserContextOrNull = cache(
       return { ok: false, reason: "not_enrolled" };
     }
 
+    const cookieRole = await readActiveRoleCookie();
+    const { effectiveRole, mencionId } = resolveEffectiveActiveRole(
+      verification.activeRoles,
+      verification.primaryRole,
+      cookieRole
+    );
+
     return {
       ok: true,
       profile: {
@@ -218,10 +256,13 @@ export const resolveDashboardUserContextOrNull = cache(
         phone: combined.phone,
         accessTier: combined.access_tier,
         avatarWebpUrl: combined.avatar_webp_url,
-        primaryRole: verification.primaryRole,
+        primaryRole: effectiveRole,
+        highestRole: verification.primaryRole,
+        activeRoles: verification.activeRoles,
+        activeRoleMencionId: mencionId,
         unreadNotificationsCount: combined.unread_total ?? 0,
         currentGradeYear:
-          verification.primaryRole === "estudiante" &&
+          verification.activeRoles.some((r) => r.code === "estudiante") &&
           combined.current_grade_year !== null &&
           combined.current_grade_year !== undefined
             ? Number(combined.current_grade_year)

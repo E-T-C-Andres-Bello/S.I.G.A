@@ -1,4 +1,5 @@
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
+import { assertAuthorizedRole } from "@/lib/auth/rbac";
 import {
   isNeonDatabaseConfigured,
   querySingleRow,
@@ -404,7 +405,12 @@ function computeSlaSummary(
 export async function getControlEstudiosTramitesData(
   profile: DashboardUserProfile
 ): Promise<ControlEstudiosTramitesData> {
-  if (!isNeonDatabaseConfigured()) {
+  const auth = assertAuthorizedRole(
+    profile,
+    ["control_estudios", "direccion", "subdirector_academico"],
+    { requireVerifiedWorkspace: true }
+  );
+  if (!auth.ok || !isNeonDatabaseConfigured()) {
     return {
       schoolYearName: null,
       sla: {
@@ -712,7 +718,12 @@ export async function getControlEstudiosTramitesData(
 export async function getControlEstudiosOverviewData(
   profile: DashboardUserProfile
 ): Promise<ControlEstudiosOverviewData> {
-  if (!isNeonDatabaseConfigured()) {
+  const auth = assertAuthorizedRole(
+    profile,
+    ["control_estudios", "direccion", "subdirector_academico"],
+    { requireVerifiedWorkspace: true }
+  );
+  if (!auth.ok || !isNeonDatabaseConfigured()) {
     return {
       schoolYearName: null,
       activeStudentsCount: 0,

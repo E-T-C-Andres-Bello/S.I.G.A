@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { ArrowRight } from "lucide-react";
-import { cn } from "cn";
+import { useAccentTheme } from "@/components/dashboard/AccentThemeContext";
 
 export type ParticleFormationKind =
   | "torus_vortex"
@@ -26,7 +26,19 @@ const FORMATIONS: readonly ParticleFormationKind[] = [
   "school_crest",
 ] as const;
 
+function hexToRgbNormalized(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "").trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [0.11, 0.28, 0.77];
+  return [
+    parseInt(clean.slice(0, 2), 16) / 255,
+    parseInt(clean.slice(2, 4), 16) / 255,
+    parseInt(clean.slice(4, 6), 16) / 255,
+  ];
+}
+
 const VERTEX_SHADER_SOURCE = `
+  precision highp float;
+
   attribute vec3 aPosition;
   attribute vec3 aColor;
   attribute vec3 aMeta;
@@ -41,9 +53,11 @@ const VERTEX_SHADER_SOURCE = `
   uniform vec2 uPulseOrigin;
   uniform float uPulseAge;
   uniform float uIsDark;
+  uniform vec3 uAccent;
 
   varying vec3 vColor;
   varying float vAlpha;
+  varying float vIsDark;
 
   mat2 rot(float a) {
     float s = sin(a);
@@ -60,31 +74,31 @@ const VERTEX_SHADER_SOURCE = `
     if (isStar < 0.5) {
       if (uFormation < 0.5) {
         // 0: Toroide / Vórtice orgánico
-        float wave1 = sin(4.0 * u + uTime * 1.75 + cos(3.0 * v - uTime * 1.35)) * 0.065;
-        float wave2 = cos(6.0 * v - uTime * 2.1 + sin(3.0 * u)) * 0.045;
+        float wave1 = sin(4.0 * u + uTime * 1.65 + cos(3.0 * v - uTime * 1.25)) * 0.065;
+        float wave2 = cos(6.0 * v - uTime * 1.95 + sin(3.0 * u)) * 0.042;
         pos.x += (wave1 + wave2) * cos(u);
         pos.y += (wave1 + wave2) * sin(u);
-        pos.z += wave1 * 1.15;
+        pos.z += wave1 * 1.12;
       } else if (uFormation < 1.5) {
         // 1: Espiral Galáctica
         float radius = max(0.08, u);
-        float spin = uTime * (0.34 / pow(radius + 0.35, 0.75));
+        float spin = uTime * (0.32 / pow(radius + 0.35, 0.75));
         pos.xz = rot(spin) * pos.xz;
-        pos.y += sin(radius * 5.0 - uTime * 2.0 + v) * 0.022;
+        pos.y += sin(radius * 5.0 - uTime * 1.9 + v) * 0.024;
       } else if (uFormation < 2.5) {
         // 2: Cerebro Neural
-        float pulse = sin(uTime * 2.4 + u * 5.0 + v * 3.0) * 0.018;
+        float pulse = sin(uTime * 2.2 + u * 5.0 + v * 3.0) * 0.018;
         pos *= (1.0 + pulse);
       } else {
         // 3: Escudo Institucional E.T.C. "Andrés Bello" en partículas 3D
-        float crestWave = sin(uTime * 2.0 + u * 4.0) * cos(uTime * 1.6 + v * 4.0) * 0.022;
+        float crestWave = sin(uTime * 1.9 + u * 4.0) * cos(uTime * 1.5 + v * 4.0) * 0.02;
         pos.z += crestWave;
       }
     }
 
-    // Giro corto de bienvenida al entrar (uIntro: 0 -> 1)
-    float introSpin = (1.0 - uIntro) * 2.4;
-    float introScale = mix(0.7, 1.0, uIntro);
+    // Giro suave de bienvenida al entrar (uIntro: 0 -> 1)
+    float introSpin = (1.0 - uIntro) * 2.2;
+    float introScale = mix(0.72, 1.0, uIntro);
     pos *= introScale;
 
     float yaw = uTime * 0.20 + introSpin + uPointer.x * 0.55;
@@ -93,21 +107,21 @@ const VERTEX_SHADER_SOURCE = `
     if (uFormation < 0.5) {
       pitch += 0.26 + sin(uTime * 0.45) * 0.14;
     } else if (uFormation < 1.5) {
-      pitch += 0.36 * cos(uTime * 0.42) + 0.22;
+      pitch += 0.36 * cos(uTime * 0.42) + 0.24;
       yaw = uTime * 0.16 + introSpin + uPointer.x * 0.45;
     } else if (uFormation < 2.5) {
-      pitch += 0.1 + sin(uTime * 0.35) * 0.08;
+      pitch += 0.10 + sin(uTime * 0.35) * 0.08;
       yaw = uTime * 0.24 + introSpin + uPointer.x * 0.65;
     } else {
-      // Escudo Institucional: balanceo 3D frontal noble para que el emblema sea legible y reactivo al mouse
-      yaw = sin(uTime * 0.55) * 0.36 + introSpin + uPointer.x * 0.68;
-      pitch = cos(uTime * 0.42) * 0.14 - uPointer.y * 0.48;
+      // Escudo Institucional: balanceo 3D frontal noble para legibilidad del emblema
+      yaw = sin(uTime * 0.52) * 0.34 + introSpin + uPointer.x * 0.65;
+      pitch = cos(uTime * 0.40) * 0.13 - uPointer.y * 0.45;
     }
 
     pos.xz = rot(yaw) * pos.xz;
     pos.yz = rot(pitch) * pos.yz;
 
-    float camZ = 3.15;
+    float camZ = 3.1;
     float depth = max(0.65, camZ - pos.z);
     vec2 screenPos = pos.xy / depth;
     screenPos.x /= max(0.55, uAspect);
@@ -117,7 +131,7 @@ const VERTEX_SHADER_SOURCE = `
       vec2 diff = screenPos - uPointer;
       diff.x *= uAspect;
       float dist = length(diff);
-      float influence = smoothstep(0.46, 0.0, dist) * uPointerStrength;
+      float influence = (1.0 - smoothstep(0.0, 0.46, dist)) * uPointerStrength;
       if (influence > 0.001) {
         vec2 dir = normalize(diff + vec2(0.0001));
         vec2 swirl = vec2(-dir.y, dir.x);
@@ -134,7 +148,8 @@ const VERTEX_SHADER_SOURCE = `
       pDiff.x *= uAspect;
       float pDist = length(pDiff);
       float waveRadius = uPulseAge * 1.45;
-      float ring = exp(-pow((pDist - waveRadius) * 7.5, 2.0));
+      float diffWave = (pDist - waveRadius) * 7.5;
+      float ring = exp(-(diffWave * diffWave));
       float decay = 1.0 - (uPulseAge / 1.6);
       float waveAmp = ring * decay;
       vec2 pDir = normalize(pDiff + vec2(0.0001));
@@ -144,49 +159,84 @@ const VERTEX_SHADER_SOURCE = `
       pulseBoost = waveAmp * 1.35;
     }
 
-    gl_Position = vec4(screenPos * 1.48, 0.0, 1.0);
+    gl_Position = vec4(screenPos * 1.50, 0.0, 1.0);
 
     float synaptic = 0.0;
     if (isStar < 0.5) {
-      synaptic = smoothstep(0.88, 1.0, sin(uTime * 3.4 + u * 6.0 + v * 4.0));
+      synaptic = smoothstep(0.86, 1.0, sin(uTime * 3.2 + u * 6.0 + v * 4.0));
     }
 
-    float basePt = isStar > 0.5 ? 1.35 : (1.95 + synaptic * 1.15 + pulseBoost * 2.2);
-    gl_PointSize = clamp((basePt * uDpr * 2.15) / depth, 1.0, 10.0 * uDpr);
+    float modeSizeScale = mix(1.30, 1.04, uIsDark);
+    float basePt = isStar > 0.5
+      ? mix(1.85, 1.4, uIsDark)
+      : (2.05 + synaptic * 1.15 + pulseBoost * 2.2) * modeSizeScale;
+    gl_PointSize = clamp((basePt * uDpr * 2.2) / depth, 1.25, 11.5 * uDpr);
 
-    // En modo claro oscurecemos hacia cobalto/índigo intenso para alto contraste sobre perla
-    vec3 darkPalette = aColor + vec3(
-      (synaptic + pulseBoost) * 0.35,
+    // Profundidad volumétrica (edge0 < edge1 garantizado en GLSL ES 1.00)
+    float depthFade = 1.0 - smoothstep(1.4, 4.65, depth);
+    float frontShade = 1.0 - smoothstep(1.8, 3.9, depth);
+
+    // Paleta Modo Oscuro (aditiva luminosa armonizada con --siga-accent)
+    vec3 accentBright = clamp(uAccent * 1.25 + vec3(0.18, 0.28, 0.36), 0.0, 1.0);
+    vec3 darkSculpture = mix(aColor, mix(aColor, accentBright, 0.42), step(uFormation, 2.5));
+    vec3 darkPalette = darkSculpture + vec3(
+      (synaptic + pulseBoost) * 0.34,
       (synaptic + pulseBoost) * 0.32,
-      (synaptic + pulseBoost) * 0.45
+      (synaptic + pulseBoost) * 0.42
     );
-    vec3 lightPalette = mix(
-      vec3(0.05, 0.18, 0.58),
-      aColor * vec3(0.25, 0.42, 0.85),
-      0.65
-    ) + vec3(pulseBoost * 0.15, pulseBoost * 0.35, pulseBoost * 0.55);
+
+    // Paleta Modo Claro (pigmento sólido de alto contraste sobre lienzo claro usando --siga-accent)
+    vec3 accentDeep = clamp(uAccent * 0.36 + vec3(0.03, 0.05, 0.11), 0.0, 1.0);
+    vec3 accentMid = clamp(uAccent * 0.90, 0.0, 1.0);
+    vec3 secondaryInk = clamp(aColor * vec3(0.24, 0.44, 0.78), 0.0, 1.0);
+
+    vec3 lightAbstract = mix(accentDeep, mix(accentMid, secondaryInk, 0.40), 0.28 + frontShade * 0.72);
+    vec3 lightCrest = clamp(aColor * 0.65 + accentDeep * 0.24, 0.0, 1.0);
+    vec3 lightBase = mix(lightAbstract, lightCrest, step(2.5, uFormation));
+
+    vec3 lightPulseTint = clamp(uAccent * 1.15 + vec3(0.06, 0.14, 0.24), 0.0, 1.0);
+    vec3 lightPalette = mix(lightBase, lightPulseTint, clamp(synaptic * 0.55 + pulseBoost * 0.75, 0.0, 0.9));
+
+    if (isStar > 0.5) {
+      lightPalette = mix(accentDeep, accentMid, 0.55);
+      darkPalette = mix(vec3(0.65, 0.85, 1.0), accentBright, 0.45);
+    }
 
     vColor = mix(lightPalette, darkPalette, uIsDark);
-    float depthFade = smoothstep(4.8, 1.35, depth);
+    vIsDark = uIsDark;
+
     float baseAlpha = isStar > 0.5
-      ? mix(0.22, 0.38, uIsDark)
-      : (mix(0.75, 0.52, uIsDark) + synaptic * 0.35 + pulseBoost * 0.45) * depthFade;
+      ? mix(0.45, 0.38, uIsDark)
+      : (mix(0.88, 0.54, uIsDark) + synaptic * 0.25 + pulseBoost * 0.35) * mix(0.48 + 0.52 * depthFade, depthFade, uIsDark);
     vAlpha = clamp(baseAlpha * uIntro, 0.0, 1.0);
   }
 `;
 
 const FRAGMENT_SHADER_SOURCE = `
   precision mediump float;
+
   varying vec3 vColor;
   varying float vAlpha;
+  varying float vIsDark;
 
   void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
     float d = length(uv);
     if (d > 0.5) discard;
 
-    float glow = pow(1.0 - d * 2.0, 1.7);
-    gl_FragColor = vec4(vColor, glow * vAlpha);
+    // Modo claro: núcleo circular nítido y táctil; Modo oscuro: resplandor radial luminoso
+    float coreLight = 1.0 - smoothstep(0.12, 0.5, d);
+    float edge = max(0.0001, 1.0 - d * 2.0);
+    float haloLight = pow(edge, 1.35) * 0.38;
+    float lightShape = clamp(coreLight * 0.92 + haloLight, 0.0, 1.0);
+
+    float darkShape = pow(edge, 1.65);
+
+    float shape = mix(lightShape, darkShape, vIsDark);
+    float alpha = clamp(shape * vAlpha, 0.0, 1.0);
+
+    // Salida con alfa premultiplicada: composición exacta en claro (Source-Over) y oscuro (Additive)
+    gl_FragColor = vec4(vColor * alpha, alpha);
   }
 `;
 
@@ -195,9 +245,9 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 /**
- * Construye los buffers 3D base para cualquiera de las 4 animaciones:
- * - `torus_vortex`, `spiral_galaxy`, `neural_brain`, o `school_crest` (emblema procedural inicial
- *   que además se refina muestreando los píxeles reales de `/images/institucion/logotipo.webp`).
+ * Construye los buffers 3D base para cualquiera de las 4 esculturas aleatorias:
+ * - `torus_vortex`, `spiral_galaxy`, `neural_brain`, o `school_crest`
+ *   (refinado con los píxeles reales de `/images/institucion/logotipo.webp`).
  */
 function buildGpuBuffers(
   formation: ParticleFormationKind,
@@ -361,7 +411,7 @@ function buildGpuBuffers(
       meta[i3 + 1] = v;
       meta[i3 + 2] = 0;
     } else {
-      // `school_crest`: Medallón heráldico 3D de la E.T.C. "Andrés Bello" (se refina al cargar logotipo.webp)
+      // `school_crest`: Medallón heráldico 3D (se refina al cargar logotipo.webp)
       const angle = (i / mainCount) * Math.PI * 2 * 37;
       const radial = Math.sqrt(i / mainCount) * 1.18;
       const isOuterRing = radial > 0.96 && radial < 1.18;
@@ -378,14 +428,13 @@ function buildGpuBuffers(
       positions[i3 + 2] = z;
 
       if (isOuterRing || isInnerRing) {
-        // Anillos institucionales cobalto/dorado/cian
-        colors[i3] = 0.25;
-        colors[i3 + 1] = 0.78;
-        colors[i3 + 2] = 0.98;
-      } else {
-        colors[i3] = 0.18;
-        colors[i3 + 1] = 0.62;
+        colors[i3] = 0.22;
+        colors[i3 + 1] = 0.64;
         colors[i3 + 2] = 0.96;
+      } else {
+        colors[i3] = 0.14;
+        colors[i3 + 1] = 0.44;
+        colors[i3 + 2] = 0.88;
       }
 
       meta[i3] = x;
@@ -484,7 +533,6 @@ async function sampleSchoolLogoIntoBuffers(
       const jitterY = (Math.random() - 0.5) * 0.015;
       const x = (sample.nx + jitterX) * 1.16;
       const y = (sample.ny + jitterY) * 1.16;
-      // Relieve 3D según luminancia + espesor volumétrico
       const relief = (0.5 - Math.abs(sample.lum - 0.45)) * 0.28;
       const z = relief + (Math.random() - 0.5) * 0.12;
 
@@ -492,10 +540,9 @@ async function sampleSchoolLogoIntoBuffers(
       outPositions[i3 + 1] = y;
       outPositions[i3 + 2] = z;
 
-      // Adaptar los colores reales del escudo al espectro luminoso de partículas (azul/cian/oro/blanco)
-      outColors[i3] = Math.min(1, sample.r * 0.85 + 0.12);
-      outColors[i3 + 1] = Math.min(1, sample.g * 0.9 + 0.22);
-      outColors[i3 + 2] = Math.min(1, Math.max(0.55, sample.b * 1.05 + 0.25));
+      outColors[i3] = Math.min(1, sample.r * 0.88 + 0.08);
+      outColors[i3 + 1] = Math.min(1, sample.g * 0.9 + 0.12);
+      outColors[i3 + 2] = Math.min(1, Math.max(0.35, sample.b * 0.95 + 0.14));
 
       outMeta[i3] = x;
       outMeta[i3 + 1] = y;
@@ -518,6 +565,9 @@ function compileShader(
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    if (process.env.NODE_ENV !== "production") {
+      console.error("[AulaVirtualParticleHero] Shader error:", gl.getShaderInfoLog(shader));
+    }
     gl.deleteShader(shader);
     return null;
   }
@@ -525,10 +575,10 @@ function compileShader(
 }
 
 /**
- * Sección completa "Bienvenido al Aula Virtual":
+ * Escena de bienvenida del Aula Virtual:
  * - 4 esculturas 3D de partículas al azar (Toroide, Galaxia, Cerebro Neural y Escudo Institucional).
- * - Pulso de onda expansiva 3D al hacer clic en cualquier parte de la animación.
- * - Soporte completo de Modo Claro y Modo Oscuro.
+ * - Composición WebGL con alfa premultiplicada (`blendFuncSeparate`) de contraste nítido en Modo Claro y resplandor aditivo en Modo Oscuro.
+ * - Paleta sincronizada en tiempo real con el acento activo `--siga-accent`.
  */
 export function AulaVirtualParticleHero({
   firstName,
@@ -536,31 +586,23 @@ export function AulaVirtualParticleHero({
   mencionName,
   onExploreCourses,
 }: AulaVirtualParticleHeroProps) {
+  const { accent, theme } = useAccentTheme();
   const stageRef = React.useRef<HTMLElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
 
-  const [formation] = React.useState<ParticleFormationKind>(() => {
-    const idx = Math.floor(Math.random() * FORMATIONS.length);
-    return FORMATIONS[idx] ?? "torus_vortex";
-  });
-
-  const isDarkRef = React.useRef(true);
-  const [isDark, setIsDark] = React.useState(true);
+  const isDark = theme === "dark";
+  const isDarkRef = React.useRef(isDark);
+  const accentRgbRef = React.useRef<[number, number, number]>(
+    hexToRgbNormalized(accent)
+  );
 
   React.useEffect(() => {
-    const syncTheme = () => {
-      const darkActive = document.documentElement.classList.contains("dark");
-      isDarkRef.current = darkActive;
-      setIsDark(darkActive);
-    };
-    syncTheme();
-    const obs = new MutationObserver(syncTheme);
-    obs.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-    return () => obs.disconnect();
-  }, []);
+    isDarkRef.current = isDark;
+  }, [isDark]);
+
+  React.useEffect(() => {
+    accentRgbRef.current = hexToRgbNormalized(accent);
+  }, [accent]);
 
   const pointerRef = React.useRef({
     x: 0,
@@ -582,6 +624,14 @@ export function AulaVirtualParticleHero({
     const stage = stageRef.current;
     if (!canvas || !stage) return;
 
+    // Selección aleatoria en cliente (cero desajuste de hidratación y sin selector visible)
+    const formation: ParticleFormationKind =
+      FORMATIONS[Math.floor(Math.random() * FORMATIONS.length)] ??
+      "torus_vortex";
+
+    // Sincronizar modo inicial directamente desde <html> para evitar destellos en el primer cuadro
+    isDarkRef.current = document.documentElement.classList.contains("dark");
+
     const isMobile = window.innerWidth < 768;
     const totalParticles = isMobile ? 22000 : 45000;
 
@@ -589,7 +639,7 @@ export function AulaVirtualParticleHero({
       alpha: true,
       antialias: true,
       powerPreference: "high-performance",
-      premultipliedAlpha: false,
+      premultipliedAlpha: true,
     });
 
     if (!gl) return;
@@ -612,6 +662,12 @@ export function AulaVirtualParticleHero({
     gl.attachShader(program, fs);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      if (process.env.NODE_ENV !== "production") {
+        console.error(
+          "[AulaVirtualParticleHero] Program link error:",
+          gl.getProgramInfoLog(program)
+        );
+      }
       gl.deleteProgram(program);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
@@ -677,6 +733,7 @@ export function AulaVirtualParticleHero({
     const uPulseOriginLoc = gl.getUniformLocation(program, "uPulseOrigin");
     const uPulseAgeLoc = gl.getUniformLocation(program, "uPulseAge");
     const uIsDarkLoc = gl.getUniformLocation(program, "uIsDark");
+    const uAccentLoc = gl.getUniformLocation(program, "uAccent");
 
     const formationIndex =
       formation === "torus_vortex"
@@ -698,7 +755,7 @@ export function AulaVirtualParticleHero({
 
     const drawFrame = (now: number) => {
       const elapsedSec = (now - t0) / 1000;
-      const introRaw = Math.min(1, Math.max(0, elapsedSec / 1.25));
+      const introRaw = Math.min(1, Math.max(0, elapsedSec / 1.2));
       const introEased = 1 - Math.pow(1 - introRaw, 3);
 
       const ptr = pointerRef.current;
@@ -708,11 +765,19 @@ export function AulaVirtualParticleHero({
 
       const darkMode = isDarkRef.current;
       if (darkMode) {
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        // Resplandor aditivo puro sobre lienzo oscuro
+        gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE);
       } else {
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        // Composición Source-Over con alfa premultiplicada: contraste sólido en modo claro
+        gl.blendFuncSeparate(
+          gl.ONE,
+          gl.ONE_MINUS_SRC_ALPHA,
+          gl.ONE,
+          gl.ONE_MINUS_SRC_ALPHA
+        );
       }
 
+      const [ar, ag, ab] = accentRgbRef.current;
       const pulseAgeSec = (now - pulseRef.current.triggeredAtMs) / 1000;
 
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -735,6 +800,7 @@ export function AulaVirtualParticleHero({
         pulseAgeSec >= 0 && pulseAgeSec < 1.65 ? pulseAgeSec : -1.0
       );
       gl.uniform1f(uIsDarkLoc, darkMode ? 1.0 : 0.0);
+      gl.uniform3f(uAccentLoc, ar, ag, ab);
 
       gl.drawArrays(gl.POINTS, 0, totalParticles);
     };
@@ -821,7 +887,7 @@ export function AulaVirtualParticleHero({
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [formation]);
+  }, []);
 
   const handlePointerMove = React.useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
@@ -864,29 +930,13 @@ export function AulaVirtualParticleHero({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       onPointerDown={handleTriggerPulse}
-      className={cn(
-        "relative flex min-h-screen w-full cursor-pointer flex-col justify-between overflow-hidden pt-24 pb-10 transition-colors duration-300 select-none",
-        isDark
-          ? "bg-[#030509] text-white"
-          : "bg-gradient-to-br from-[#eaf2ff] via-[#dde8ff] to-[#f4f8ff] text-slate-900"
-      )}
+      style={{
+        backgroundImage: isDark
+          ? "radial-gradient(62% 58% at 50% 48%, color-mix(in srgb, var(--siga-accent) 16%, transparent) 0%, transparent 72%)"
+          : "radial-gradient(60% 56% at 50% 48%, var(--card) 0%, color-mix(in srgb, var(--siga-accent) 6%, var(--muted)) 62%, var(--background) 100%)",
+      }}
+      className="relative flex min-h-screen w-full cursor-pointer flex-col justify-between overflow-hidden bg-background pt-24 pb-8 text-foreground transition-colors duration-300 select-none"
     >
-      {/* Halos atmosféricos de esquina adaptados a Modo Claro y Modo Oscuro */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute -top-28 -left-24 h-80 w-96 rounded-full blur-[110px]",
-          isDark ? "bg-cyan-500/18" : "bg-sky-400/30"
-        )}
-      />
-      <div
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute top-1/4 -right-28 h-80 w-96 rounded-full blur-[120px]",
-          isDark ? "bg-indigo-500/14" : "bg-blue-500/20"
-        )}
-      />
-
       {/* Lienzo WebGL GPU a pantalla completa */}
       <canvas
         ref={canvasRef}
@@ -894,34 +944,17 @@ export function AulaVirtualParticleHero({
         className="pointer-events-none absolute inset-0 size-full"
       />
 
-      {/* Composición limpia: Título arriba + Botón Explorar mis cursos abajo a la derecha */}
-      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between px-6 py-4 sm:px-12">
+      {/* Composición limpia: Título arriba + Subtítulo y botón Explorar mis cursos abajo a la derecha */}
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between px-5 py-4 sm:px-10">
         <div className="max-w-xl">
-          <h1
-            className={cn(
-              "text-[2.6rem] leading-[1.04] font-light tracking-[-0.038em] sm:text-[4.15rem]",
-              isDark ? "text-white" : "text-slate-950"
-            )}
-          >
+          <h1 className="text-[2.5rem] leading-[1.06] font-semibold tracking-[-0.038em] text-foreground sm:text-[3.85rem]">
             Bienvenido al
             <br />
-            <span
-              className={cn(
-                "bg-clip-text font-normal text-transparent",
-                isDark
-                  ? "bg-gradient-to-r from-white via-cyan-200 to-teal-300"
-                  : "bg-gradient-to-r from-[#0b1d59] via-[#1c47c4] to-[#0284c7]"
-              )}
-            >
+            <span className="text-[var(--fy-700)] dark:text-[var(--fy-400)]">
               Aula Virtual
             </span>
           </h1>
-          <p
-            className={cn(
-              "mt-3 text-xs font-medium sm:text-sm",
-              isDark ? "text-cyan-200/85" : "text-slate-600"
-            )}
-          >
+          <p className="mt-3 text-xs font-medium text-muted-foreground sm:text-sm">
             {firstName ? `Hola, ${firstName} · ` : ""}
             {mencionName
               ? `Mención ${mencionName}`
@@ -929,14 +962,8 @@ export function AulaVirtualParticleHero({
           </p>
         </div>
 
-        {/* Esquina inferior derecha: únicamente el subtítulo y el botón Explorar mis cursos */}
-        <div className="mt-auto flex flex-col items-start gap-4 pt-12 sm:ml-auto sm:max-w-xs sm:items-end sm:text-right">
-          <p
-            className={cn(
-              "text-xs leading-relaxed",
-              isDark ? "text-slate-300/85" : "text-slate-600"
-            )}
-          >
+        <div className="mt-auto flex flex-col items-start gap-3.5 pt-12 sm:ml-auto sm:max-w-xs sm:items-end sm:text-right">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             {subtitle}
           </p>
 
@@ -944,24 +971,13 @@ export function AulaVirtualParticleHero({
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={onExploreCourses}
-            className={cn(
-              "group inline-flex cursor-pointer items-stretch overflow-hidden rounded-xl text-xs font-semibold transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:outline-none",
-              isDark
-                ? "bg-white text-[#050811] shadow-[0_0_30px_rgba(56,189,248,0.28)]"
-                : "bg-[#0b1d59] text-white shadow-[0_10px_25px_rgba(11,29,89,0.25)]"
-            )}
+            className="siga-primary siga-focus group inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-full px-5 text-[13.5px] font-semibold shadow-[var(--fy-shadow)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
           >
-            <span className="px-4 py-2.5">Explorar mis cursos</span>
-            <span
-              className={cn(
-                "flex items-center justify-center border-l px-3 transition-transform group-hover:translate-x-0.5",
-                isDark
-                  ? "border-slate-900/15 bg-slate-100"
-                  : "border-white/20 bg-white/10"
-              )}
-            >
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </span>
+            <span>Explorar mis cursos</span>
+            <ArrowRight
+              className="size-4 transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </button>
         </div>
       </div>

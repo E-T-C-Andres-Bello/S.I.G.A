@@ -1,4 +1,5 @@
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
+import { getControlEstudiosPermissions } from "@/lib/auth/rbac";
 import { getCachedAcademicCatalog } from "@/lib/db/catalog-cache";
 import {
   callNeonRpcTableSafe,
@@ -724,16 +725,32 @@ export async function getAulaVirtualCampusData(
     };
   }
 
-  // Modo Docente / Coordinación / Dirección (1 sola consulta CTE)
+  // Modo Docente / Supervisión Pedagógica / Dirección (1 sola consulta CTE)
+  const isTeacherOwnView = profile.primaryRole === "docente";
+  const componentScope = getControlEstudiosPermissions(
+    profile.primaryRole
+  ).componentScope;
+  const mencionScope =
+    profile.primaryRole === "coordinador_mencion"
+      ? profile.activeRoleMencionId
+      : null;
+
   const { rows, virtualCoursesMap } = await withUserDb(authSession, async (client) => {
     const staffRow = await querySingleRow<{
       assignments_json: TeacherAssignmentRow[] | null;
       vc_json: VirtualCourseRow[] | null;
     }>(
       client,
-      `WITH ta_rows AS (
+      `WITH active_sy AS (
+         SELECT id FROM public.school_years WHERE is_current = true LIMIT 1
+       ),
+       ta_rows AS (
          SELECT ta.id,
                 ta.curriculum_subject_id,
+                json_build_object(
+                  'first_name', u.first_name,
+                  'last_name', u.last_name
+                ) AS users,
                 CASE WHEN sec.id IS NOT NULL THEN json_build_object(
                   'grade_year', sec.grade_year,
                   'section_letter', sec.section_letter,
@@ -752,12 +769,24 @@ export async function getAulaVirtualCampusData(
                   )
                 ) ELSE NULL END AS curriculum_subjects
            FROM public.teacher_assignments ta
+           JOIN public.users u ON u.id = ta.teacher_user_id
            LEFT JOIN public.sections sec ON sec.id = ta.section_id
            LEFT JOIN public.menciones m ON m.id = sec.mencion_id
            LEFT JOIN public.curriculum_subjects cs ON cs.id = ta.curriculum_subject_id
            LEFT JOIN public.subjects subj ON subj.id = cs.subject_id
-          WHERE ta.teacher_user_id = $1::uuid
-            AND ta.is_active = true
+          WHERE ta.is_active = true
+            AND (
+              NOT $1::boolean
+              OR ta.teacher_user_id = $2::uuid
+            )
+            AND (
+              $1::boolean
+              OR (SELECT id FROM active_sy) IS NULL
+              OR ta.school_year_id = (SELECT id FROM active_sy)
+            )
+            AND ($3::text IS NULL OR cs.curriculum_component = $3::text)
+            AND ($4::uuid IS NULL OR sec.mencion_id = $4::uuid)
+          LIMIT 120
        )
        SELECT
          COALESCE((SELECT json_agg(t) FROM ta_rows t), '[]'::json) AS assignments_json,
@@ -769,7 +798,7 @@ export async function getAulaVirtualCampusData(
                  JOIN ta_rows t ON t.id = vc.teacher_assignment_id
              ) v_row
          ), '[]'::json) AS vc_json`,
-      [profile.internalUserId]
+      [isTeacherOwnView, profile.internalUserId, componentScope, mencionScope]
     );
 
     const vcMap = new Map<string, VirtualCourseRow>();
@@ -796,6 +825,7 @@ export async function getAulaVirtualCampusData(
         firstMencionName = menc.name;
       }
 
+      const assignedTeacher = unwrapSingle(ta.users);
       const vc = virtualCoursesMap.get(ta.id);
       return {
         curriculumSubjectId: cs.id,
@@ -808,7 +838,9 @@ export async function getAulaVirtualCampusData(
           ? `Especialidad ${menc?.name ?? "Técnica"}`
           : "Formación General",
         gradingScale: subj.grading_scale,
-        teacherName: `${profile.firstName} ${profile.lastName}`,
+        teacherName: assignedTeacher
+          ? `${assignedTeacher.first_name} ${assignedTeacher.last_name}`.trim()
+          : `${profile.firstName} ${profile.lastName}`,
         sectionLabel: sec
           ? `${sec.grade_year}.º Año · Sec. ${sec.section_letter}${menc ? ` · ${menc.name}` : ""}`
           : null,

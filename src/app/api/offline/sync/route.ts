@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
 import { callNeonRpcScalar, withUserDb } from "@/lib/db/neon";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
+import { studyMutationSchema } from "@/lib/validators/study-zone";
 
 export const runtime = "nodejs";
 
@@ -52,10 +53,16 @@ const announcementReadMutationSchema = z.object({
   }),
 });
 
+const studyZoneMutationSchema = z.object({
+  kind: z.literal("study_mutation"),
+  payload: studyMutationSchema,
+});
+
 const syncPayloadSchema = z.discriminatedUnion("kind", [
   attendanceMutationSchema,
   gradeMutationSchema,
   announcementReadMutationSchema,
+  studyZoneMutationSchema,
 ]);
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -123,6 +130,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         } else if (item.kind === "announcement_read") {
           await callNeonRpcScalar(client, "siga_confirm_announcement_read", {
             p_announcement_id: item.payload.announcementId,
+          });
+        } else if (item.kind === "study_mutation") {
+          await callNeonRpcScalar(client, "siga_sync_study_mutation", {
+            p_operation: item.payload.operation,
+            p_client_mutation_id: item.payload.clientMutationId,
+            p_payload: JSON.stringify(item.payload.payload),
           });
         } else {
           await callNeonRpcScalar(client, "siga_registrar_nota", {

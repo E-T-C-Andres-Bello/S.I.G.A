@@ -1,6 +1,9 @@
 import type { PoolClient, QueryResultRow } from "pg";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
-import { assertAuthorizedRole } from "@/lib/auth/rbac";
+import {
+  assertAuthorizedRole,
+  getControlEstudiosPermissions,
+} from "@/lib/auth/rbac";
 import { getCachedAcademicCatalog } from "@/lib/db/catalog-cache";
 import {
   isNeonDatabaseConfigured,
@@ -21,20 +24,58 @@ import type {
   ControlEstudiosInscripcionesData,
   ControlEstudiosNotasData,
   CurriculumSubjectOption,
+  DOSSIER_DOC_TYPE_LIST,
   EnrolledStudentItem,
   GradeSheetRow,
   MomentoItem,
   PendingAttemptItem,
   SchoolYearItem,
   SectionItem,
+  StudentDossierItem,
   TeacherAssignmentItem,
   TeacherOption,
 } from "./core-schemas";
 
-function ensureAuthorized(profile: DashboardUserProfile) {
-  return assertAuthorizedRole(profile, ["control_estudios", "direccion"], {
-    requireVerifiedWorkspace: true,
-  });
+function ensureEstructuraAuthorized(profile: DashboardUserProfile) {
+  return assertAuthorizedRole(
+    profile,
+    [
+      "control_estudios",
+      "direccion",
+      "subdirector_academico",
+      "subdirector_tecnico",
+    ],
+    {
+      requireVerifiedWorkspace: true,
+    }
+  );
+}
+
+function ensureInscripcionesAuthorized(profile: DashboardUserProfile) {
+  return assertAuthorizedRole(
+    profile,
+    ["control_estudios", "direccion", "subdirector_academico"],
+    {
+      requireVerifiedWorkspace: true,
+    }
+  );
+}
+
+function ensureNotasAuthorized(profile: DashboardUserProfile) {
+  return assertAuthorizedRole(
+    profile,
+    [
+      "control_estudios",
+      "direccion",
+      "subdirector_academico",
+      "subdirector_tecnico",
+      "coordinador_formacion_cientifica",
+      "coordinador_formacion_general",
+    ],
+    {
+      requireVerifiedWorkspace: true,
+    }
+  );
 }
 
 export async function getControlEstudiosEstructuraData(
@@ -43,7 +84,7 @@ export async function getControlEstudiosEstructuraData(
   | { ok: true; data: ControlEstudiosEstructuraData }
   | { ok: false; message: string }
 > {
-  const auth = ensureAuthorized(profile);
+  const auth = ensureEstructuraAuthorized(profile);
   if (!auth.ok) return auth;
   if (!isNeonDatabaseConfigured()) {
     return { ok: false, message: "Base de datos no configurada." };
@@ -236,7 +277,7 @@ export async function getControlEstudiosInscripcionesData(
   | { ok: true; data: ControlEstudiosInscripcionesData }
   | { ok: false; message: string }
 > {
-  const auth = ensureAuthorized(profile);
+  const auth = ensureInscripcionesAuthorized(profile);
   if (!auth.ok) return auth;
   if (!isNeonDatabaseConfigured()) {
     return { ok: false, message: "Base de datos no configurada." };
@@ -284,7 +325,7 @@ export async function getControlEstudiosInscripcionesData(
         };
       }
 
-      const [sectionsRaw, studentsRaw] = await Promise.all([
+      const [sectionsRaw, studentsRaw, dossierRaw] = await Promise.all([
         queryRows<{
           id: string;
           school_year_id: string;
@@ -321,6 +362,10 @@ export async function getControlEstudiosInscripcionesData(
           mencion_name: string;
           enrollment_status: string;
           enrollment_type: string;
+          emergency_contact_name: string | null;
+          emergency_contact_cedula: string | null;
+          emergency_contact_phone: string | null;
+          emergency_contact_relationship: string | null;
         }>(
           client,
           `SELECT e.id AS enrollment_id, u.id AS student_user_id,
@@ -329,7 +374,11 @@ export async function getControlEstudiosInscripcionesData(
                   e.section_id,
                   s.grade_year || '.º "' || s.section_letter || '" · ' || m.name AS section_label,
                   e.grade_year, m.name AS mencion_name,
-                  e.enrollment_status, e.enrollment_type
+                  e.enrollment_status, e.enrollment_type,
+                  e.emergency_contact_name,
+                  e.emergency_contact_cedula,
+                  e.emergency_contact_phone,
+                  e.emergency_contact_relationship
              FROM public.enrollments e
              JOIN public.users u ON u.id = e.student_user_id
              JOIN public.sections s ON s.id = e.section_id
@@ -341,7 +390,51 @@ export async function getControlEstudiosInscripcionesData(
             LIMIT 250`,
           [activeSchoolYear.id]
         ),
+        queryRows<{
+          id: string;
+          student_user_id: string;
+          document_type: (typeof DOSSIER_DOC_TYPE_LIST)[number];
+          storage_path: string;
+          ocr_verified: boolean;
+          created_at: string;
+        }>(
+          client,
+          `SELECT sdd.id,
+                  sdd.student_user_id,
+                  sdd.document_type,
+                  sdd.storage_path,
+                  sdd.ocr_verified,
+                  sdd.created_at
+             FROM public.student_dossier_documents sdd
+            WHERE EXISTS (
+              SELECT 1
+                FROM public.enrollments e
+               WHERE e.student_user_id = sdd.student_user_id
+                 AND e.school_year_id = $1::uuid
+                 AND e.deleted_at IS NULL
+            )
+            ORDER BY sdd.created_at DESC`,
+          [activeSchoolYear.id]
+        ),
       ]);
+
+      const dossierByStudent = new Map<string, StudentDossierItem[]>();
+      for (const d of dossierRaw) {
+        if (!dossierByStudent.has(d.student_user_id)) {
+          dossierByStudent.set(d.student_user_id, []);
+        }
+        const list = dossierByStudent.get(d.student_user_id)!;
+        if (!list.some((item) => item.documentType === d.document_type)) {
+          list.push({
+            id: d.id,
+            documentType: d.document_type,
+            storagePath: d.storage_path,
+            hasDigitalFile: d.storage_path.startsWith("dossiers/"),
+            verified: Boolean(d.ocr_verified),
+            createdAt: d.created_at,
+          });
+        }
+      }
 
       return {
         ok: true as const,
@@ -371,6 +464,11 @@ export async function getControlEstudiosInscripcionesData(
             mencionName: st.mencion_name,
             enrollmentStatus: st.enrollment_status,
             enrollmentType: st.enrollment_type,
+            emergencyContactName: st.emergency_contact_name,
+            emergencyContactCedula: st.emergency_contact_cedula,
+            emergencyContactPhone: st.emergency_contact_phone,
+            emergencyContactRelationship: st.emergency_contact_relationship,
+            dossierDocs: dossierByStudent.get(st.student_user_id) ?? [],
           })) as EnrolledStudentItem[],
         },
       };
@@ -387,24 +485,27 @@ export async function getControlEstudiosNotasData(
   | { ok: true; data: ControlEstudiosNotasData }
   | { ok: false; message: string }
 > {
-  const auth = ensureAuthorized(profile);
+  const auth = ensureNotasAuthorized(profile);
   if (!auth.ok) return auth;
   if (!isNeonDatabaseConfigured()) {
     return { ok: false, message: "Base de datos no configurada." };
   }
 
+  const componentScope = getControlEstudiosPermissions(
+    profile.primaryRole
+  ).componentScope;
   const catalog = await getCachedAcademicCatalog();
   const mencionesMap = new Map(catalog.menciones.map((m) => [m.id, m.name]));
-  const curriculumSubjects: CurriculumSubjectOption[] = catalog.curriculumRows.map(
-    (c) => ({
+  const curriculumSubjects: CurriculumSubjectOption[] = catalog.curriculumRows
+    .filter((c) => !componentScope || c.curriculum_component === componentScope)
+    .map((c) => ({
       id: c.id,
       mencionId: c.mencion_id,
       mencionName: mencionesMap.get(c.mencion_id) ?? "Mención",
       gradeYear: c.grade_year,
       subjectName: c.subjects.name,
       gradingScale: c.subjects.grading_scale,
-    })
-  );
+    }));
 
   return withUserDb(
     { authUserId: profile.authUserId, email: profile.authEmail },
@@ -513,9 +614,10 @@ export async function getControlEstudiosNotasData(
              JOIN public.curriculum_subjects cs ON cs.id = psa.curriculum_subject_id
              JOIN public.subjects sub ON sub.id = cs.subject_id
             WHERE psa.school_year_id = $1::uuid
+              AND ($2::text IS NULL OR cs.curriculum_component = $2::text)
             ORDER BY psa.created_at DESC
             LIMIT 50`,
-          [activeSchoolYear.id]
+          [activeSchoolYear.id, componentScope]
         ),
         queryRows<{
           id: string;

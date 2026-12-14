@@ -53,11 +53,13 @@ const cedula = args.cedula?.trim().toUpperCase().replace(/[^VEJ0-9]/g, "");
 const firstName = args.first?.trim();
 const lastName = args.last?.trim();
 const roleCode = args.role?.trim().toLowerCase();
+const extraRoleCode = args["extra-role"]?.trim().toLowerCase() || null;
+const mencionCode = args.mencion?.trim().toUpperCase() || null;
 const password = args.password;
 
 if (!email || !cedula || !firstName || !lastName || !roleCode || !password || password.length < 8) {
   console.error(
-    'Uso:\n  node scripts/db/create-user.mjs --email usuario@etcandresbello.org --cedula V12345678 --first "Nombre" --last "Apellido" --role estudiante|docente|direccion|control_estudios --password "ClaveMin8Chars"'
+    'Uso:\n  node scripts/db/create-user.mjs --email usuario@etcandresbello.org --cedula V12345678 --first "Nombre" --last "Apellido" --role <rol> [--mencion TELEMATICA|ADUANAS|TURISMO] [--extra-role <rol2>] --password "ClaveMin8Chars"'
   );
   process.exit(1);
 }
@@ -96,6 +98,32 @@ try {
     throw new Error(`Rol no encontrado en public.roles: ${roleCode}. Ejecuta primero npm run db:seed.`);
   }
   const roleId = roleRes.rows[0].id;
+
+  let extraRoleId = null;
+  if (extraRoleCode && extraRoleCode !== roleCode) {
+    const extraRes = await client.query(
+      "SELECT id FROM public.roles WHERE code = $1 AND is_active = true LIMIT 1",
+      [extraRoleCode]
+    );
+    if (extraRes.rows.length === 0) {
+      throw new Error(`Rol adicional no encontrado en public.roles: ${extraRoleCode}. Ejecuta primero npm run db:seed.`);
+    }
+    extraRoleId = extraRes.rows[0].id;
+  }
+
+  let mencionId = null;
+  if (mencionCode) {
+    const mencRes = await client.query(
+      `SELECT id FROM public.menciones
+        WHERE upper(code) = $1 OR upper(name) = $1
+        LIMIT 1`,
+      [mencionCode]
+    );
+    if (mencRes.rows.length === 0) {
+      throw new Error(`Mención no encontrada en public.menciones: ${mencionCode}`);
+    }
+    mencionId = mencRes.rows[0].id;
+  }
 
   const existingAuth = await client.query(
     "SELECT id FROM public.auth_user WHERE lower(email) = $1 LIMIT 1",
@@ -157,15 +185,40 @@ try {
     );
   }
 
-  await client.query(
-    `INSERT INTO public.user_roles (user_id, role_id, is_active)
-     VALUES ($1::uuid, $2::uuid, true)
-     ON CONFLICT DO NOTHING`,
-    [internalUserId, roleId]
-  );
+  const upsertUserRole = async (targetRoleId, targetMencionId) => {
+    const existingUr = await client.query(
+      `SELECT id FROM public.user_roles
+        WHERE user_id = $1::uuid AND role_id = $2::uuid
+        LIMIT 1`,
+      [internalUserId, targetRoleId]
+    );
+    if (existingUr.rows.length === 0) {
+      await client.query(
+        `INSERT INTO public.user_roles (user_id, role_id, mencion_id, is_active, valid_from, valid_until)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, true, CURRENT_DATE, NULL)`,
+        [internalUserId, targetRoleId, targetMencionId]
+      );
+    } else {
+      await client.query(
+        `UPDATE public.user_roles
+            SET is_active = true,
+                mencion_id = COALESCE($2::uuid, mencion_id),
+                valid_until = NULL
+          WHERE id = $1::uuid`,
+        [existingUr.rows[0].id, targetMencionId]
+      );
+    }
+  };
+
+  await upsertUserRole(roleId, mencionId);
+  if (extraRoleId) {
+    await upsertUserRole(extraRoleId, null);
+  }
 
   await client.query("COMMIT");
-  console.log(`✓ Usuario institucional listo en Neon: ${email} (${cedula}) · Rol: ${roleCode}`);
+  console.log(
+    `✓ Usuario institucional listo en Neon: ${email} (${cedula}) · Rol: ${roleCode}${extraRoleCode ? ` + ${extraRoleCode}` : ""}${mencionCode ? ` · Mención: ${mencionCode}` : ""}`
+  );
 } catch (err) {
   await client.query("ROLLBACK");
   console.error("✗ Error creando usuario:", err.message);

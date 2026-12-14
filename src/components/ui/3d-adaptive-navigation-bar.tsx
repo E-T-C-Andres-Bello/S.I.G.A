@@ -25,10 +25,9 @@ const DEFAULT_ITEMS: ReadonlyArray<AdaptiveNavItem<string>> = [
 ];
 
 /**
- * 3D Adaptive Navigation Pill — Edición Glassmorphism (Modo Claro y Modo Oscuro).
- * - Expansión suave con física `useSpring` al pasar el cursor.
- * - Transparencia real de cristal esmerilado (`backdrop-blur-2xl`) sin fondo blanco opaco
- *   ni barras de desplazamiento internas al desplegarse.
+ * Cápsula de navegación adaptativa del Aula Virtual — Sistema Sólido S.I.G.A.
+ * - Expansión fluida con `useSpring` al pasar el cursor o enfocar con teclado.
+ * - Superficie sólida `bg-card` con sombra táctil `var(--fy-pop)` y acento dinámico `--siga-accent` (0 % backdrop-filter).
  */
 export function AdaptiveNavigationPill<T extends string = string>({
   items,
@@ -54,9 +53,9 @@ export function AdaptiveNavigationPill<T extends string = string>({
   );
 
   const pillWidth = useSpring(collapsedWidth, {
-    stiffness: 240,
-    damping: 26,
-    mass: 0.95,
+    stiffness: 260,
+    damping: 28,
+    mass: 0.9,
   });
 
   React.useEffect(() => {
@@ -75,7 +74,7 @@ export function AdaptiveNavigationPill<T extends string = string>({
       hoverTimeoutRef.current = setTimeout(() => {
         setExpanded(false);
         pillWidth.set(collapsedWidth);
-      }, 450);
+      }, 420);
     }
 
     return () => {
@@ -93,7 +92,7 @@ export function AdaptiveNavigationPill<T extends string = string>({
 
     setTimeout(() => {
       setIsTransitioning(false);
-    }, 350);
+    }, 320);
   };
 
   const activeItem =
@@ -112,59 +111,30 @@ export function AdaptiveNavigationPill<T extends string = string>({
       }}
       style={{ width: pillWidth }}
       className={cn(
-        "relative h-[50px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-full border backdrop-blur-2xl transition-[box-shadow,border-color,background-color] duration-300 select-none",
-        // Modo Claro: cristal translúcido perlado con borde especular
-        "border-white/75 bg-white/42 text-slate-900 shadow-[0_10px_30px_-8px_rgba(15,35,86,0.18),inset_0_1px_1px_rgba(255,255,255,0.9),inset_0_-2px_6px_rgba(28,71,196,0.08)]",
-        // Modo Oscuro: cristal translúcido obsidiana-cobalto con borde cian sutil
-        "dark:border-sky-300/25 dark:bg-[#0a1428]/48 dark:text-white dark:shadow-[0_12px_34px_-8px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.22),inset_0_-2px_8px_rgba(56,189,248,0.10)]",
-        expanded &&
-          "border-white/90 bg-white/55 dark:border-sky-300/40 dark:bg-[#0c1830]/60",
+        "relative h-[46px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-full border border-border bg-card text-foreground shadow-[var(--fy-pop)] transition-[transform,border-color,background-color] duration-200 select-none",
         isTransitioning && "scale-[0.99]",
         className
       )}
     >
-      {/* Filete especular superior de cristal */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-3 top-0 h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-sky-200/70"
-      />
-
-      {/* Reflejo hemisférico superior */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-t-full bg-gradient-to-b from-white/45 to-transparent dark:from-white/12"
-      />
-
-      {/* Destello elíptico diagonal tipo lente de cristal */}
-      <div
-        aria-hidden="true"
-        style={{
-          left: expanded ? "16%" : "14%",
-          width: expanded ? "120px" : "56px",
-        }}
-        className="pointer-events-none absolute top-1.5 h-3 -rotate-12 rounded-full bg-white/45 blur-[3px] transition-all duration-300 dark:bg-sky-300/20"
-      />
-
-      {/* Contenedor interno sin barras de scroll */}
-      <div className="relative z-10 flex h-full w-full items-center justify-center px-4">
+      <div className="relative z-10 flex h-full w-full items-center justify-center px-2.5">
         {!expanded ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 px-2">
             <span
               aria-hidden="true"
-              className="size-2 rounded-full bg-primary shadow-[0_0_8px_currentColor] dark:bg-cyan-300"
+              className="size-2 shrink-0 rounded-full bg-[var(--fy-700)] dark:bg-[var(--fy-400)]"
             />
             <AnimatePresence mode="wait">
               {activeItem ? (
                 <motion.span
                   key={activeItem.id}
-                  initial={{ opacity: 0, y: 7, filter: "blur(4px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, y: -7, filter: "blur(4px)" }}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
                   transition={{
-                    duration: 0.28,
-                    ease: [0.4, 0.0, 0.2, 1],
+                    duration: 0.22,
+                    ease: [0.22, 1, 0.36, 1],
                   }}
-                  className="text-[14px] font-semibold tracking-[0.02em] whitespace-nowrap text-slate-900 dark:text-white"
+                  className="text-[13.5px] font-semibold tracking-[-0.01em] whitespace-nowrap text-foreground"
                 >
                   {activeItem.label}
                 </motion.span>
@@ -184,16 +154,16 @@ export function AdaptiveNavigationPill<T extends string = string>({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{
-                    delay: index * 0.05,
-                    duration: 0.2,
-                    ease: "easeOut",
+                    delay: index * 0.04,
+                    duration: 0.18,
+                    ease: [0.22, 1, 0.36, 1],
                   }}
                   onClick={() => handleSectionClick(item.id)}
                   className={cn(
-                    "relative cursor-pointer rounded-full px-3.5 py-1.5 text-[13.5px] tracking-[0.015em] whitespace-nowrap transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
+                    "siga-focus relative cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] tracking-[-0.01em] whitespace-nowrap transition-colors duration-200",
                     isActive
-                      ? "bg-primary/14 font-semibold text-primary shadow-2xs dark:bg-sky-400/20 dark:text-cyan-200"
-                      : "font-medium text-slate-600 hover:bg-white/40 hover:text-slate-950 dark:text-slate-300/85 dark:hover:bg-white/10 dark:hover:text-white"
+                      ? "siga-primary font-semibold shadow-xs"
+                      : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                   )}
                 >
                   {item.label}

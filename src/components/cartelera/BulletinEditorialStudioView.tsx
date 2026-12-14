@@ -154,7 +154,7 @@ export function BulletinEditorialStudioView({
     initialData.items
   );
   const [activeTab, setActiveTab] = React.useState<
-    "redactar" | "mis_anuncios" | "institucion"
+    "redactar" | "mis_anuncios" | "agenda_cultural" | "institucion"
   >("redactar");
   const [previewMode, setPreviewMode] = React.useState<"tarjeta" | "lectura">(
     "tarjeta"
@@ -165,11 +165,14 @@ export function BulletinEditorialStudioView({
   const [title, setTitle] = React.useState("");
   const [shortNote, setShortNote] = React.useState("");
   const [body, setBody] = React.useState("");
-  const [category, setCategory] = React.useState<AnnouncementCategory>(
+  const defaultCategory: AnnouncementCategory =
     initialData.restrictedMencionId || initialData.allowedGradeYears
       ? "mencion"
-      : "evento"
-  );
+      : profile.primaryRole === "coordinador_cultura"
+        ? "cultura_deporte"
+        : "evento";
+  const [category, setCategory] =
+    React.useState<AnnouncementCategory>(defaultCategory);
   const [targetMencionId, setTargetMencionId] = React.useState<string>(
     initialData.restrictedMencionId ?? "all"
   );
@@ -182,14 +185,10 @@ export function BulletinEditorialStudioView({
   const [isPinned, setIsPinned] = React.useState(false);
   const [coverWebpUrl, setCoverWebpUrl] = React.useState<string | null>(null);
   const [palette, setPalette] = React.useState<AnnouncementThemePalette>(() => {
-    const defaultCat: AnnouncementCategory =
-      initialData.restrictedMencionId || initialData.allowedGradeYears
-        ? "mencion"
-        : "evento";
     const mentionCode =
       initialData.menciones.find((m) => m.id === initialData.restrictedMencionId)
         ?.code ?? null;
-    return resolveAnnouncementPalette(null, defaultCat, mentionCode);
+    return resolveAnnouncementPalette(null, defaultCategory, mentionCode);
   });
   const [paletteCustomized, setPaletteCustomized] = React.useState(false);
 
@@ -949,6 +948,32 @@ export function BulletinEditorialStudioView({
     [items, profile.internalUserId]
   );
 
+  const culturalItems = React.useMemo(
+    () =>
+      items
+        .filter((it) => it.category === "cultura_deporte")
+        .sort((a, b) => {
+          const ta = a.eventDate
+            ? Date.parse(a.eventDate)
+            : Number.MAX_SAFE_INTEGER;
+          const tb = b.eventDate
+            ? Date.parse(b.eventDate)
+            : Number.MAX_SAFE_INTEGER;
+          return ta - tb;
+        }),
+    [items]
+  );
+
+  const startNewCulturalEvent = React.useCallback(() => {
+    resetEditorToBlank(false);
+    setCategory("cultura_deporte");
+    setPalette(resolveAnnouncementPalette(null, "cultura_deporte", null));
+    setActiveTab("redactar");
+    toast.info(
+      "Plantilla lista para Cultura, Efemérides y Deporte. Completa fecha y lugar."
+    );
+  }, [resetEditorToBlank]);
+
   const selectedMentionName = React.useMemo(() => {
     const id = initialData.restrictedMencionId ?? targetMencionId;
     if (!id || id === "all") return null;
@@ -1173,6 +1198,16 @@ export function BulletinEditorialStudioView({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="rounded-full"
+            onClick={startNewCulturalEvent}
+          >
+            <CalendarDays className="mr-1.5 size-3.5 text-primary" aria-hidden="true" />
+            <span>+ Nuevo evento cultural</span>
+          </Button>
           <Button variant="outline" size="sm" className="rounded-full" asChild>
             <Link href="/estudiante/cartelera">
               <span>Ver cartelera</span>
@@ -1197,7 +1232,9 @@ export function BulletinEditorialStudioView({
       <Tabs
         value={activeTab}
         onValueChange={(v) =>
-          setActiveTab(v as "redactar" | "mis_anuncios" | "institucion")
+          setActiveTab(
+            v as "redactar" | "mis_anuncios" | "agenda_cultural" | "institucion"
+          )
         }
         className="flex flex-col gap-5"
       >
@@ -1212,6 +1249,13 @@ export function BulletinEditorialStudioView({
           >
             <FileText className="mr-1.5 size-3.5" aria-hidden="true" />
             Mis comunicados y borradores ({myItems.length})
+          </TabsTrigger>
+          <TabsTrigger
+            value="agenda_cultural"
+            className="rounded-xl px-4 py-2 text-xs"
+          >
+            <CalendarDays className="mr-1.5 size-3.5" aria-hidden="true" />
+            Agenda Cultural y Cívica ({culturalItems.length})
           </TabsTrigger>
           {initialData.isDireccion ? (
             <TabsTrigger
@@ -1859,6 +1903,29 @@ export function BulletinEditorialStudioView({
           {renderEditorialList(
             myItems,
             "Todavía no has redactado comunicados ni borradores."
+          )}
+        </TabsContent>
+
+        {/* PESTAÑA AGENDA CULTURAL Y CÍVICA */}
+        <TabsContent value="agenda_cultural" className="m-0 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-xs">
+            <span className="text-muted-foreground">
+              Efemérides, actos cívicos, jornadas deportivas y encuentros
+              culturales ordenados cronológicamente.
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-full"
+              onClick={startNewCulturalEvent}
+            >
+              <Plus className="mr-1 size-3.5" aria-hidden="true" />
+              Programar evento cultural
+            </Button>
+          </div>
+          {renderEditorialList(
+            culturalItems,
+            "Aún no hay eventos culturales o cívicos programados."
           )}
         </TabsContent>
 

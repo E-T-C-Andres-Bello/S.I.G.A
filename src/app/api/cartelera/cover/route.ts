@@ -41,7 +41,17 @@ export async function POST(request: Request): Promise<NextResponse> {
         querySingleRow<{ allowed: boolean }>(
           client,
           `SELECT (
-             siga_internal.has_any_role(ARRAY['direccion', 'control_estudios', 'coordinador_pasantias'])
+             siga_internal.has_any_role(ARRAY[
+               'direccion',
+               'subdirector_academico',
+               'subdirector_tecnico',
+               'control_estudios',
+               'orientacion',
+               'coordinador_pasantias',
+               'coordinador_formacion_cientifica',
+               'coordinador_formacion_general',
+               'coordinador_cultura'
+             ])
              OR siga_internal.current_coord_mencion_id() IS NOT NULL
            ) AS allowed`
         )
@@ -59,7 +69,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       {
         ok: false,
         message:
-          "Solo Dirección, Control de Estudios, Coordinación de Mención o Coordinación de Pasantías pueden subir portadas.",
+          "Solo el equipo directivo y coordinaciones autorizadas pueden subir portadas a la Cartelera Escolar.",
       },
       { status: 403 }
     );

@@ -9,17 +9,22 @@ import {
   BarChart3,
   Bell,
   BookOpenCheck,
+  Brain,
   BriefcaseBusiness,
   Building2,
   CalendarCheck2,
+  CalendarClock,
   ClipboardCheck,
   ClipboardList,
+  Compass,
   FileSpreadsheet,
   FileText,
+  FolderKanban,
   GraduationCap,
   Home,
   Layers,
   Megaphone,
+  Palette,
   Settings,
   ShieldCheck,
   SquarePen,
@@ -43,20 +48,30 @@ export interface SidebarNavItem {
 export const ROLE_HOME_PATH: Record<DashboardUserProfile["primaryRole"], string> = {
   estudiante: "/estudiante",
   docente: "/docente",
-  coordinador_mencion: "/docente",
-  control_estudios: "/control-estudios",
-  orientacion: "/control-estudios/orientacion",
+  coordinador_cultura: "/cartelera/gestion",
+  coordinador_mencion: "/analitica/mencion",
+  coordinador_formacion_general: "/analitica/mencion",
+  coordinador_formacion_cientifica: "/analitica/mencion",
   coordinador_pasantias: "/pasantias",
+  orientacion: "/control-estudios/orientacion",
+  control_estudios: "/control-estudios",
+  subdirector_tecnico: "/analitica/mencion",
+  subdirector_academico: "/analitica",
   direccion: "/analitica",
 };
 
 export const ROLE_LABELS: Record<DashboardUserProfile["primaryRole"], string> = {
   estudiante: "Estudiante",
   docente: "Docente",
+  coordinador_cultura: "Coord. Cultura",
   coordinador_mencion: "Coord. Mención",
-  control_estudios: "Control de Estudios",
-  orientacion: "Orientación",
+  coordinador_formacion_general: "Coord. Form. General",
+  coordinador_formacion_cientifica: "Coord. Científica y Tec.",
   coordinador_pasantias: "Coord. Pasantías",
+  orientacion: "Orientación",
+  control_estudios: "Control de Estudios",
+  subdirector_tecnico: "Subdir. Técnica",
+  subdirector_academico: "Subdir. Académica",
   direccion: "Dirección",
 };
 
@@ -66,11 +81,15 @@ export type NavProfileInput = Pick<
 >;
 
 export function canProfileAccessAulaVirtual(profile: NavProfileInput): boolean {
-  const isVerified = profile.accessTier === "verified_workspace";
+  if (profile.accessTier !== "verified_workspace") return false;
   return (
-    (profile.primaryRole === "estudiante" && isVerified) ||
+    profile.primaryRole === "estudiante" ||
     profile.primaryRole === "docente" ||
     profile.primaryRole === "coordinador_mencion" ||
+    profile.primaryRole === "coordinador_formacion_cientifica" ||
+    profile.primaryRole === "coordinador_formacion_general" ||
+    profile.primaryRole === "subdirector_tecnico" ||
+    profile.primaryRole === "subdirector_academico" ||
     profile.primaryRole === "direccion"
   );
 }
@@ -101,13 +120,9 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
   ];
 
   const canManageBulletin =
-    isVerifiedWorkspace &&
-    (profile.primaryRole === "direccion" ||
-      profile.primaryRole === "control_estudios" ||
-      profile.primaryRole === "coordinador_mencion" ||
-      profile.primaryRole === "coordinador_pasantias");
+    isVerifiedWorkspace && profile.primaryRole !== "estudiante" && profile.primaryRole !== "docente";
 
-  if (canManageBulletin) {
+  if (canManageBulletin && profile.primaryRole !== "coordinador_cultura") {
     items.push({
       id: "gestion-cartelera",
       label: "Gestionar Cartelera",
@@ -140,6 +155,15 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
         keywords: "inasistencias pases asistencia calendario clases",
       },
       {
+        id: "zona-estudio",
+        label: "Zona de Estudio",
+        shortLabel: "Estudio",
+        href: "/estudiante/estudio",
+        icon: Brain,
+        group: "menu",
+        keywords: "estudio pomodoro flashcards agenda apuntes cornell offline repaso quiz",
+      },
+      {
         id: "tramites",
         label: "Trámites",
         shortLabel: "Trámites",
@@ -159,6 +183,18 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
       }
     );
 
+    if ((profile.currentGradeYear ?? 0) >= 1 && (profile.currentGradeYear ?? 0) <= 5) {
+      items.push({
+        id: "proyectos-pest",
+        label: "Proyectos PEST",
+        shortLabel: "Proyectos",
+        href: "/estudiante/proyectos",
+        icon: FolderKanban,
+        group: "menu",
+        keywords: "proyecto socioproductivo pest foda bitacora feria equipo",
+      });
+    }
+
     if ((profile.currentGradeYear ?? 0) >= 5) {
       items.push({
         id: "pasantias",
@@ -172,11 +208,7 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
     }
   }
 
-  if (
-    (profile.primaryRole === "docente" ||
-      profile.primaryRole === "coordinador_mencion") &&
-    isVerifiedWorkspace
-  ) {
+  if (profile.primaryRole === "docente" && isVerifiedWorkspace) {
     items.push(
       {
         id: "planificacion",
@@ -213,43 +245,25 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
         icon: Building2,
         group: "menu",
         keywords: "tutorias pasantes bitacoras informes empresas",
+      },
+      {
+        id: "proyectos-tutor",
+        label: "Proyectos PEST",
+        shortLabel: "Proyectos",
+        href: "/docente/proyectos",
+        icon: FolderKanban,
+        group: "menu",
+        keywords: "tutoria proyectos socioproductivos pest rubrica bitacora feria",
       }
     );
   }
 
-  if (
-    (profile.primaryRole === "direccion" ||
-      profile.primaryRole === "control_estudios" ||
-      profile.primaryRole === "coordinador_mencion") &&
-    isVerifiedWorkspace
-  ) {
-    if (profile.primaryRole !== "direccion") {
-      items.push({
-        id: "analitica",
-        label: "Analítica BI",
-        shortLabel: "Analítica",
-        href: "/analitica",
-        icon: BarChart3,
-        group: "menu",
-        keywords: "indicadores bi sla cdce riesgo rendimiento",
-      });
-    }
-    items.push({
-      id: "coord-mencion",
-      label: "Coord. Mención",
-      shortLabel: "Mención",
-      href: "/analitica/mencion",
-      icon: Layers,
-      group: "menu",
-      keywords: "mencion telematica aduanas turismo sustituciones",
-    });
+  if (isVerifiedWorkspace) {
+    const role = profile.primaryRole;
 
-    if (
-      profile.primaryRole === "direccion" ||
-      profile.primaryRole === "control_estudios"
-    ) {
-      if (profile.primaryRole === "direccion") {
-        items.push({
+    if (role === "direccion") {
+      items.push(
+        {
           id: "control-estudios",
           label: "Control de Estudios",
           shortLabel: "Control",
@@ -257,26 +271,24 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
           icon: ClipboardList,
           group: "menu",
           keywords: "secretaria matricula inscripciones notas",
-        });
-      }
-      items.push(
-        {
-          id: "orientacion",
-          label: "Orientación",
-          shortLabel: "Orientación",
-          href: "/control-estudios/orientacion",
-          icon: BookOpenCheck,
-          group: "menu",
-          keywords: "psicopedagogia bienestar expedientes casos",
         },
         {
           id: "control-estudios-gestion",
           label: "Gestión y Secretaría",
           shortLabel: "Secretaría",
           href: "/control-estudios/gestion",
-          icon: ClipboardList,
+          icon: ClipboardCheck,
           group: "menu",
           keywords: "estructura secciones periodos inscripciones notas",
+        },
+        {
+          id: "control-estudios-horarios",
+          label: "Horarios Escolares",
+          shortLabel: "Horarios",
+          href: "/control-estudios/horarios",
+          icon: CalendarClock,
+          group: "menu",
+          keywords: "horarios bloques secciones aulas profesores",
         },
         {
           id: "control-estudios-tramites",
@@ -285,7 +297,25 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
           href: "/control-estudios/tramites",
           icon: FileText,
           group: "menu",
-          keywords: "solicitudes emitir constancias qr solvencias",
+          keywords: "solicitudes constancias qr solvencias",
+        },
+        {
+          id: "coord-mencion",
+          label: "Supervisión Pedagógica",
+          shortLabel: "Supervisión",
+          href: "/analitica/mencion",
+          icon: Layers,
+          group: "menu",
+          keywords: "supervision mencion formacion general cientifica sustituciones",
+        },
+        {
+          id: "proyectos-coordinacion",
+          label: "Feria y Proyectos",
+          shortLabel: "Feria PEST",
+          href: "/proyectos/coordinacion",
+          icon: FolderKanban,
+          group: "menu",
+          keywords: "feria socioproductiva proyectos pest coordinacion",
         },
         {
           id: "pasantias-coord",
@@ -297,15 +327,362 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
           keywords: "pasantias empresas matchmaking magic link",
         },
         {
+          id: "orientacion",
+          label: "Orientación (Resguardo)",
+          shortLabel: "Orientación",
+          href: "/control-estudios/orientacion",
+          icon: Compass,
+          group: "menu",
+          keywords: "psicopedagogia bienestar expedientes casos",
+        },
+        {
           id: "roles-auditoria",
-          label: "Roles y Auditoría",
-          shortLabel: "Roles",
+          label: "Personal y Roles",
+          shortLabel: "Personal",
           href: "/analitica/roles",
           icon: ShieldCheck,
           group: "menu",
-          keywords: "roles permisos auditoria respaldo bitacora",
+          keywords: "personal docentes administrativos roles permisos auditoria bitacora",
         }
       );
+    } else if (role === "subdirector_academico") {
+      items.push(
+        {
+          id: "coord-mencion",
+          label: "Supervisión Pedagógica",
+          shortLabel: "Supervisión",
+          href: "/analitica/mencion",
+          icon: Layers,
+          group: "menu",
+          keywords: "supervision planes evaluacion ausencias general cientifica mencion",
+        },
+        {
+          id: "proyectos-coordinacion",
+          label: "Feria y Proyectos PEST",
+          shortLabel: "Feria PEST",
+          href: "/proyectos/coordinacion",
+          icon: FolderKanban,
+          group: "menu",
+          keywords: "feria socioproductiva proyectos pest rubrica jurados",
+        },
+        {
+          id: "control-estudios-gestion",
+          label: "Notas MPPE y Consulta",
+          shortLabel: "Notas MPPE",
+          href: "/control-estudios/gestion?tab=notas",
+          icon: FileSpreadsheet,
+          group: "menu",
+          keywords: "notas mppe reapertura momentos estructura inscripciones",
+        },
+        {
+          id: "control-estudios-horarios",
+          label: "Horarios Escolares",
+          shortLabel: "Horarios",
+          href: "/control-estudios/horarios",
+          icon: CalendarClock,
+          group: "menu",
+          keywords: "horarios bloques secciones profesores",
+        },
+        {
+          id: "control-estudios-tramites",
+          label: "Trámites (Consulta)",
+          shortLabel: "Trámites",
+          href: "/control-estudios/tramites",
+          icon: FileText,
+          group: "menu",
+          keywords: "consulta cola tramites constancias",
+        },
+        {
+          id: "pasantias-coord",
+          label: "Pasantías (Consulta)",
+          shortLabel: "Pasantías",
+          href: "/pasantias",
+          icon: BriefcaseBusiness,
+          group: "menu",
+          keywords: "pasantias consulta avance sexto año",
+        },
+        {
+          id: "roles-auditoria",
+          label: "Auditoría Académica",
+          shortLabel: "Auditoría",
+          href: "/analitica/roles",
+          icon: ShieldCheck,
+          group: "menu",
+          keywords: "auditoria bitacora calificaciones integridad",
+        }
+      );
+    } else if (role === "subdirector_tecnico") {
+      items.push(
+        {
+          id: "pasantias-coord",
+          label: "Pasantías 6.º Año",
+          shortLabel: "Pasantías",
+          href: "/pasantias",
+          icon: BriefcaseBusiness,
+          group: "menu",
+          keywords: "pasantias empresas matchmaking magic link 1440 horas",
+        },
+        {
+          id: "proyectos-coordinacion",
+          label: "Feria y Proyectos PEST",
+          shortLabel: "Feria PEST",
+          href: "/proyectos/coordinacion",
+          icon: FolderKanban,
+          group: "menu",
+          keywords: "feria socioproductiva proyectos pest menciones",
+        },
+        {
+          id: "analitica",
+          label: "Analítica Técnica",
+          shortLabel: "Analítica",
+          href: "/analitica",
+          icon: BarChart3,
+          group: "menu",
+          keywords: "indicadores bi menciones rendimiento tecnico sexto año",
+        },
+        {
+          id: "control-estudios-horarios",
+          label: "Horarios Técnicos",
+          shortLabel: "Horarios",
+          href: "/control-estudios/horarios",
+          icon: CalendarClock,
+          group: "menu",
+          keywords: "horarios laboratorios talleres docentes",
+        },
+        {
+          id: "control-estudios-gestion",
+          label: "Consulta Académica",
+          shortLabel: "Consulta",
+          href: "/control-estudios/gestion",
+          icon: ClipboardList,
+          group: "menu",
+          keywords: "secciones notas tecnicas matricula",
+        }
+      );
+    } else if (role === "control_estudios") {
+      items.push(
+        {
+          id: "control-estudios-gestion",
+          label: "Gestión y Secretaría",
+          shortLabel: "Secretaría",
+          href: "/control-estudios/gestion",
+          icon: ClipboardList,
+          group: "menu",
+          keywords: "estructura secciones periodos inscripciones notas mppe boletines",
+        },
+        {
+          id: "control-estudios-horarios",
+          label: "Horarios Escolares",
+          shortLabel: "Horarios",
+          href: "/control-estudios/horarios",
+          icon: CalendarClock,
+          group: "menu",
+          keywords: "horarios bloques secciones aulas profesores turno integral",
+        },
+        {
+          id: "control-estudios-tramites",
+          label: "Trámites y Constancias",
+          shortLabel: "Trámites",
+          href: "/control-estudios/tramites",
+          icon: FileText,
+          group: "menu",
+          keywords: "solicitudes emitir constancias qr aranceles solvencias",
+        },
+        {
+          id: "analitica",
+          label: "Analítica y CDCE",
+          shortLabel: "Analítica",
+          href: "/analitica",
+          icon: BarChart3,
+          group: "menu",
+          keywords: "indicadores sla cdce zona educativa materias filtro",
+        },
+        {
+          id: "roles-auditoria",
+          label: "Auditoría de Notas",
+          shortLabel: "Auditoría",
+          href: "/analitica/roles",
+          icon: ShieldCheck,
+          group: "menu",
+          keywords: "auditoria bitacora calificaciones integridad",
+        },
+        {
+          id: "proyectos-coordinacion",
+          label: "Feria PEST (Consulta)",
+          shortLabel: "Feria PEST",
+          href: "/proyectos/coordinacion",
+          icon: FolderKanban,
+          group: "menu",
+          keywords: "consulta proyectos pest",
+        },
+        {
+          id: "pasantias-coord",
+          label: "Pasantías (Egreso)",
+          shortLabel: "Pasantías",
+          href: "/pasantias",
+          icon: BriefcaseBusiness,
+          group: "menu",
+          keywords: "consulta solvencia pasantias sexto año",
+        }
+      );
+    } else if (role === "orientacion") {
+      items.push({
+        id: "analitica",
+        label: "Alerta Temprana",
+        shortLabel: "Riesgo",
+        href: "/analitica",
+        icon: BarChart3,
+        group: "menu",
+        keywords: "alerta temprana riesgo desercion inasistencias derivacion",
+      });
+    } else if (role === "coordinador_pasantias") {
+      items.push(
+        {
+          id: "analitica",
+          label: "Analítica 6.º Año",
+          shortLabel: "Analítica",
+          href: "/analitica",
+          icon: BarChart3,
+          group: "menu",
+          keywords: "cohorte sexto año rendimiento asistencia riesgo",
+        },
+        {
+          id: "proyectos-coordinacion",
+          label: "Feria PEST 5.º Año",
+          shortLabel: "Feria PEST",
+          href: "/proyectos/coordinacion",
+          icon: FolderKanban,
+          group: "menu",
+          keywords: "proyectos pest quinto año perfiles",
+        }
+      );
+    } else if (role === "coordinador_formacion_cientifica") {
+      items.push(
+        {
+          id: "proyectos-coordinacion",
+          label: "Feria y Proyectos PEST",
+          shortLabel: "Feria PEST",
+          href: "/proyectos/coordinacion",
+          icon: FolderKanban,
+          group: "menu",
+          keywords: "feria socioproductiva proyectos pest rubrica jurados",
+        },
+        {
+          id: "analitica",
+          label: "Analítica Científica",
+          shortLabel: "Analítica",
+          href: "/analitica",
+          icon: BarChart3,
+          group: "menu",
+          keywords: "indicadores bi formacion cientifica tecnologica sla",
+        },
+        {
+          id: "control-estudios-gestion",
+          label: "Notas Científicas",
+          shortLabel: "Notas",
+          href: "/control-estudios/gestion?tab=notas",
+          icon: FileSpreadsheet,
+          group: "menu",
+          keywords: "consulta notas asignaturas cientificas",
+        },
+        {
+          id: "control-estudios-horarios",
+          label: "Horarios del Área",
+          shortLabel: "Horarios",
+          href: "/control-estudios/horarios",
+          icon: CalendarClock,
+          group: "menu",
+          keywords: "horarios bloques secciones laboratorios",
+        },
+        {
+          id: "pasantias-coord",
+          label: "Pasantías (Consulta)",
+          shortLabel: "Pasantías",
+          href: "/pasantias",
+          icon: BriefcaseBusiness,
+          group: "menu",
+          keywords: "articulacion practicas profesionales sexto año",
+        }
+      );
+    } else if (role === "coordinador_formacion_general") {
+      items.push(
+        {
+          id: "analitica",
+          label: "Analítica Form. General",
+          shortLabel: "Analítica",
+          href: "/analitica",
+          icon: BarChart3,
+          group: "menu",
+          keywords: "materias filtro formacion general matematica lengua sla",
+        },
+        {
+          id: "control-estudios-gestion",
+          label: "Notas Form. General",
+          shortLabel: "Notas",
+          href: "/control-estudios/gestion?tab=notas",
+          icon: FileSpreadsheet,
+          group: "menu",
+          keywords: "consulta notas formacion general",
+        },
+        {
+          id: "control-estudios-horarios",
+          label: "Horarios del Área",
+          shortLabel: "Horarios",
+          href: "/control-estudios/horarios",
+          icon: CalendarClock,
+          group: "menu",
+          keywords: "horarios bloques secciones formacion general",
+        }
+      );
+    } else if (role === "coordinador_mencion") {
+      items.push(
+        {
+          id: "proyectos-coordinacion",
+          label: "Feria PEST Mención",
+          shortLabel: "Feria PEST",
+          href: "/proyectos/coordinacion",
+          icon: FolderKanban,
+          group: "menu",
+          keywords: "feria socioproductiva proyectos pest mencion",
+        },
+        {
+          id: "analitica",
+          label: "Analítica Mención",
+          shortLabel: "Analítica",
+          href: "/analitica",
+          icon: BarChart3,
+          group: "menu",
+          keywords: "indicadores bi sla mencion riesgo rendimiento",
+        },
+        {
+          id: "control-estudios-horarios",
+          label: "Horarios Mención",
+          shortLabel: "Horarios",
+          href: "/control-estudios/horarios",
+          icon: CalendarClock,
+          group: "menu",
+          keywords: "horarios secciones docentes mencion",
+        },
+        {
+          id: "pasantias-coord",
+          label: "Pasantías Mención",
+          shortLabel: "Pasantías",
+          href: "/pasantias",
+          icon: BriefcaseBusiness,
+          group: "menu",
+          keywords: "pasantias estudiantes sexto año mencion",
+        }
+      );
+    } else if (role === "coordinador_cultura") {
+      items.push({
+        id: "proyectos-coordinacion",
+        label: "Feria PEST (Logística)",
+        shortLabel: "Feria PEST",
+        href: "/proyectos/coordinacion",
+        icon: Palette,
+        group: "menu",
+        keywords: "feria socioproductiva stands actos cultura eventos",
+      });
     }
   }
 

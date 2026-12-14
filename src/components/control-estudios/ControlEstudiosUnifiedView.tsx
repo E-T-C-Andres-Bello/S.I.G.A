@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   BookOpenCheck,
   CalendarCheck2,
+  CalendarClock,
   ClipboardList,
   GraduationCap,
 } from "lucide-react";
@@ -13,25 +14,92 @@ import type {
   ControlEstudiosInscripcionesData,
   ControlEstudiosNotasData,
 } from "@/features/control-estudios/core-schemas";
+import type { ControlEstudiosHorariosData } from "@/features/control-estudios/horarios-schemas";
+import type { ControlEstudiosRolePermissions } from "@/lib/auth/rbac";
 import { ControlEstudiosEstructuraView } from "./ControlEstudiosEstructuraView";
+import { ControlEstudiosHorariosView } from "./ControlEstudiosHorariosView";
 import { ControlEstudiosInscripcionesView } from "./ControlEstudiosInscripcionesView";
 import { ControlEstudiosNotasView } from "./ControlEstudiosNotasView";
 
-type UnifiedSectionKey = "estructura" | "inscripciones" | "notas";
+type UnifiedSectionKey = "estructura" | "inscripciones" | "notas" | "horarios";
 
 export function ControlEstudiosUnifiedView({
   estructura,
   inscripciones,
   notas,
+  horarios,
   initialSection = "estructura",
+  permissions,
 }: {
-  estructura: ControlEstudiosEstructuraData;
-  inscripciones: ControlEstudiosInscripcionesData;
+  estructura: ControlEstudiosEstructuraData | null;
+  inscripciones: ControlEstudiosInscripcionesData | null;
   notas: ControlEstudiosNotasData;
+  horarios: ControlEstudiosHorariosData;
   initialSection?: UnifiedSectionKey;
+  permissions?: ControlEstudiosRolePermissions;
 }) {
+  const effectivePermissions: ControlEstudiosRolePermissions = permissions ?? {
+    canViewOverview: true,
+    canEditStructure: true,
+    canEditEnrollments: true,
+    canEditGrades: true,
+    canReopenMomento: true,
+    canEditSchedules: true,
+    canManageTramites: true,
+    canRevokeQr: true,
+    componentScope: null,
+  };
+
+  const tabs = React.useMemo(
+    () =>
+      (
+        [
+          ...(estructura
+            ? [
+                {
+                  key: "estructura" as const,
+                  label: "Períodos y Secciones",
+                  icon: CalendarCheck2,
+                },
+              ]
+            : []),
+          ...(inscripciones
+            ? [
+                {
+                  key: "inscripciones" as const,
+                  label: "Inscripciones y OCR",
+                  icon: ClipboardList,
+                },
+              ]
+            : []),
+          {
+            key: "notas" as const,
+            label: "Notas MPPE",
+            icon: BookOpenCheck,
+          },
+          {
+            key: "horarios" as const,
+            label: "Horarios",
+            icon: CalendarClock,
+          },
+        ] as const
+      ),
+    [estructura, inscripciones]
+  );
+
+  const fallbackSection = tabs[0]?.key ?? "notas";
+  const resolvedInitialSection = tabs.some((t) => t.key === initialSection)
+    ? initialSection
+    : fallbackSection;
+
   const [section, setSection] =
-    React.useState<UnifiedSectionKey>(initialSection);
+    React.useState<UnifiedSectionKey>(resolvedInitialSection);
+
+  React.useEffect(() => {
+    if (!tabs.some((t) => t.key === section)) {
+      setSection(fallbackSection);
+    }
+  }, [tabs, section, fallbackSection]);
 
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
@@ -46,8 +114,8 @@ export function ControlEstudiosUnifiedView({
             Control de Estudios y Secretaría
           </h1>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {estructura.activeSchoolYear
-              ? `Período vigente: ${estructura.activeSchoolYear.name}`
+            {notas.activeSchoolYear
+              ? `Período vigente: ${notas.activeSchoolYear.name}`
               : "Configura o activa un año escolar para comenzar."}
           </p>
         </div>
@@ -58,25 +126,7 @@ export function ControlEstudiosUnifiedView({
           aria-label="Secciones de Control de Estudios y Secretaría"
           className="siga-subsurface flex flex-wrap items-center gap-1 rounded-2xl border p-1"
         >
-          {(
-            [
-              {
-                key: "estructura",
-                label: "Períodos y Secciones",
-                icon: CalendarCheck2,
-              },
-              {
-                key: "inscripciones",
-                label: "Inscripciones y OCR",
-                icon: ClipboardList,
-              },
-              {
-                key: "notas",
-                label: "Notas MPPE",
-                icon: BookOpenCheck,
-              },
-            ] as const
-          ).map((item) => {
+          {tabs.map((item) => {
             const Icon = item.icon;
             const isActive = section === item.key;
             return (
@@ -102,13 +152,35 @@ export function ControlEstudiosUnifiedView({
       </header>
 
       {/* Contenido de la sección activa */}
-      {section === "estructura" && (
-        <ControlEstudiosEstructuraView data={estructura} embedded />
+      {section === "estructura" && estructura && (
+        <ControlEstudiosEstructuraView
+          data={estructura}
+          embedded
+          readOnly={!effectivePermissions.canEditStructure}
+        />
       )}
-      {section === "inscripciones" && (
-        <ControlEstudiosInscripcionesView data={inscripciones} embedded />
+      {section === "inscripciones" && inscripciones && (
+        <ControlEstudiosInscripcionesView
+          data={inscripciones}
+          embedded
+          readOnly={!effectivePermissions.canEditEnrollments}
+        />
       )}
-      {section === "notas" && <ControlEstudiosNotasView data={notas} embedded />}
+      {section === "notas" && (
+        <ControlEstudiosNotasView
+          data={notas}
+          embedded
+          readOnly={!effectivePermissions.canEditGrades}
+          canEmitBoletines={effectivePermissions.canManageTramites}
+        />
+      )}
+      {section === "horarios" && (
+        <ControlEstudiosHorariosView
+          data={horarios}
+          embedded
+          readOnly={!effectivePermissions.canEditSchedules}
+        />
+      )}
     </div>
   );
 }

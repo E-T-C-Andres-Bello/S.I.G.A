@@ -8,6 +8,7 @@ import {
 } from "@/components/dashboard/StudentDashboardView";
 import { ProvisionalStudentOnboardingView } from "@/components/estudiante/ProvisionalStudentOnboardingView";
 import { getDashboardBulletinHighlights } from "@/features/cartelera/announcements-data";
+import { getStudentStudyHomePulse } from "@/features/estudio/study-data";
 import { getStudentDashboardData } from "@/features/estudiante/dashboard-data";
 import { getProvisionalStudentOnboardingData } from "@/features/estudiante/provisional-data";
 import { generateStudentCarnetTokenForProfile } from "@/features/estudiante/student-actions";
@@ -111,7 +112,7 @@ export default async function EstudianteHomePage({
       : "resumen";
 
   const { todayIso, greeting } = getCaracasTimeContext();
-  const [dashboardData, carnetResult] = await Promise.all([
+  const [dashboardData, carnetResult, studyPulse] = await Promise.all([
     getStudentDashboardData(profile.internalUserId, profile.accessTier, {
       authUserId: profile.authUserId,
       email: profile.authEmail,
@@ -119,12 +120,14 @@ export default async function EstudianteHomePage({
     initialTab === "carnet"
       ? generateStudentCarnetTokenForProfile(profile, 120)
       : Promise.resolve(null),
+    getStudentStudyHomePulse(profile),
   ]);
 
   return (
     <StudentDashboardView
       profile={profile}
       data={dashboardData}
+      studyPulse={studyPulse}
       bulletinSlot={
         <Suspense fallback={null}>
           <StreamedDashboardBulletin profile={profile} />

@@ -14,6 +14,10 @@ import {
   type PortfolioTemplateId,
   type StudentPortfolioDraft,
 } from "@/lib/validators/portfolio";
+import {
+  getVerifiedPestProjectsForPortfolio,
+  type VerifiedPortfolioPestProject,
+} from "@/features/proyectos/projects-data";
 
 export interface VerifiedStudentAcademicSnapshot {
   fullName: string;
@@ -30,6 +34,7 @@ export interface VerifiedStudentAcademicSnapshot {
   averageGrade: number | null;
   medalsUnlocked: Array<{ id: string; title: string }>;
   internshipHoursApproved: number | null;
+  verifiedPestProjects?: VerifiedPortfolioPestProject[];
 }
 
 export interface StudentPortfolioWorkspaceData {
@@ -212,6 +217,7 @@ export async function getStudentPortfolioWorkspaceData(
         ? [{ id: "workspace-verificado", title: "Identidad Institucional Verificada" }]
         : [],
     internshipHoursApproved: null,
+    verifiedPestProjects: [],
   };
 
   if (!isNeonDatabaseConfigured()) {
@@ -300,59 +306,67 @@ export async function getStudentPortfolioWorkspaceData(
             LIMIT 1`
         );
 
-        const academicRow = combinedRow;
-        const portfolioRow = combinedRow?.portfolio_json ?? null;
+        const [portfolioData, verifiedPestProjects] = await Promise.all([
+          (async () => {
+            const academicRow = combinedRow;
+            const portfolioRow = combinedRow?.portfolio_json ?? null;
 
-        const avgNum =
-          academicRow?.average_grade !== null &&
-          academicRow?.average_grade !== undefined
-            ? Number(academicRow.average_grade)
-            : null;
-        const safeAvg = avgNum !== null && Number.isFinite(avgNum) ? avgNum : null;
+            const avgNum =
+              academicRow?.average_grade !== null &&
+              academicRow?.average_grade !== undefined
+                ? Number(academicRow.average_grade)
+                : null;
+            const safeAvg = avgNum !== null && Number.isFinite(avgNum) ? avgNum : null;
 
-        const medalsUnlocked: Array<{ id: string; title: string }> = [];
-        if (profile.accessTier === "verified_workspace") {
-          medalsUnlocked.push({
-            id: "workspace-verificado",
-            title: "Identidad Institucional Verificada",
-          });
-        }
-        if (safeAvg !== null && safeAvg >= 16) {
-          medalsUnlocked.push({
-            id: "cuadro-honor",
-            title: "Cuadro de Honor (≥ 16 pts)",
-          });
-        }
+            const medalsUnlocked: Array<{ id: string; title: string }> = [];
+            if (profile.accessTier === "verified_workspace") {
+              medalsUnlocked.push({
+                id: "workspace-verificado",
+                title: "Identidad Institucional Verificada",
+              });
+            }
+            if (safeAvg !== null && safeAvg >= 16) {
+              medalsUnlocked.push({
+                id: "cuadro-honor",
+                title: "Cuadro de Honor (≥ 16 pts)",
+              });
+            }
 
-        const verifiedProfile: VerifiedStudentAcademicSnapshot = {
-          fullName: academicRow?.full_name?.trim() || profileFullName,
-          avatarUrl: academicRow?.avatar_url ?? profile.avatarWebpUrl,
-          institutionalEmail:
-            academicRow?.institutional_email ?? profile.institutionalEmail,
-          phone: academicRow?.phone ?? profile.phone,
-          mencionCode: academicRow?.mencion_code ?? null,
-          mencionName: academicRow?.mencion_name ?? null,
-          mencionSpecialty: academicRow?.mencion_specialty ?? null,
-          gradeYear: academicRow?.grade_year ?? null,
-          sectionLetter: academicRow?.section_letter ?? null,
-          schoolYearName: academicRow?.school_year_name ?? null,
-          enrollmentStatus: academicRow?.enrollment_status ?? null,
-          averageGrade: safeAvg,
-          medalsUnlocked,
-          internshipHoursApproved: null,
-        };
+            const verifiedProfile: VerifiedStudentAcademicSnapshot = {
+              fullName: academicRow?.full_name?.trim() || profileFullName,
+              avatarUrl: academicRow?.avatar_url ?? profile.avatarWebpUrl,
+              institutionalEmail:
+                academicRow?.institutional_email ?? profile.institutionalEmail,
+              phone: academicRow?.phone ?? profile.phone,
+              mencionCode: academicRow?.mencion_code ?? null,
+              mencionName: academicRow?.mencion_name ?? null,
+              mencionSpecialty: academicRow?.mencion_specialty ?? null,
+              gradeYear: academicRow?.grade_year ?? null,
+              sectionLetter: academicRow?.section_letter ?? null,
+              schoolYearName: academicRow?.school_year_name ?? null,
+              enrollmentStatus: academicRow?.enrollment_status ?? null,
+              averageGrade: safeAvg,
+              medalsUnlocked,
+              internshipHoursApproved: null,
+            };
 
-        const used = academicRow?.used_ai_last_hour ?? 0;
+            const used = academicRow?.used_ai_last_hour ?? 0;
 
-        return {
-          hasSavedPortfolio: Boolean(portfolioRow),
-          verificationCode: portfolioRow?.verification_code ?? null,
-          updatedAt: portfolioRow?.updated_at ?? null,
-          draft: hydrateDraftFromRow(portfolioRow, verifiedProfile.mencionCode),
-          verifiedProfile,
-          aiQuotaRemaining: Math.max(0, 20 - used),
-          aiQuotaLimit: 20,
-        };
+            return {
+              hasSavedPortfolio: Boolean(portfolioRow),
+              verificationCode: portfolioRow?.verification_code ?? null,
+              updatedAt: portfolioRow?.updated_at ?? null,
+              draft: hydrateDraftFromRow(portfolioRow, verifiedProfile.mencionCode),
+              verifiedProfile,
+              aiQuotaRemaining: Math.max(0, 20 - used),
+              aiQuotaLimit: 20,
+            };
+          })(),
+          getVerifiedPestProjectsForPortfolio(profile),
+        ]);
+
+        portfolioData.verifiedProfile.verifiedPestProjects = verifiedPestProjects;
+        return portfolioData;
       }
     );
   } catch (err) {

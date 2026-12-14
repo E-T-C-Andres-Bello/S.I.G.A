@@ -407,6 +407,92 @@ export function SchoolBulletinView({
         />
       ) : null}
 
+      {/* Próximos eventos y agenda cultural cronológica */}
+      {(() => {
+        const culturalEvents = items
+          .filter(
+            (it) =>
+              it.category === "cultura_deporte" || Boolean(it.eventDate)
+          )
+          .sort((a, b) => {
+            const ta = a.eventDate ? Date.parse(a.eventDate) : Number.MAX_SAFE_INTEGER;
+            const tb = b.eventDate ? Date.parse(b.eventDate) : Number.MAX_SAFE_INTEGER;
+            return ta - tb;
+          })
+          .slice(0, 6);
+
+        if (culturalEvents.length === 0) return null;
+
+        return (
+          <section
+            aria-label="Próximos eventos y agenda cultural"
+            className="siga-surface rounded-[20px] border p-4 sm:p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+                <h2 className="text-sm font-semibold text-foreground">
+                  Próximos eventos y agenda cultural
+                </h2>
+              </div>
+              <span className="text-[11px] text-muted-foreground">
+                Orden cronológico institucional
+              </span>
+            </div>
+
+            <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
+              {culturalEvents.map((ev) => {
+                const countdown = formatAnnouncementCountdown(ev.eventDate);
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => openDetailAndMarkRead(ev)}
+                    className="flex min-w-[230px] max-w-[260px] shrink-0 cursor-pointer flex-col justify-between rounded-2xl border border-border bg-card p-3.5 text-left transition hover:border-primary/50"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "rounded-full text-[10px]",
+                            ANNOUNCEMENT_CATEGORY_META[ev.category].badgeClassName
+                          )}
+                        >
+                          {ANNOUNCEMENT_CATEGORY_META[ev.category].shortLabel}
+                        </Badge>
+                        {countdown ? (
+                          <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                            {countdown.label}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-2 line-clamp-2 text-xs font-semibold text-foreground">
+                        {ev.title}
+                      </p>
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                      {ev.eventDate ? (
+                        <span className="inline-flex items-center gap-1">
+                          <CalendarDays className="size-3" aria-hidden="true" />
+                          {formatShortDate(ev.eventDate)}
+                        </span>
+                      ) : null}
+                      {ev.locationLabel ? (
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <MapPin className="size-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{ev.locationLabel}</span>
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Barra de búsqueda (adaptador listo para Algolia) y filtros */}
       <section
         aria-label="Filtros y buscador de comunicados"

@@ -9,6 +9,7 @@ import {
   FileLock2,
   HeartHandshake,
   Loader2,
+  Phone,
   Plus,
   Search,
   Send,
@@ -29,6 +30,7 @@ import {
   addOrientationFollowupAction,
   createOrientationRecordAction,
   readConfidentialNotesAction,
+  resolveOrientationReferralAction,
   sendStudentCitationAction,
 } from "@/features/orientacion/actions";
 import {
@@ -36,6 +38,7 @@ import {
   RECORD_CATEGORY_LABELS,
   RECORD_STATUS_LABELS,
   RISK_LEVEL_LABELS,
+  type AdminOrientationReferralItem,
   type OrientacionDashboardData,
   type OrientationRecordCategory,
   type OrientationRecordSummary,
@@ -72,6 +75,9 @@ export function OrientacionDashboardView({
   );
   const [summary, setSummary] = React.useState("");
   const [confidentialNotes, setConfidentialNotes] = React.useState("");
+  const [pendingReferralId, setPendingReferralId] = React.useState<
+    string | null
+  >(null);
 
   // Modal detalle de expediente + descifrado bajo demanda
   const [selectedRecord, setSelectedRecord] =
@@ -97,10 +103,48 @@ export function OrientacionDashboardView({
   );
   const [citBody, setCitBody] = React.useState("");
 
-  const handleOpenNewModal = (prefillSummary?: string) => {
+  const handleOpenNewModal = (
+    prefillSummary?: string,
+    opts?: {
+      studentUserId?: string;
+      riskLevel?: "low" | "medium" | "high";
+      referralId?: string;
+    }
+  ) => {
     setCaseCode(`ORI-${Date.now().toString().slice(-6)}`);
     if (prefillSummary) setSummary(prefillSummary);
+    if (opts?.studentUserId) setStudentId(opts.studentUserId);
+    if (opts?.riskLevel) setRiskLevel(opts.riskLevel);
+    setPendingReferralId(opts?.referralId ?? null);
     setNewOpen(true);
+  };
+
+  const handleOpenFromAdminReferral = (ar: AdminOrientationReferralItem) => {
+    handleOpenNewModal(ar.reason, {
+      studentUserId: ar.studentUserId,
+      riskLevel: ar.riskLevel,
+      referralId: ar.id,
+    });
+  };
+
+  const handleDismissAdminReferral = async (referralId: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await resolveOrientationReferralAction({
+        referralId,
+        status: "dismissed",
+        orientationRecordId: null,
+      });
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      toast.success("Derivación archivada.");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleCreateRecord = async (e: React.FormEvent) => {
@@ -120,6 +164,14 @@ export function OrientacionDashboardView({
       if (!res.ok) {
         toast.error(res.message);
         return;
+      }
+      if (pendingReferralId) {
+        await resolveOrientationReferralAction({
+          referralId: pendingReferralId,
+          status: "accepted",
+          orientationRecordId: res.data?.recordId || null,
+        });
+        setPendingReferralId(null);
       }
       setNewOpen(false);
       setSummary("");
@@ -214,6 +266,16 @@ export function OrientacionDashboardView({
     });
   }, [data.records, riskFilter, q]);
 
+  const pendingAdminReferralsCount = React.useMemo(
+    () => data.adminReferrals.filter((r) => r.status === "pending").length,
+    [data.adminReferrals]
+  );
+
+  const selectedCitationStudent = React.useMemo(
+    () => data.students.find((s) => s.studentUserId === citStudentId) ?? null,
+    [data.students, citStudentId]
+  );
+
   const recordFollowups = React.useMemo(() => {
     if (!selectedRecord) return [];
     return data.followups.filter(
@@ -292,10 +354,12 @@ export function OrientacionDashboardView({
         <div className="siga-surface flex items-center justify-between rounded-2xl border px-4 py-3.5">
           <div>
             <p className="text-[11px] text-muted-foreground">
-              Derivaciones de aula
+              Derivaciones pendientes
             </p>
             <p className="font-kpi-num mt-1 text-2xl font-light text-amber-500">
-              <CountUp value={data.referrals.length} />
+              <CountUp
+                value={data.referrals.length + pendingAdminReferralsCount}
+              />
             </p>
           </div>
           <BellRing className="size-5 text-amber-500" />
@@ -314,7 +378,7 @@ export function OrientacionDashboardView({
               },
               {
                 key: "derivaciones",
-                label: `Derivaciones de Aula (${data.referrals.length})`,
+                label: `Derivaciones (${data.referrals.length + pendingAdminReferralsCount})`,
                 icon: AlertTriangle,
               },
               {
@@ -431,50 +495,147 @@ export function OrientacionDashboardView({
         </div>
       )}
 
-      {/* TAB 2: DERIVACIONES DE AULA */}
+      {/* TAB 2: DERIVACIONES DE AULA Y ANALÍTICA BI */}
       {tab === "derivaciones" && (
-        <div className="siga-surface space-y-3 rounded-[26px] border p-5 sm:p-6">
-          <h2 className="text-base font-medium text-foreground">
-            Derivaciones desde Diario de Clases
-          </h2>
-          {data.referrals.length === 0 ? (
-            <div className="siga-subsurface rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
-              No hay derivaciones docentes pendientes de revisión.
+        <div className="space-y-4">
+          <div className="siga-surface space-y-3 rounded-[26px] border p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-medium text-foreground">
+                  Derivaciones desde Analítica BI y Coordinaciones
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Casos remitidos por Dirección, Control de Estudios o
+                  Coordinación Académica por alerta temprana.
+                </p>
+              </div>
+              <span className="rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                {pendingAdminReferralsCount} pendiente(s)
+              </span>
             </div>
-          ) : (
-            data.referrals.map((ref) => (
-              <div
-                key={ref.id}
-                className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
-              >
-                <div>
-                  <p className="text-xs font-semibold text-foreground">
-                    {ref.subjectName} · {ref.sectionLabel} ({ref.entryDate})
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Docente: {ref.teacherName} · Tema: {ref.topicCovered}
-                  </p>
-                  {ref.classroomIncidents && (
-                    <p className="mt-1 text-xs text-foreground">
-                      {ref.classroomIncidents}
+
+            {data.adminReferrals.length === 0 ? (
+              <div className="siga-subsurface rounded-2xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+                No se han recibido derivaciones administrativas o de analítica.
+              </div>
+            ) : (
+              data.adminReferrals.map((ar) => (
+                <div
+                  key={ar.id}
+                  className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-semibold text-foreground">
+                        {ar.studentName} · C.I. {ar.cedula}
+                      </p>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        {ar.sectionLabel}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                          ar.riskLevel === "high"
+                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
+                            : ar.riskLevel === "medium"
+                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-300"
+                              : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                        )}
+                      >
+                        Riesgo {RISK_LEVEL_LABELS[ar.riskLevel]}
+                      </span>
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px] font-medium",
+                          ar.status === "pending"
+                            ? "bg-primary/15 text-primary dark:text-[#7dd3fc]"
+                            : ar.status === "accepted"
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                              : "bg-muted text-muted-foreground"
+                        )}
+                      >
+                        {ar.status === "pending"
+                          ? "Pendiente"
+                          : ar.status === "accepted"
+                            ? "Expediente abierto"
+                            : "Archivada"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Remitido por {ar.referredByName} ·{" "}
+                      {new Date(ar.createdAt).toLocaleDateString("es-VE")}
                     </p>
+                    <p className="text-xs text-foreground">{ar.reason}</p>
+                  </div>
+
+                  {ar.status === "pending" && (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleOpenFromAdminReferral(ar)}
+                        className="rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                      >
+                        Abrir expediente
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleDismissAdminReferral(ar.id)}
+                        className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                      >
+                        Archivar
+                      </button>
+                    </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleOpenNewModal(
-                      ref.classroomIncidents ??
-                        `Derivación docente (${ref.subjectName})`
-                    )
-                  }
-                  className="shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground"
-                >
-                  Abrir expediente
-                </button>
+              ))
+            )}
+          </div>
+
+          <div className="siga-surface space-y-3 rounded-[26px] border p-5 sm:p-6">
+            <h2 className="text-base font-medium text-foreground">
+              Derivaciones desde Diario de Clases
+            </h2>
+            {data.referrals.length === 0 ? (
+              <div className="siga-subsurface rounded-2xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+                No hay derivaciones docentes pendientes de revisión.
               </div>
-            ))
-          )}
+            ) : (
+              data.referrals.map((ref) => (
+                <div
+                  key={ref.id}
+                  className="siga-subsurface flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-foreground">
+                      {ref.subjectName} · {ref.sectionLabel} ({ref.entryDate})
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Docente: {ref.teacherName} · Tema: {ref.topicCovered}
+                    </p>
+                    {ref.classroomIncidents && (
+                      <p className="mt-1 text-xs text-foreground">
+                        {ref.classroomIncidents}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenNewModal(
+                        ref.classroomIncidents ??
+                          `Derivación docente (${ref.subjectName})`
+                      )
+                    }
+                    className="shrink-0 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground"
+                  >
+                    Abrir expediente
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 
@@ -511,6 +672,33 @@ export function OrientacionDashboardView({
               ))}
             </select>
           </div>
+
+          {selectedCitationStudent && (
+            <div className="rounded-2xl border border-border bg-muted/40 p-3.5 text-xs">
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
+                <Phone className="size-3.5 text-primary" />
+                <span>Representante / Contacto de Emergencia</span>
+              </div>
+              {selectedCitationStudent.emergencyContactName ||
+              selectedCitationStudent.emergencyContactPhone ? (
+                <p className="mt-1 text-muted-foreground">
+                  {selectedCitationStudent.emergencyContactName ??
+                    "Contacto registrado"}
+                  {selectedCitationStudent.emergencyContactRelationship
+                    ? ` (${selectedCitationStudent.emergencyContactRelationship})`
+                    : ""}
+                  {selectedCitationStudent.emergencyContactPhone
+                    ? ` · Tel.: ${selectedCitationStudent.emergencyContactPhone}`
+                    : ""}
+                </p>
+              ) : (
+                <p className="mt-1 text-muted-foreground">
+                  Sin teléfono de representante registrado aún en la ficha de
+                  matrícula.
+                </p>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-medium text-foreground">
@@ -695,6 +883,31 @@ export function OrientacionDashboardView({
               </DialogHeader>
 
               <div className="space-y-4">
+                <div className="rounded-2xl border border-border bg-muted/40 p-3.5 text-xs">
+                  <div className="flex items-center gap-1.5 font-medium text-foreground">
+                    <Phone className="size-3.5 text-primary" />
+                    <span>Representante / Contacto de Emergencia</span>
+                  </div>
+                  {selectedRecord.emergencyContactName ||
+                  selectedRecord.emergencyContactPhone ? (
+                    <p className="mt-1 text-muted-foreground">
+                      {selectedRecord.emergencyContactName ??
+                        "Contacto registrado"}
+                      {selectedRecord.emergencyContactRelationship
+                        ? ` (${selectedRecord.emergencyContactRelationship})`
+                        : ""}
+                      {selectedRecord.emergencyContactPhone
+                        ? ` · Tel.: ${selectedRecord.emergencyContactPhone}`
+                        : ""}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-muted-foreground">
+                      Sin teléfono de representante registrado aún en la ficha de
+                      matrícula.
+                    </p>
+                  )}
+                </div>
+
                 <div className="siga-subsurface rounded-2xl border p-3.5 text-xs">
                   <p className="font-medium text-foreground">Resumen</p>
                   <p className="mt-1 text-muted-foreground">

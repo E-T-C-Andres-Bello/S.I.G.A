@@ -28,6 +28,15 @@ export async function PATCH(
     );
   }
   const { profile } = resolved;
+  if (profile.primaryRole === "coordinador_formacion_general") {
+    return NextResponse.json(
+      {
+        error:
+          "La Coordinación de Formación General no gestiona escenarios técnicos de mención.",
+      },
+      { status: 403 }
+    );
+  }
   const scope = await resolveAuthorizedMencionScope(profile);
   if (!scope.ok) {
     return NextResponse.json({ error: scope.message }, { status: 403 });
@@ -112,6 +121,15 @@ export async function DELETE(
     );
   }
   const { profile } = resolved;
+  if (profile.primaryRole === "coordinador_formacion_general") {
+    return NextResponse.json(
+      {
+        error:
+          "La Coordinación de Formación General no gestiona escenarios técnicos de mención.",
+      },
+      { status: 403 }
+    );
+  }
   const scope = await resolveAuthorizedMencionScope(profile);
   if (!scope.ok) {
     return NextResponse.json({ error: scope.message }, { status: 403 });

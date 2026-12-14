@@ -4,14 +4,17 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BookOpen,
   Building2,
   CheckCircle2,
   ClipboardCheck,
   Copy,
+  Download,
   FileCheck2,
   GraduationCap,
   Link2,
   Loader2,
+  Pencil,
   QrCode,
   Search,
   Sparkles,
@@ -33,10 +36,13 @@ import { Input } from "@/components/ui/input";
 import {
   createCompanyAction,
   createDirectPlacementAction,
+  emitBatchInternshipDocumentsAction,
   emitInternshipDocumentAction,
   generateMagicLinkAction,
+  getPlacementDeepDetailsAction,
   reviewProposalAction,
   toggleCompanyActiveAction,
+  updateCompanyAction,
 } from "@/features/pasantias/coordinacion-actions";
 import {
   COMPANY_SECTORS,
@@ -44,36 +50,80 @@ import {
   PLACEMENT_STATUS_LABELS,
   PROPOSAL_STATUS_LABELS,
   type CompanySector,
+  type InternshipCompanyItem,
   type InternshipPlacementItem,
   type PasantiasCoordinacionData,
+  type PlacementDeepDetail,
 } from "@/features/pasantias/coordinacion-schemas";
 
 type PasantiasTab = "pasantes" | "propuestas" | "empresas" | "documentos";
 
-function computeMatchScore(
+interface MatchScoreBreakdown {
+  total: number;
+  sectorPts: number;
+  academicPts: number;
+  slotsPts: number;
+  zonePts: number;
+}
+
+function computeMatchBreakdown(
   mencionCode: string,
-  companySector: CompanySector,
-  slots: number
-): number {
+  academicAverage: number | null,
+  company: InternshipCompanyItem
+): MatchScoreBreakdown {
   const m = mencionCode.toUpperCase();
-  let score = 55;
+  let sectorPts = 15;
   if (
-    (m.includes("TELEM") && companySector === "telematica") ||
-    (m.includes("ADUANA") && companySector === "aduanas") ||
-    (m.includes("TURIS") && companySector === "turismo")
+    (m.includes("TELEM") && company.sector === "telematica") ||
+    (m.includes("ADUANA") && company.sector === "aduanas") ||
+    (m.includes("TURIS") && company.sector === "turismo")
   ) {
-    score = 94;
-  } else if (companySector === "administracion") {
-    score = 78;
+    sectorPts = 45;
+  } else if (company.sector === "administracion") {
+    sectorPts = 32;
   }
-  if (slots > 1) score = Math.min(99, score + 3);
-  return score;
+
+  const academicPts =
+    academicAverage !== null
+      ? Math.round((Math.min(20, Math.max(0, academicAverage)) / 20) * 25)
+      : 0;
+
+  const freeSlots = Math.max(
+    0,
+    company.availableSlots - company.activePlacementsCount
+  );
+  const slotsPts =
+    company.availableSlots > 0
+      ? Math.round(
+          (Math.min(freeSlots, company.availableSlots) /
+            Math.max(1, company.availableSlots)) *
+            20
+        )
+      : 0;
+
+  const zoneNorm = company.parishZone.toLowerCase();
+  const zonePts =
+    zoneNorm.includes("unare") ||
+    zoneNorm.includes("alta vista") ||
+    zoneNorm.includes("castillito") ||
+    zoneNorm.includes("puerto ordaz")
+      ? 10
+      : 5;
+
+  const total = Math.min(
+    100,
+    sectorPts + academicPts + slotsPts + zonePts
+  );
+
+  return { total, sectorPts, academicPts, slotsPts, zonePts };
 }
 
 export function PasantiasCoordinacionView({
   data,
+  readOnly = false,
 }: {
   data: PasantiasCoordinacionData;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<PasantiasTab>("pasantes");
@@ -94,6 +144,29 @@ export function PasantiasCoordinacionView({
   const [contactEmail, setContactEmail] = React.useState("");
   const [contactPhone, setContactPhone] = React.useState("");
   const [availableSlots, setAvailableSlots] = React.useState(2);
+
+  // Modal Editar Empresa
+  const [editingCompany, setEditingCompany] =
+    React.useState<InternshipCompanyItem | null>(null);
+  const [editRif, setEditRif] = React.useState("");
+  const [editBusinessName, setEditBusinessName] = React.useState("");
+  const [editSector, setEditSector] = React.useState<CompanySector>("telematica");
+  const [editParishZone, setEditParishZone] = React.useState("");
+  const [editAddress, setEditAddress] = React.useState("");
+  const [editContactName, setEditContactName] = React.useState("");
+  const [editContactEmail, setEditContactEmail] = React.useState("");
+  const [editContactPhone, setEditContactPhone] = React.useState("");
+  const [editAvailableSlots, setEditAvailableSlots] = React.useState(1);
+
+  // Selección múltiple y emisión en lote + Expediente profundo (1440 h)
+  const [selectedPlacementIds, setSelectedPlacementIds] = React.useState<
+    string[]
+  >([]);
+  const [detailPlacement, setDetailPlacement] =
+    React.useState<InternshipPlacementItem | null>(null);
+  const [detailData, setDetailData] =
+    React.useState<PlacementDeepDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = React.useState(false);
 
   // Modal Matchmaking / Asignación Directa
   const [matchOpen, setMatchOpen] = React.useState(false);
@@ -133,18 +206,113 @@ export function PasantiasCoordinacionView({
   const rankedCompanies = React.useMemo(() => {
     return data.companies
       .filter((c) => c.isActive)
-      .map((c) => ({
-        ...c,
-        score: selectedUnplaced
-          ? computeMatchScore(
+      .map((c) => {
+        const breakdown = selectedUnplaced
+          ? computeMatchBreakdown(
               selectedUnplaced.mencionCode,
-              c.sector,
-              c.availableSlots
+              selectedUnplaced.academicAverage,
+              c
             )
-          : 75,
-      }))
+          : { total: 75, sectorPts: 45, academicPts: 0, slotsPts: 20, zonePts: 10 };
+        return {
+          ...c,
+          score: breakdown.total,
+          breakdown,
+        };
+      })
       .sort((a, b) => b.score - a.score);
   }, [data.companies, selectedUnplaced]);
+
+  const openEditCompanyModal = (comp: InternshipCompanyItem) => {
+    setEditingCompany(comp);
+    setEditRif(comp.rif);
+    setEditBusinessName(comp.businessName);
+    setEditSector(comp.sector);
+    setEditParishZone(comp.parishZone);
+    setEditAddress(comp.address);
+    setEditContactName(comp.contactName);
+    setEditContactEmail(comp.contactEmail ?? "");
+    setEditContactPhone(comp.contactPhone ?? "");
+    setEditAvailableSlots(comp.availableSlots);
+  };
+
+  const handleUpdateCompany = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCompany || busy) return;
+    setBusy(true);
+    try {
+      const res = await updateCompanyAction({
+        companyId: editingCompany.id,
+        rif: editRif,
+        businessName: editBusinessName,
+        sector: editSector,
+        parishZone: editParishZone,
+        address: editAddress,
+        contactName: editContactName,
+        contactEmail: editContactEmail,
+        contactPhone: editContactPhone,
+        availableSlots: editAvailableSlots,
+      });
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      setEditingCompany(null);
+      toast.success("Datos de la empresa actualizados.");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const togglePlacementSelect = (placementId: string) => {
+    setSelectedPlacementIds((prev) =>
+      prev.includes(placementId)
+        ? prev.filter((id) => id !== placementId)
+        : [...prev, placementId]
+    );
+  };
+
+  const handleBatchEmitDocs = async (
+    documentType: "carta_postulacion_pasantia" | "carta_aceptacion_pasantia"
+  ) => {
+    if (selectedPlacementIds.length === 0 || busy) return;
+    setBusy(true);
+    try {
+      const res = await emitBatchInternshipDocumentsAction({
+        placementIds: selectedPlacementIds,
+        documentType,
+      });
+      if (!res.ok) {
+        toast.error(res.message);
+        return;
+      }
+      toast.success(
+        `Lote completado: ${res.data?.newCount ?? 0} carta(s) nueva(s), ${res.data?.reusedCount ?? 0} vigente(s).`
+      );
+      setSelectedPlacementIds([]);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenPlacementDetail = async (pl: InternshipPlacementItem) => {
+    setDetailPlacement(pl);
+    setDetailData(null);
+    setLoadingDetail(true);
+    try {
+      const res = await getPlacementDeepDetailsAction(pl.id);
+      if (!res.ok) {
+        toast.error(res.message);
+        setDetailPlacement(null);
+        return;
+      }
+      setDetailData(res.data ?? null);
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
 
   const handleCreateCompany = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -350,31 +518,39 @@ export function PasantiasCoordinacionView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setCompanyOpen(true)}
-            className="rounded-xl"
-          >
-            <Building2 className="size-4 text-primary" />
-            <span>Nueva empresa</span>
-          </Button>
-          <Button
-            type="button"
-            disabled={
-              data.unplacedStudents.length === 0 ||
-              rankedCompanies.length === 0 ||
-              data.tutors.length === 0
-            }
-            onClick={() => setMatchOpen(true)}
-            className="rounded-xl"
-          >
-            <Sparkles className="size-4" />
-            <span>Matchmaking y ubicar</span>
-          </Button>
-        </div>
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCompanyOpen(true)}
+              className="rounded-xl"
+            >
+              <Building2 className="size-4 text-primary" />
+              <span>Nueva empresa</span>
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                data.unplacedStudents.length === 0 ||
+                rankedCompanies.length === 0 ||
+                data.tutors.length === 0
+              }
+              onClick={() => setMatchOpen(true)}
+              className="rounded-xl"
+            >
+              <Sparkles className="size-4" />
+              <span>Matchmaking y ubicar</span>
+            </Button>
+          </div>
+        )}
       </header>
+
+      {readOnly && (
+        <div className="siga-subsurface rounded-2xl border px-4 py-2.5 text-xs text-muted-foreground">
+          Vista de supervisión en solo lectura. La ubicación de pasantes, directorio empresarial y emisión de cartas corresponden a Coordinación de Pasantías, Subdirección Técnica y Dirección.
+        </div>
+      )}
 
       {/* 4 Tarjetas KPI limpias */}
       <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
@@ -527,98 +703,193 @@ export function PasantiasCoordinacionView({
       {/* TAB 1: PASANTES UBICADOS */}
       {tab === "pasantes" && (
         <Card className="border-border/60 shadow-xs">
-          <CardContent className="p-5 sm:p-6">
+          <CardContent className="space-y-4 p-5 sm:p-6">
+            {filteredPlacements.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/60 bg-muted/40 px-4 py-2.5">
+                <div className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    aria-label="Seleccionar todos los pasantes visibles"
+                    checked={
+                      filteredPlacements.length > 0 &&
+                      filteredPlacements.every((p) =>
+                        selectedPlacementIds.includes(p.id)
+                      )
+                    }
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedPlacementIds(
+                          filteredPlacements.map((p) => p.id)
+                        );
+                      } else {
+                        setSelectedPlacementIds([]);
+                      }
+                    }}
+                    className="size-3.5 rounded border-border"
+                  />
+                  <span className="font-medium text-foreground">
+                    {selectedPlacementIds.length > 0
+                      ? `${selectedPlacementIds.length} pasante(s) seleccionado(s)`
+                      : "Seleccionar pasantes para emisión en lote"}
+                  </span>
+                </div>
+
+                {!readOnly && selectedPlacementIds.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        handleBatchEmitDocs("carta_postulacion_pasantia")
+                      }
+                      className="h-8 rounded-lg text-xs"
+                    >
+                      <QrCode className="size-3.5 text-primary" />
+                      <span>Emitir postulaciones en lote</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        handleBatchEmitDocs("carta_aceptacion_pasantia")
+                      }
+                      className="h-8 rounded-lg text-xs"
+                    >
+                      <FileCheck2 className="size-3.5" />
+                      <span>Emitir aceptaciones en lote</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {filteredPlacements.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border/70 p-10 text-center text-sm text-muted-foreground">
                 No hay pasantes ubicados registrados para este filtro.
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {filteredPlacements.map((pl) => (
-                  <div
-                    key={pl.id}
-                    className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-muted/30 p-4"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[11px] font-medium text-primary">
-                            {pl.mencionName} ·{" "}
-                            {PLACEMENT_STATUS_LABELS[pl.status] ?? pl.status}
-                          </span>
-                          <h3 className="mt-0.5 text-sm font-semibold text-foreground">
-                            {pl.studentName}
-                          </h3>
-                          <p className="text-xs text-muted-foreground">
-                            {pl.companyName} · Tutor emp.: {pl.companyTutorName}
-                          </p>
+                {filteredPlacements.map((pl) => {
+                  const isChecked = selectedPlacementIds.includes(pl.id);
+                  return (
+                    <div
+                      key={pl.id}
+                      className={cn(
+                        "flex flex-col justify-between gap-3 rounded-2xl border p-4 transition",
+                        isChecked
+                          ? "border-primary bg-primary/5"
+                          : "border-border/60 bg-muted/30"
+                      )}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5">
+                            <input
+                              type="checkbox"
+                              aria-label={`Seleccionar a ${pl.studentName}`}
+                              checked={isChecked}
+                              onChange={() => togglePlacementSelect(pl.id)}
+                              className="mt-1 size-3.5 rounded border-border"
+                            />
+                            <div>
+                              <span className="text-[11px] font-medium text-primary">
+                                {pl.mencionName} ·{" "}
+                                {PLACEMENT_STATUS_LABELS[pl.status] ?? pl.status}
+                              </span>
+                              <h3 className="mt-0.5 text-sm font-semibold text-foreground">
+                                {pl.studentName}
+                              </h3>
+                              <p className="text-xs text-muted-foreground">
+                                {pl.companyName} · Tutor emp.:{" "}
+                                {pl.companyTutorName}
+                              </p>
+                            </div>
+                          </div>
+                          {pl.aiMatchScore !== null && (
+                            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              Match {Math.round(pl.aiMatchScore)}%
+                            </span>
+                          )}
                         </div>
-                        {pl.aiMatchScore !== null && (
-                          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                            Match {Math.round(pl.aiMatchScore)}%
+
+                        <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                          <span className="rounded-lg border border-border/60 bg-background px-2.5 py-1">
+                            Tutor acad.: {pl.academicTutorName}
                           </span>
+                          <span className="rounded-lg border border-border/60 bg-background px-2.5 py-1">
+                            Bitácoras: {pl.weeklyLogsCount}
+                          </span>
+                          <span className="rounded-lg border border-border/60 bg-background px-2.5 py-1">
+                            Eval. Empresa:{" "}
+                            {pl.companyEvalScore !== null
+                              ? `${pl.companyEvalScore} pts`
+                              : "Pendiente"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 border-t border-border/50 pt-3">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => handleOpenPlacementDetail(pl)}
+                          className="h-8 rounded-lg text-xs"
+                        >
+                          <BookOpen className="size-3.5 text-primary" />
+                          <span>Ver expediente</span>
+                        </Button>
+                        {!readOnly && (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() =>
+                                handleEmitDoc(pl.id, "carta_postulacion_pasantia")
+                              }
+                              className="h-8 rounded-lg text-xs"
+                            >
+                              <QrCode className="size-3.5 text-primary" />
+                              <span>Carta Postulación</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() =>
+                                handleEmitDoc(pl.id, "carta_aceptacion_pasantia")
+                              }
+                              className="h-8 rounded-lg text-xs"
+                            >
+                              <FileCheck2 className="size-3.5 text-emerald-600" />
+                              <span>Carta Aceptación</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => {
+                                setMagicTarget(pl);
+                                setMagicEmail(pl.companyTutorEmail ?? "");
+                                setGeneratedUrl(null);
+                              }}
+                              className="h-8 rounded-lg text-xs"
+                            >
+                              <Link2 className="size-3.5" />
+                              <span>Magic Link Tutor</span>
+                            </Button>
+                          </>
                         )}
                       </div>
-
-                      <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-                        <span className="rounded-lg border border-border/60 bg-background px-2.5 py-1">
-                          Tutor acad.: {pl.academicTutorName}
-                        </span>
-                        <span className="rounded-lg border border-border/60 bg-background px-2.5 py-1">
-                          Bitácoras: {pl.weeklyLogsCount}
-                        </span>
-                        <span className="rounded-lg border border-border/60 bg-background px-2.5 py-1">
-                          Eval. Empresa:{" "}
-                          {pl.companyEvalScore !== null
-                            ? `${pl.companyEvalScore} pts`
-                            : "Pendiente"}
-                        </span>
-                      </div>
                     </div>
-
-                    <div className="flex flex-wrap gap-2 border-t border-border/50 pt-3">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          handleEmitDoc(pl.id, "carta_postulacion_pasantia")
-                        }
-                        className="h-8 rounded-lg text-xs"
-                      >
-                        <QrCode className="size-3.5 text-primary" />
-                        <span>Carta Postulación</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          handleEmitDoc(pl.id, "carta_aceptacion_pasantia")
-                        }
-                        className="h-8 rounded-lg text-xs"
-                      >
-                        <FileCheck2 className="size-3.5 text-emerald-600" />
-                        <span>Carta Aceptación</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => {
-                          setMagicTarget(pl);
-                          setMagicEmail(pl.companyTutorEmail ?? "");
-                          setGeneratedUrl(null);
-                        }}
-                        className="h-8 rounded-lg text-xs"
-                      >
-                        <Link2 className="size-3.5" />
-                        <span>Magic Link Tutor</span>
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </CardContent>
@@ -671,7 +942,7 @@ export function PasantiasCoordinacionView({
                       </p>
                     </div>
 
-                    {prop.status === "pending_review" && (
+                    {!readOnly && prop.status === "pending_review" && (
                       <div className="flex flex-wrap items-center gap-2">
                         <select
                           value={
@@ -766,22 +1037,37 @@ export function PasantiasCoordinacionView({
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-border/50 pt-3 text-xs">
+                    <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3 text-xs">
                       <span className="text-muted-foreground">
                         Cupos: {comp.activePlacementsCount}/{comp.availableSlots}
                       </span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          handleToggleCompany(comp.id, !comp.isActive)
-                        }
-                        className="h-7 rounded-lg text-[11px]"
-                      >
-                        {comp.isActive ? "Desactivar" : "Activar"}
-                      </Button>
+                      {!readOnly && (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => openEditCompanyModal(comp)}
+                            className="h-7 rounded-lg text-[11px]"
+                          >
+                            <Pencil className="size-3" />
+                            <span>Editar</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() =>
+                              handleToggleCompany(comp.id, !comp.isActive)
+                            }
+                            className="h-7 rounded-lg text-[11px]"
+                          >
+                            {comp.isActive ? "Desactivar" : "Activar"}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -977,7 +1263,10 @@ export function PasantiasCoordinacionView({
             >
               {data.unplacedStudents.map((u) => (
                 <option key={u.enrollmentId} value={u.enrollmentId}>
-                  {u.fullName} ({u.mencionName})
+                  {u.fullName} ({u.mencionName}) ·{" "}
+                  {u.academicAverage !== null
+                    ? `Prom. ${u.academicAverage.toFixed(1)}`
+                    : "Sin promedio consolidado"}
                 </option>
               ))}
             </select>
@@ -995,6 +1284,28 @@ export function PasantiasCoordinacionView({
                 </option>
               ))}
             </select>
+
+            {(() => {
+              const chosenCompany =
+                rankedCompanies.find((c) => c.id === matchCompanyId) ??
+                rankedCompanies[0];
+              if (!chosenCompany) return null;
+              return (
+                <div className="rounded-xl border border-border bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    Desglose del Score ({chosenCompany.score}/100):{" "}
+                  </span>
+                  Sector/Mención {chosenCompany.breakdown.sectorPts}/45 ·{" "}
+                  Rendimiento{" "}
+                  {selectedUnplaced?.academicAverage !== null &&
+                  selectedUnplaced?.academicAverage !== undefined
+                    ? `${chosenCompany.breakdown.academicPts}/25`
+                    : "Sin promedio consolidado (0/25)"}{" "}
+                  · Cupos {chosenCompany.breakdown.slotsPts}/20 · Zona{" "}
+                  {chosenCompany.breakdown.zonePts}/10
+                </div>
+              );
+            })()}
 
             <select
               required
@@ -1116,6 +1427,291 @@ export function PasantiasCoordinacionView({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL EDITAR EMPRESA */}
+      <Dialog
+        open={Boolean(editingCompany)}
+        onOpenChange={(open) => !open && setEditingCompany(null)}
+      >
+        <DialogContent className="max-w-lg rounded-3xl border border-border/70 p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">
+              Editar Empresa Receptora
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Actualiza cupos disponibles, contacto y datos de ubicación.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleUpdateCompany} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                required
+                placeholder="RIF"
+                value={editRif}
+                onChange={(e) => setEditRif(e.target.value.toUpperCase())}
+                className="h-9 text-xs uppercase"
+              />
+              <select
+                value={editSector}
+                onChange={(e) => setEditSector(e.target.value as CompanySector)}
+                className="h-9 rounded-lg border border-border/70 bg-background px-3 text-xs outline-none"
+              >
+                {COMPANY_SECTORS.map((s) => (
+                  <option key={s} value={s}>
+                    {COMPANY_SECTOR_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Input
+              required
+              placeholder="Razón social"
+              value={editBusinessName}
+              onChange={(e) => setEditBusinessName(e.target.value)}
+              className="h-9 text-xs"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                required
+                placeholder="Zona"
+                value={editParishZone}
+                onChange={(e) => setEditParishZone(e.target.value)}
+                className="h-9 text-xs"
+              />
+              <Input
+                required
+                type="number"
+                min={0}
+                max={50}
+                placeholder="Cupos"
+                value={editAvailableSlots}
+                onChange={(e) => setEditAvailableSlots(Number(e.target.value))}
+                className="h-9 text-xs"
+              />
+            </div>
+            <Input
+              required
+              placeholder="Dirección completa"
+              value={editAddress}
+              onChange={(e) => setEditAddress(e.target.value)}
+              className="h-9 text-xs"
+            />
+            <div className="grid grid-cols-3 gap-2">
+              <Input
+                required
+                placeholder="Contacto"
+                value={editContactName}
+                onChange={(e) => setEditContactName(e.target.value)}
+                className="h-9 text-xs"
+              />
+              <Input
+                type="email"
+                placeholder="Correo"
+                value={editContactEmail}
+                onChange={(e) => setEditContactEmail(e.target.value)}
+                className="h-9 text-xs"
+              />
+              <Input
+                placeholder="Teléfono"
+                value={editContactPhone}
+                onChange={(e) => setEditContactPhone(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingCompany(null)}
+                className="rounded-xl text-xs"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={busy}
+                className="rounded-xl text-xs"
+              >
+                {busy && <Loader2 className="size-3.5 animate-spin" />}
+                <span>Guardar cambios</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL EXPEDIENTE PROFUNDO DEL PASANTE (1440 HORAS) */}
+      <Dialog
+        open={Boolean(detailPlacement)}
+        onOpenChange={(open) => !open && setDetailPlacement(null)}
+      >
+        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto rounded-3xl border border-border/70 p-6">
+          {detailPlacement && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-lg font-semibold">
+                  Expediente de Pasantía · {detailPlacement.studentName}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  {detailPlacement.mencionName} · {detailPlacement.companyName}{" "}
+                  (Tutor empresarial: {detailPlacement.companyTutorName})
+                </DialogDescription>
+              </DialogHeader>
+
+              {loadingDetail ? (
+                <div className="rounded-2xl border border-border bg-muted/40 p-6 text-center text-xs text-muted-foreground">
+                  Cargando bitácoras semanales, informes y rúbricas...
+                </div>
+              ) : detailData ? (
+                <div className="space-y-4 text-xs">
+                  <div className="rounded-2xl border border-border bg-muted/40 p-4">
+                    <div className="flex items-center justify-between font-medium text-foreground">
+                      <span>Progreso hacia meta reglamentaria (1440 h)</span>
+                      <span className="tabular-nums text-primary">
+                        {detailData.totalApprovedHours} h aprobadas /{" "}
+                        {detailData.totalLoggedHours} h registradas
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary transition-all"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round((detailData.totalApprovedHours / 1440) * 100)
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="font-semibold text-foreground">
+                      Bitácoras Semanales ({detailData.weeklyLogs.length})
+                    </h4>
+                    {detailData.weeklyLogs.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-border p-4 text-center text-muted-foreground">
+                        Sin bitácoras semanales registradas todavía.
+                      </p>
+                    ) : (
+                      <div className="max-h-48 space-y-2 overflow-y-auto pr-1">
+                        {detailData.weeklyLogs.map((w) => (
+                          <div
+                            key={w.id}
+                            className="rounded-xl border border-border/60 bg-card p-3"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-semibold text-foreground">
+                                Semana {w.weekNumber} · {w.hoursLogged} h
+                              </span>
+                              <span
+                                className={cn(
+                                  "rounded-full px-2 py-0.5 text-[10px] font-medium",
+                                  w.tutorApproved
+                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                    : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                )}
+                              >
+                                {w.tutorApproved ? "Aprobada" : "Pendiente"}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-muted-foreground">
+                              {w.activitiesSummary}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-foreground">
+                        Informes Técnicos ({detailData.reports.length})
+                      </h4>
+                      {detailData.reports.length === 0 ? (
+                        <p className="rounded-xl border border-dashed border-border p-4 text-center text-muted-foreground">
+                          Sin entregas cargadas.
+                        </p>
+                      ) : (
+                        detailData.reports.map((rep) => (
+                          <div
+                            key={rep.id}
+                            className="flex items-center justify-between rounded-xl border border-border/60 bg-card p-3"
+                          >
+                            <div>
+                              <p className="font-medium text-foreground">
+                                Versión {rep.versionNumber}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                Estado: {rep.academicStatus}
+                              </p>
+                            </div>
+                            <a
+                              href={`/api/pasantias/informe/${encodeURIComponent(rep.id)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                            >
+                              <Download className="size-3.5 text-primary" />
+                              <span>Descargar</span>
+                            </a>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-foreground">
+                        Evaluaciones Consignadas ({detailData.evaluations.length})
+                      </h4>
+                      {detailData.evaluations.length === 0 ? (
+                        <p className="rounded-xl border border-dashed border-border p-4 text-center text-muted-foreground">
+                          Sin evaluaciones enviadas aún.
+                        </p>
+                      ) : (
+                        detailData.evaluations.map((ev) => (
+                          <div
+                            key={ev.id}
+                            className="rounded-xl border border-border/60 bg-card p-3"
+                          >
+                            <div className="flex items-center justify-between font-medium text-foreground">
+                              <span>
+                                {ev.evaluatorType === "company_tutor"
+                                  ? "Tutor Empresarial"
+                                  : "Tutor Académico"}
+                              </span>
+                              <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {ev.finalScore.toFixed(1)} / 20
+                              </span>
+                            </div>
+                            {ev.observations && (
+                              <p className="mt-1 text-[11px] text-muted-foreground">
+                                {ev.observations}
+                              </p>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDetailPlacement(null)}
+                  className="rounded-xl text-xs"
+                >
+                  Cerrar
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

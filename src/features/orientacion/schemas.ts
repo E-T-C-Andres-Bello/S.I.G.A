@@ -80,11 +80,33 @@ export const sendCitationSchema = z.object({
     .max(600),
 });
 
+export const referStudentToOrientationSchema = z.object({
+  studentUserId: z.string().uuid("Estudiante inválido."),
+  riskLevel: z.enum(["low", "medium", "high"]).default("medium"),
+  reason: z
+    .string()
+    .trim()
+    .min(8, "Describe brevemente el motivo de derivación (mín. 8 caracteres).")
+    .max(600, "El motivo no puede exceder 600 caracteres."),
+  source: z
+    .enum(["analitica_bi", "coordinacion", "control_estudios", "manual"])
+    .default("analitica_bi"),
+});
+
+export const resolveOrientationReferralSchema = z.object({
+  referralId: z.string().uuid("Derivación inválida."),
+  status: z.enum(["accepted", "dismissed"]),
+  orientationRecordId: z.string().uuid().nullable().optional(),
+});
+
 export interface OrientationStudentOption {
   studentUserId: string;
   fullName: string;
   cedula: string;
   sectionLabel: string;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelationship: string | null;
 }
 
 export interface OrientationRecordSummary {
@@ -99,6 +121,9 @@ export interface OrientationRecordSummary {
   status: "open" | "monitoring" | "closed";
   createdAt: string;
   followupsCount: number;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelationship: string | null;
 }
 
 export interface OrientationFollowupItem {
@@ -122,6 +147,21 @@ export interface OrientationReferralItem {
   classroomIncidents: string | null;
 }
 
+export interface AdminOrientationReferralItem {
+  id: string;
+  studentUserId: string;
+  studentName: string;
+  cedula: string;
+  sectionLabel: string;
+  referredByName: string;
+  source: "analitica_bi" | "coordinacion" | "control_estudios" | "manual";
+  riskLevel: "low" | "medium" | "high";
+  reason: string;
+  status: "pending" | "accepted" | "dismissed";
+  orientationRecordId: string | null;
+  createdAt: string;
+}
+
 export interface OrientacionDashboardData {
   activeSchoolYearId: string | null;
   activeSchoolYearName: string | null;
@@ -129,5 +169,6 @@ export interface OrientacionDashboardData {
   records: OrientationRecordSummary[];
   followups: OrientationFollowupItem[];
   referrals: OrientationReferralItem[];
+  adminReferrals: AdminOrientationReferralItem[];
 }
 

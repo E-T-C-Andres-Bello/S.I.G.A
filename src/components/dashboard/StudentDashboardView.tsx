@@ -21,6 +21,7 @@ import { cn } from "cn";
 import { StudentMedalsStrip } from "@/components/estudiante/StudentMedalsStrip";
 import { StudentSchedulePanel } from "@/components/estudiante/StudentSchedulePanel";
 import { TodaySchoolPulseCard } from "@/components/estudiante/TodaySchoolPulseCard";
+import { StudyHomePulseCard } from "@/components/estudiante/estudio/StudyHomePulseCard";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { StudentDashboardData } from "@/features/estudiante/dashboard-data";
@@ -28,6 +29,7 @@ import type { StudentCarnetTokenPayload } from "@/features/estudiante/student-ac
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
 import { formatVenezuelanCedulaDisplay } from "@/lib/validators/auth";
 import type { SchoolAnnouncementItem } from "@/lib/validators/bulletin";
+import type { StudyHomePulseData } from "@/lib/validators/study-zone";
 import { useAccentTheme } from "./AccentThemeContext";
 import {
   AppCard,
@@ -105,6 +107,8 @@ export interface StudentDashboardViewProps {
   initialTab?: StudentPortalTab;
   /** Indica si el alumno acaba de vincular su Google Workspace `@etcandresbello.org`. */
   justLinkedWorkspace?: boolean;
+  /** Pulso compacto de la Zona de Estudio Offline (racha, semana, tarjetas). */
+  studyPulse?: StudyHomePulseData | null;
 }
 
 const WEEKDAY_LETTERS_MON = ["L", "M", "M", "J", "V", "S", "D"];
@@ -181,6 +185,7 @@ export function StudentDashboardView({
   greeting = "Bienvenido",
   initialTab = "resumen",
   justLinkedWorkspace = false,
+  studyPulse = null,
 }: StudentDashboardViewProps) {
   const router = useRouter();
   const { weekStart } = useAccentTheme();
@@ -1058,6 +1063,9 @@ export function StudentDashboardView({
                 </div>
               }
             />
+
+            {/* Pulso compacto — Zona de Estudio Offline */}
+            {studyPulse ? <StudyHomePulseCard pulse={studyPulse} /> : null}
 
             {/* Bloque destacado — La Cartelera Bellista */}
             {bulletinSlot !== undefined ? (

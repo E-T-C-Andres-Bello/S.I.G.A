@@ -27,6 +27,9 @@ yarn-error.log*
 # Local-only Neon seeds (jamás subir credenciales de desarrollo a Git)
 /neon/seed/*.local.sql
 
+# Local-only printable guides with team credentials (jamás subir a Git)
+/guias-locales/
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts

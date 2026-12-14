@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   GraduationCap,
+  HeartHandshake,
   Layers,
   Loader2,
   Search,
@@ -23,14 +24,24 @@ import { cn } from "cn";
 import { CountUp } from "@/components/dashboard/AppPrimitives";
 import { ROLE_LABELS } from "@/components/dashboard/DashboardSidebar";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   exportCdceMatrixCsv,
   exportFilterSubjectsCsv,
 } from "@/features/analitica/export-cdce";
 import type {
   AnalyticsBiOverview,
   CdceMatrixRow,
+  StudentRiskAlertItem,
   TeacherSlaItem,
 } from "@/features/analitica/schemas";
+import { referStudentToOrientationAction } from "@/features/orientacion/actions";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
 
 type AnaliticaTabKey = "sla" | "materias" | "riesgo" | "cdce";
@@ -71,9 +82,20 @@ export function AnaliticaDashboardView({
   initialData,
   initialError = null,
 }: AnaliticaDashboardViewProps) {
+  const isOrientationOnly = profile.primaryRole === "orientacion";
+  const isPasantiasRole = profile.primaryRole === "coordinador_pasantias";
+  const lockedComponent =
+    profile.primaryRole === "coordinador_formacion_general"
+      ? "formacion_general"
+      : profile.primaryRole === "coordinador_formacion_cientifica"
+        ? "formacion_cientifica_tecnologica"
+        : null;
+
   const [data, setData] = React.useState<AnalyticsBiOverview | null>(initialData);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(initialError);
-  const [activeTab, setActiveTab] = React.useState<AnaliticaTabKey>("sla");
+  const [activeTab, setActiveTab] = React.useState<AnaliticaTabKey>(
+    isOrientationOnly ? "riesgo" : "sla"
+  );
   const [selectedSchoolYearId, setSelectedSchoolYearId] = React.useState<string>(
     initialData?.activeSchoolYear?.id ?? ""
   );
@@ -81,6 +103,12 @@ export function AnaliticaDashboardView({
     initialData?.activeMomento ? String(initialData.activeMomento.momentNumber) : "1"
   );
   const [mencionFilter, setMencionFilter] = React.useState<string>("all");
+  const [componentFilter, setComponentFilter] = React.useState<string>(
+    lockedComponent ?? "all"
+  );
+  const [gradeYearFilter, setGradeYearFilter] = React.useState<string>(
+    isPasantiasRole ? "6" : "all"
+  );
   const [slaStatusFilter, setSlaStatusFilter] = React.useState<
     "all" | TeacherSlaItem["slaStatus"]
   >("all");
@@ -97,10 +125,77 @@ export function AnaliticaDashboardView({
   const [loadingFilter, setLoadingFilter] = React.useState(false);
   const [exportingPdf, setExportingPdf] = React.useState(false);
 
+  // Derivación a Orientación desde Alerta Temprana
+  const [referModalStudent, setReferModalStudent] =
+    React.useState<StudentRiskAlertItem | null>(null);
+  const [referReason, setReferReason] = React.useState("");
+  const [referringBusy, setReferringBusy] = React.useState(false);
+  const referLockRef = React.useRef(false);
+
+  const openReferModal = React.useCallback((st: StudentRiskAlertItem) => {
+    const parts: string[] = [];
+    if (st.absenceRatePct >= 15) {
+      parts.push(`inasistencia del ${st.absenceRatePct}%`);
+    }
+    if (st.failedSubjects > 0) {
+      parts.push(`${st.failedSubjects} asignatura(s) reprobada(s)`);
+    }
+    if (st.pendingCount > 0) {
+      parts.push(`${st.pendingCount} materia(s) pendiente(s)`);
+    }
+    if (st.avgGrade !== null) {
+      parts.push(`promedio actual de ${st.avgGrade} pts`);
+    }
+    const detail =
+      parts.length > 0 ? parts.join(", ") : "indicadores académicos prioritarios";
+    setReferReason(
+      `Alerta temprana en ${st.gradeYear}.º "${st.sectionLetter}" (${st.mencionName}): ${detail}. Se solicita evaluación y acompañamiento psicopedagógico.`
+    );
+    setReferModalStudent(st);
+  }, []);
+
+  const handleSubmitReferral = React.useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!referModalStudent || referLockRef.current) return;
+      referLockRef.current = true;
+      setReferringBusy(true);
+      try {
+        const res = await referStudentToOrientationAction({
+          studentUserId: referModalStudent.studentUserId,
+          riskLevel: referModalStudent.riskLevel,
+          reason: referReason,
+          source: "analitica_bi",
+        });
+        if (!res.ok) {
+          toast.error(res.message);
+          return;
+        }
+        toast.success(
+          res.data?.alreadyPending
+            ? "Este estudiante ya tiene una derivación pendiente en Orientación."
+            : "Estudiante derivado al Departamento de Orientación."
+        );
+        setReferModalStudent(null);
+      } finally {
+        setReferringBusy(false);
+        referLockRef.current = false;
+      }
+    },
+    [referModalStudent, referReason]
+  );
+
   const handleFilterChange = React.useCallback(
-    async (nextSchoolYearId: string, nextMomento: string) => {
+    async (
+      nextSchoolYearId: string,
+      nextMomento: string,
+      nextComponent = componentFilter,
+      nextGradeYear = gradeYearFilter
+    ) => {
       setSelectedSchoolYearId(nextSchoolYearId);
       setSelectedMomento(nextMomento);
+      setComponentFilter(nextComponent);
+      setGradeYearFilter(nextGradeYear);
       setLoadingFilter(true);
       setErrorMsg(null);
 
@@ -108,6 +203,12 @@ export function AnaliticaDashboardView({
         const params = new URLSearchParams();
         if (nextSchoolYearId) params.set("schoolYearId", nextSchoolYearId);
         if (nextMomento) params.set("momentoNumber", nextMomento);
+        if (nextComponent && nextComponent !== "all") {
+          params.set("curriculumComponent", nextComponent);
+        }
+        if (nextGradeYear && nextGradeYear !== "all") {
+          params.set("gradeYear", nextGradeYear);
+        }
 
         const res = await fetch(`/api/analitica/overview?${params.toString()}`, {
           method: "GET",
@@ -127,7 +228,7 @@ export function AnaliticaDashboardView({
         setLoadingFilter(false);
       }
     },
-    []
+    [componentFilter, gradeYearFilter]
   );
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -392,29 +493,79 @@ export function AnaliticaDashboardView({
             </select>
           )}
 
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={!data || filteredCdce.length === 0}
-            className="siga-subsurface inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium text-foreground transition hover:bg-muted/50 disabled:opacity-50"
+          <select
+            aria-label="Filtrar por componente curricular"
+            value={componentFilter}
+            disabled={loadingFilter || Boolean(lockedComponent) || isOrientationOnly}
+            onChange={(e) =>
+              handleFilterChange(
+                selectedSchoolYearId,
+                selectedMomento,
+                e.target.value,
+                gradeYearFilter
+              )
+            }
+            className="siga-subsurface h-9 rounded-xl border px-3 text-xs font-medium text-foreground outline-none focus:border-primary disabled:opacity-60"
           >
-            <FileSpreadsheet className="size-3.5 text-emerald-500" />
-            <span>CSV</span>
-          </button>
+            <option value="all">Todos los componentes</option>
+            <option value="formacion_general">Formación General</option>
+            <option value="formacion_cientifica_tecnologica">
+              Formación Científica y Tecnológica
+            </option>
+            <option value="practica_vocacional_profesional">
+              Práctica Vocacional y Profesional
+            </option>
+          </select>
 
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            disabled={!data || exportingPdf}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:opacity-50"
+          <select
+            aria-label="Filtrar por año de estudio"
+            value={gradeYearFilter}
+            disabled={loadingFilter || isPasantiasRole}
+            onChange={(e) =>
+              handleFilterChange(
+                selectedSchoolYearId,
+                selectedMomento,
+                componentFilter,
+                e.target.value
+              )
+            }
+            className="siga-subsurface h-9 rounded-xl border px-3 text-xs font-medium text-foreground outline-none focus:border-primary disabled:opacity-60"
           >
-            {exportingPdf ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Download className="size-3.5" />
-            )}
-            <span>PDF CDCE</span>
-          </button>
+            <option value="all">Todos los años (1.º–6.º)</option>
+            {[1, 2, 3, 4, 5, 6].map((yr) => (
+              <option key={yr} value={String(yr)}>
+                {yr}.º Año
+              </option>
+            ))}
+          </select>
+
+          {!isOrientationOnly && (
+            <>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={!data || filteredCdce.length === 0}
+                className="siga-subsurface inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium text-foreground transition hover:bg-muted/50 disabled:opacity-50"
+              >
+                <FileSpreadsheet className="size-3.5 text-emerald-500" />
+                <span>CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                disabled={!data || exportingPdf}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-xs transition hover:bg-primary/90 disabled:opacity-50"
+              >
+                {exportingPdf ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Download className="size-3.5" />
+                )}
+                <span>PDF CDCE</span>
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -858,29 +1009,36 @@ export function AnaliticaDashboardView({
       {/* 4. Barra de Pestañas + Buscador en Vivo */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              {
-                key: "sla",
-                label: "Radar SLA",
-                icon: Layers,
-              },
-              {
-                key: "materias",
-                label: `Materias Filtro (${filteredSubjects.length})`,
-                icon: TrendingDown,
-              },
-              {
-                key: "riesgo",
-                label: `Alerta Temprana (${filteredRiskAlerts.length})`,
-                icon: AlertTriangle,
-              },
-              {
-                key: "cdce",
-                label: "Matrices CDCE",
-                icon: FileText,
-              },
-            ] as const
+          {(isOrientationOnly
+            ? ([
+                {
+                  key: "riesgo",
+                  label: `Alerta Temprana (${filteredRiskAlerts.length})`,
+                  icon: AlertTriangle,
+                },
+              ] as const)
+            : ([
+                {
+                  key: "sla",
+                  label: "Radar SLA",
+                  icon: Layers,
+                },
+                {
+                  key: "materias",
+                  label: `Materias Filtro (${filteredSubjects.length})`,
+                  icon: TrendingDown,
+                },
+                {
+                  key: "riesgo",
+                  label: `Alerta Temprana (${filteredRiskAlerts.length})`,
+                  icon: AlertTriangle,
+                },
+                {
+                  key: "cdce",
+                  label: "Matrices CDCE",
+                  icon: FileText,
+                },
+              ] as const)
           ).map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
@@ -1349,6 +1507,17 @@ export function AnaliticaDashboardView({
                       </span>
                     )}
                   </div>
+
+                  <div className="flex justify-end border-t border-border/40 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openReferModal(st)}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground shadow-xs hover:bg-primary/90"
+                    >
+                      <HeartHandshake className="size-3.5" />
+                      <span>Derivar a Orientación</span>
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1494,6 +1663,65 @@ export function AnaliticaDashboardView({
           )}
         </div>
       )}
+      {/* MODAL DERIVACIÓN A ORIENTACIÓN */}
+      <Dialog
+        open={Boolean(referModalStudent)}
+        onOpenChange={(open) => !open && setReferModalStudent(null)}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Derivar a Orientación y Psicopedagogía</DialogTitle>
+            <DialogDescription>
+              {referModalStudent
+                ? `${referModalStudent.fullName} · ${referModalStudent.gradeYear}.º "${referModalStudent.sectionLetter}" (${referModalStudent.mencionName})`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmitReferral} className="space-y-3">
+            <div>
+              <label
+                htmlFor="refer-reason-textarea"
+                className="mb-1.5 block text-xs font-medium text-foreground"
+              >
+                Motivo e indicadores observados
+              </label>
+              <textarea
+                id="refer-reason-textarea"
+                required
+                minLength={8}
+                maxLength={600}
+                rows={4}
+                value={referReason}
+                onChange={(e) => setReferReason(e.target.value)}
+                className="w-full rounded-xl border border-border bg-muted/50 p-3 text-xs text-foreground outline-none focus:border-primary"
+              />
+            </div>
+
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setReferModalStudent(null)}
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-border px-4 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={referringBusy}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-50"
+              >
+                {referringBusy ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <HeartHandshake className="size-3.5" />
+                )}
+                <span>Enviar derivación</span>
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

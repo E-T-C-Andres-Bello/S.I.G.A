@@ -1,6 +1,9 @@
 import { unstable_cache } from "next/cache";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
-import { assertAuthorizedRole } from "@/lib/auth/rbac";
+import {
+  assertAuthorizedRole,
+  PEDAGOGICAL_SUPERVISION_ROLES,
+} from "@/lib/auth/rbac";
 import { getCachedAcademicCatalog } from "@/lib/db/catalog-cache";
 import {
   isNeonDatabaseConfigured,
@@ -16,6 +19,7 @@ import type {
   MencionLabScenarioItem,
   MencionSectionOverview,
   MencionTeacherAbsenceItem,
+  SupervisionMode,
 } from "./coordinacion-schemas";
 
 /**
@@ -35,7 +39,7 @@ export async function resolveAuthorizedMencionScope(
 > {
   const authCheck = assertAuthorizedRole(
     profile,
-    ["coordinador_mencion", "direccion", "control_estudios"],
+    PEDAGOGICAL_SUPERVISION_ROLES,
     { requireVerifiedWorkspace: true }
   );
 
@@ -52,7 +56,10 @@ export async function resolveAuthorizedMencionScope(
 
   const isFullScope =
     profile.primaryRole === "direccion" ||
-    profile.primaryRole === "control_estudios";
+    profile.primaryRole === "subdirector_academico" ||
+    profile.primaryRole === "subdirector_tecnico" ||
+    profile.primaryRole === "coordinador_formacion_cientifica" ||
+    profile.primaryRole === "coordinador_formacion_general";
 
   try {
     const catalog = await getCachedAcademicCatalog();
@@ -127,6 +134,7 @@ interface ConsolidatedCoordinationPayload {
   active_momento_name: string | null;
   sections_json: Array<{
     id: string;
+    mencion_name?: string | null;
     grade_year: number;
     section_letter: string;
     capacity: number;
@@ -135,6 +143,7 @@ interface ConsolidatedCoordinationPayload {
   assignments_json: Array<{
     id: string;
     section_id: string;
+    mencion_name?: string | null;
     curriculum_subject_id: string;
     teacher_user_id: string;
     teacher_first_name: string | null;
@@ -178,7 +187,8 @@ interface ConsolidatedCoordinationPayload {
 
 export async function getMencionCoordinationData(
   profile: DashboardUserProfile,
-  requestedMencionId?: string | null
+  requestedMencionId?: string | null,
+  requestedMode?: SupervisionMode | null
 ): Promise<
   | { ok: true; data: MencionCoordinationData }
   | { ok: false; message: string }
@@ -191,6 +201,23 @@ export async function getMencionCoordinationData(
     return scope;
   }
 
+  // Anti-IDOR: el coordinador de mención siempre permanece anclado a su mención técnica,
+  // y los coordinadores por componente curricular quedan anclados a su área.
+  const effectiveMode: SupervisionMode = scope.isScopedToSingleMencion
+    ? "mencion"
+    : profile.primaryRole === "coordinador_formacion_general"
+      ? "formacion_general"
+      : profile.primaryRole === "coordinador_formacion_cientifica"
+        ? "formacion_cientifica_tecnologica"
+        : profile.primaryRole === "subdirector_tecnico"
+          ? requestedMode === "formacion_cientifica_tecnologica"
+            ? "formacion_cientifica_tecnologica"
+            : "mencion"
+          : requestedMode === "formacion_general" ||
+              requestedMode === "formacion_cientifica_tecnologica"
+            ? requestedMode
+            : "mencion";
+
   if (!isNeonDatabaseConfigured()) {
     return {
       ok: false,
@@ -199,10 +226,11 @@ export async function getMencionCoordinationData(
   }
 
   const selectedMencion = scope.selectedMencion;
-  if (!selectedMencion) {
+  if (effectiveMode === "mencion" && !selectedMencion) {
     return {
       ok: true,
       data: {
+        supervisionMode: effectiveMode,
         activeSchoolYearName: null,
         activeMomentoName: null,
         isScopedToSingleMencion: scope.isScopedToSingleMencion,
@@ -226,8 +254,16 @@ export async function getMencionCoordinationData(
   }
 
   const fetchCachedCoordination = unstable_cache(
-    async (authUserId: string, email: string | null, mencionId: string) =>
+    async (
+      authUserId: string,
+      email: string | null,
+      mencionId: string | null,
+      mode: SupervisionMode
+    ) =>
       withUserDb({ authUserId, email }, async (client) => {
+        const componentFilter =
+          mode === "mencion" ? null : mode;
+
         const payload = await querySingleRow<ConsolidatedCoordinationPayload>(
           client,
           `WITH active_sy AS (
@@ -244,11 +280,23 @@ export async function getMencionCoordinationData(
             LIMIT 1
          ),
          mencion_sections AS (
-           SELECT s.id, s.grade_year, s.section_letter, s.capacity
+           SELECT s.id, m.name AS mencion_name, s.grade_year, s.section_letter, s.capacity
              FROM public.sections s
              JOIN active_sy sy ON sy.id = s.school_year_id
-            WHERE s.mencion_id = $1::uuid
-              AND s.deleted_at IS NULL
+             JOIN public.menciones m ON m.id = s.mencion_id
+            WHERE s.deleted_at IS NULL
+              AND (
+                ($2::text IS NULL AND s.mencion_id = $1::uuid)
+                OR ($2::text IS NOT NULL AND EXISTS (
+                  SELECT 1
+                    FROM public.teacher_assignments ta_chk
+                    JOIN public.curriculum_subjects cs_chk ON cs_chk.id = ta_chk.curriculum_subject_id
+                   WHERE ta_chk.section_id = s.id
+                     AND ta_chk.school_year_id = sy.id
+                     AND ta_chk.is_active = true
+                     AND cs_chk.curriculum_component = $2::text
+                ))
+              )
          ),
          sec_enroll_counts AS (
            SELECT e.section_id, COUNT(*)::int AS enrolled_count
@@ -262,6 +310,7 @@ export async function getMencionCoordinationData(
          mencion_assignments AS (
            SELECT ta.id,
                   ta.section_id,
+                  ms.mencion_name,
                   ta.curriculum_subject_id,
                   ta.teacher_user_id,
                   u.first_name AS teacher_first_name,
@@ -274,6 +323,7 @@ export async function getMencionCoordinationData(
              LEFT JOIN public.curriculum_subjects cs ON cs.id = ta.curriculum_subject_id
              LEFT JOIN public.subjects subj ON subj.id = cs.subject_id
             WHERE ta.is_active = true
+              AND ($2::text IS NULL OR cs.curriculum_component = $2::text)
          ),
          graded_counts AS (
            SELECT e.section_id,
@@ -296,6 +346,7 @@ export async function getMencionCoordinationData(
                SELECT json_agg(sec_row ORDER BY sec_row.grade_year ASC, sec_row.section_letter ASC)
                  FROM (
                    SELECT ms.id,
+                          ms.mencion_name,
                           ms.grade_year,
                           ms.section_letter,
                           ms.capacity,
@@ -312,6 +363,7 @@ export async function getMencionCoordinationData(
                  FROM (
                    SELECT ma.id,
                           ma.section_id,
+                          ma.mencion_name,
                           ma.curriculum_subject_id,
                           ma.teacher_user_id,
                           ma.teacher_first_name,
@@ -337,7 +389,7 @@ export async function getMencionCoordinationData(
                  FROM (
                    SELECT id, mencion_id, grade_year, tool_type, title, instructions, is_base_catalog, created_at
                      FROM public.mention_lab_scenarios
-                    WHERE mencion_id = $1::uuid
+                    WHERE $2::text IS NULL AND mencion_id = $1::uuid
                     ORDER BY grade_year ASC, created_at DESC
                     LIMIT 100
                  ) sc_row
@@ -391,7 +443,7 @@ export async function getMencionCoordinationData(
              ),
              '[]'::json
            ) AS diary_json`,
-        [mencionId]
+        [mencionId, componentFilter]
       );
 
       const rawSections = payload?.sections_json ?? [];
@@ -399,6 +451,7 @@ export async function getMencionCoordinationData(
 
       const sections: MencionSectionOverview[] = rawSections.map((s) => ({
         sectionId: s.id,
+        mencionName: s.mencion_name ?? undefined,
         gradeYear: s.grade_year,
         sectionLetter: s.section_letter,
         capacity: s.capacity,
@@ -417,6 +470,7 @@ export async function getMencionCoordinationData(
         const sec = sectionMap.get(ta.section_id);
         const item: MencionAssignmentOverview = {
           assignmentId: ta.id,
+          mencionName: ta.mencion_name ?? sec?.mencion_name ?? undefined,
           teacherName:
             ta.teacher_first_name && ta.teacher_last_name
               ? `${ta.teacher_first_name} ${ta.teacher_last_name}`
@@ -484,6 +538,7 @@ export async function getMencionCoordinationData(
       return {
         ok: true as const,
         data: {
+          supervisionMode: mode,
           activeSchoolYearName: payload?.active_school_year_name ?? null,
           activeMomentoName: payload?.active_momento_name ?? null,
           isScopedToSingleMencion: scope.isScopedToSingleMencion,
@@ -507,13 +562,19 @@ export async function getMencionCoordinationData(
         },
       };
     }),
-    ["siga-mencion-coordinacion-v1", profile.authUserId, selectedMencion.id],
+    [
+      "siga-mencion-coordinacion-v2",
+      profile.authUserId,
+      selectedMencion?.id ?? "none",
+      effectiveMode,
+    ],
     { revalidate: 45, tags: ["mencion-coordinacion"] }
   );
 
   return fetchCachedCoordination(
     profile.authUserId,
     profile.authEmail,
-    selectedMencion.id
+    selectedMencion?.id ?? null,
+    effectiveMode
   );
 }

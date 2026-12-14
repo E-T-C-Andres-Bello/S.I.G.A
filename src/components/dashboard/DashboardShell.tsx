@@ -7,6 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
+  ArrowLeftRight,
+  Check,
   Loader2,
   LogOut,
   Moon,
@@ -17,6 +19,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "cn";
 import { NotificationsBellPopover } from "@/components/shared/NotificationsBellPopover";
 import { NotificationsProvider } from "@/components/shared/NotificationsProvider";
@@ -24,6 +27,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { signOutClientSession } from "@/lib/auth/client";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
+import type { InstitutionalRoleCode } from "@/lib/auth/verification";
 import { formatVenezuelanCedulaDisplay } from "@/lib/validators/auth";
 import {
   ACCENT_PRESETS,
@@ -48,6 +52,7 @@ export type ShellUserProfile = Pick<
   | "institutionalEmail"
   | "avatarWebpUrl"
   | "primaryRole"
+  | "activeRoles"
   | "accessTier"
   | "unreadNotificationsCount"
   | "currentGradeYear"
@@ -71,6 +76,9 @@ function DashboardShellFrame({
 
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [switchingRoleCode, setSwitchingRoleCode] =
+    React.useState<InstitutionalRoleCode | null>(null);
+  const switchLockRef = React.useRef(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [searchOpen, setSearchOpen] = React.useState(false);
   const searchWrapRef = React.useRef<HTMLFormElement | null>(null);
@@ -115,6 +123,45 @@ function DashboardShellFrame({
       router.refresh();
     }
   }, [router, signingOut]);
+
+  const handleSwitchActiveRole = React.useCallback(
+    async (roleCode: InstitutionalRoleCode) => {
+      if (roleCode === profile.primaryRole || switchLockRef.current) {
+        setProfileMenuOpen(false);
+        return;
+      }
+      switchLockRef.current = true;
+      setSwitchingRoleCode(roleCode);
+      try {
+        const res = await fetch("/api/auth/active-role", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roleCode }),
+        });
+        const body = (await res.json()) as {
+          ok?: boolean;
+          redirectTo?: string;
+          error?: string;
+        };
+        if (!res.ok || !body.ok) {
+          toast.error(body.error ?? "No se pudo alternar la vista de rol.");
+          return;
+        }
+        setProfileMenuOpen(false);
+        toast.success(
+          `Vista activa cambiada a ${ROLE_LABELS[roleCode] ?? roleCode}.`
+        );
+        router.push(body.redirectTo ?? ROLE_HOME_PATH[roleCode] ?? "/");
+        router.refresh();
+      } catch {
+        toast.error("Error de conexión al cambiar de vista.");
+      } finally {
+        setSwitchingRoleCode(null);
+        switchLockRef.current = false;
+      }
+    },
+    [profile.primaryRole, router]
+  );
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -399,6 +446,50 @@ function DashboardShellFrame({
                       ) : null}
                     </div>
 
+                    {profile.activeRoles.length > 1 ? (
+                      <div className="mt-3.5 border-t border-border pt-3">
+                        <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+                          <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+                          <span>Alternar vista / Rol activo</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          {profile.activeRoles.map((roleItem) => {
+                            const isCurrent =
+                              roleItem.code === profile.primaryRole;
+                            const isLoading = switchingRoleCode === roleItem.code;
+                            return (
+                              <button
+                                key={roleItem.code}
+                                type="button"
+                                disabled={Boolean(switchingRoleCode)}
+                                onClick={() =>
+                                  handleSwitchActiveRole(roleItem.code)
+                                }
+                                className={cn(
+                                  "siga-focus flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[12px] font-medium transition-colors",
+                                  isCurrent
+                                    ? "bg-[var(--fy-soft)] text-[var(--fy-text)]"
+                                    : "bg-muted/70 text-foreground hover:bg-muted"
+                                )}
+                              >
+                                <span className="truncate">
+                                  {ROLE_LABELS[roleItem.code] ?? roleItem.name}
+                                  {roleItem.mencionName
+                                    ? ` · ${roleItem.mencionName}`
+                                    : ""}
+                                </span>
+                                {isLoading ? (
+                                  <Loader2 className="size-3.5 shrink-0 animate-spin" />
+                                ) : isCurrent ? (
+                                  <Check className="size-3.5 shrink-0" />
+                                ) : null}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+
                     <div className="mt-3.5 border-t border-border pt-3">
                       <div className="mb-2 flex items-center justify-between text-[12px]">
                         <span className="font-medium text-muted-foreground">
@@ -552,7 +643,10 @@ export function DashboardShell({
               internalUserId={profile.internalUserId}
               initialUnreadCount={profile.unreadNotificationsCount}
             >
-              <main id="main" className="min-h-screen w-full outline-none">
+              <main
+                id="main"
+                className="siga-app-shell min-h-screen w-full outline-none"
+              >
                 {children}
               </main>
               {devToolbar}

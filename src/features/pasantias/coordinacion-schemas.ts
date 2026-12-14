@@ -47,6 +47,21 @@ export const createCompanySchema = z.object({
   availableSlots: z.number().int().min(0).max(50),
 });
 
+export const updateCompanySchema = createCompanySchema.extend({
+  companyId: z.string().uuid("Empresa inválida."),
+});
+
+export const emitBatchInternshipDocsSchema = z.object({
+  placementIds: z
+    .array(z.string().uuid("Ubicación inválida."))
+    .min(1, "Selecciona al menos un pasante.")
+    .max(60, "Máximo 60 pasantes por lote."),
+  documentType: z.enum([
+    "carta_postulacion_pasantia",
+    "carta_aceptacion_pasantia",
+  ]),
+});
+
 export const toggleCompanySchema = z.object({
   companyId: z.string().uuid(),
   isActive: z.boolean(),
@@ -160,6 +175,41 @@ export interface UnplacedStudentItem {
   mencionCode: string;
   mencionName: string;
   sectionLabel: string;
+  academicAverage: number | null;
+}
+
+export interface PlacementWeeklyLogItem {
+  id: string;
+  weekNumber: number;
+  hoursLogged: number;
+  activitiesSummary: string;
+  tutorApproved: boolean;
+  tutorComment: string | null;
+  createdAt: string;
+}
+
+export interface PlacementReportItem {
+  id: string;
+  versionNumber: number;
+  academicStatus: string;
+  createdAt: string;
+}
+
+export interface PlacementEvaluationItem {
+  id: string;
+  evaluatorType: "company_tutor" | "academic_tutor";
+  finalScore: number;
+  observations: string | null;
+  submittedAt: string;
+}
+
+export interface PlacementDeepDetail {
+  placementId: string;
+  totalApprovedHours: number;
+  totalLoggedHours: number;
+  weeklyLogs: PlacementWeeklyLogItem[];
+  reports: PlacementReportItem[];
+  evaluations: PlacementEvaluationItem[];
 }
 
 export interface TutorOptionItem {

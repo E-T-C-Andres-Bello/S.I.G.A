@@ -43,7 +43,14 @@ export async function queryInstitutionalAnalytics(
     };
   }
 
-  const { schoolYearId = null, momentoNumber = null } = parsed.data;
+  const {
+    schoolYearId = null,
+    momentoNumber = null,
+    mencionId = null,
+    curriculumComponent = null,
+    gradeYear = null,
+    riskOnly = false,
+  } = parsed.data;
 
   try {
     const fetchCachedOverview = unstable_cache(
@@ -51,7 +58,11 @@ export async function queryInstitutionalAnalytics(
         authUserId: string,
         email: string | null,
         yrId: string | null,
-        momNum: 1 | 2 | 3 | null
+        momNum: 1 | 2 | 3 | null,
+        menId: string | null,
+        comp: string | null,
+        gradeYr: number | null,
+        onlyRisk: boolean
       ) =>
         withUserDb({ authUserId, email }, (client) =>
           callNeonRpcScalar<AnalyticsBiOverview>(
@@ -60,14 +71,22 @@ export async function queryInstitutionalAnalytics(
             {
               p_school_year_id: yrId,
               p_momento_number: momNum,
+              p_mencion_id: menId,
+              p_curriculum_component: comp,
+              p_grade_year: gradeYr,
+              p_risk_only: onlyRisk,
             }
           )
         ),
       [
-        "siga-analytics-bi-v1",
+        "siga-analytics-bi-v2",
         authSession.authUserId,
         schoolYearId ?? "current",
         String(momentoNumber ?? "current"),
+        mencionId ?? "all",
+        curriculumComponent ?? "all",
+        String(gradeYear ?? "all"),
+        String(riskOnly),
       ],
       { revalidate: 60, tags: ["analytics-bi"] }
     );
@@ -76,7 +95,11 @@ export async function queryInstitutionalAnalytics(
       authSession.authUserId,
       authSession.email ?? null,
       schoolYearId,
-      momentoNumber
+      momentoNumber,
+      mencionId,
+      curriculumComponent,
+      gradeYear,
+      riskOnly
     );
 
     if (!data || typeof data !== "object") {

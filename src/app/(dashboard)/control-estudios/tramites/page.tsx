@@ -4,7 +4,10 @@ import { ControlEstudiosTramitesView } from "@/components/control-estudios/Contr
 import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
 import { getControlEstudiosTramitesData } from "@/features/control-estudios/tramites-admin-data";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
-import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
+import {
+  canRoleAccessDashboardPath,
+  getControlEstudiosPermissions,
+} from "@/lib/auth/rbac";
 
 export const metadata: Metadata = {
   title: 'Trámites y Constancias · Control de Estudios · S.I.G.A.',
@@ -43,11 +46,14 @@ export default async function ControlEstudiosTramitesPage({
         ? "aranceles"
         : "cola";
 
+  const perms = getControlEstudiosPermissions(profile.primaryRole);
+
   return (
     <ControlEstudiosTramitesView
       initialData={initialData}
       initialTab={initialTab}
       initialRequestId={params.solicitud ?? null}
+      readOnly={!perms.canManageTramites}
     />
   );
 }

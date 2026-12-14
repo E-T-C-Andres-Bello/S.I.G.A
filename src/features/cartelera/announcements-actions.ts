@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
-import { assertAuthorizedRole } from "@/lib/auth/rbac";
+import { ALL_ADMIN_ROLES, assertAuthorizedRole } from "@/lib/auth/rbac";
 import { callNeonRpcScalar, withUserDb } from "@/lib/db/neon";
 import { resolveNeonFunctionUrl } from "@/lib/db/neon-functions";
 import { devWarn } from "@/lib/dev-logger";
@@ -14,12 +14,7 @@ import {
   type UpsertAnnouncementInput,
 } from "@/lib/validators/bulletin";
 
-const BULLETIN_EDITORIAL_ROLES = [
-  "direccion",
-  "control_estudios",
-  "coordinador_mencion",
-  "coordinador_pasantias",
-] as const;
+const BULLETIN_EDITORIAL_ROLES = ALL_ADMIN_ROLES;
 
 /**
  * Despacha en segundo plano (best-effort) el workflow de notificación por correo

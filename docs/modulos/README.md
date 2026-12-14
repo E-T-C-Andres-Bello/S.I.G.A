@@ -20,7 +20,9 @@ S.I.G.A. se organiza estrictamente en **tres bloques de usuarios** y un **modelo
 ### Exclusiones Explícitas de Alcance
 Para mantener la arquitectura enfocada y libre de complejidad innecesaria, quedan **fuera del alcance** de S.I.G.A.:
 - **Portal de Representantes** (los datos de contacto de emergencia/representante legal se resguardan únicamente dentro de la ficha administrativa del estudiante en Control de Estudios, sin cuentas ni portal propio).
-- **Módulo de Biblioteca Escolar** (excluido del alcance operativo actual de S.I.G.A.).
+- **Módulo de Biblioteca Escolar (`1.6`):** excluido del alcance operativo actual de S.I.G.A.
+- **Módulo 1.11 · Justificativos Digitales de Inasistencia (Sección Estudiante):** descartado; no se implementará la carga digital de reposos ni flujos estudiantiles de justificativos en línea.
+- **Módulo 1.12 · Orientación y Bienestar Estudiantil — Citas Confidenciales (Sección Estudiante):** descartado; no se implementará portal de citas ni guías vocacionales en la vista del estudiante (se mantiene únicamente el expediente interno confidencial del Módulo `3.4`). Ver historial completo en [docs/BITACORA.md](../BITACORA.md).
 - **Módulo PAE / Comedor escolar**.
 - **Módulo de Mantenimiento físico del plantel / Obrero / Portería** (la bitácora técnica de Telemática refiere exclusivamente a prácticas académicas de soporte TI en laboratorio).
 - **Gestión de Licencias o Patrocinios Tecnológicos**.

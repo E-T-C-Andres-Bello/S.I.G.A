@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { updateTeacherAbsenceSchema } from "@/features/menciones/coordinacion-schemas";
@@ -52,7 +53,7 @@ export async function PATCH(
   }
 
   try {
-    const updatedCount = await withUserDb(
+    const updatedRow = await withUserDb(
       { authUserId: profile.authUserId, email: profile.authEmail },
       async (client) => {
         const scopedMencionId =
@@ -60,7 +61,11 @@ export async function PATCH(
 
         const res =
           parsed.data.observation !== undefined
-            ? await client.query(
+            ? await client.query<{
+                teacher_user_id: string;
+                absence_date: string;
+                observation: string | null;
+              }>(
                 `UPDATE public.teacher_absences ta_abs
                     SET status = $1,
                         reviewed_by = $2::uuid,
@@ -77,7 +82,8 @@ export async function PATCH(
                            AND s.deleted_at IS NULL
                            AND s.mencion_id = $5::uuid
                       )
-                    )`,
+                    )
+                  RETURNING ta_abs.teacher_user_id, ta_abs.absence_date::text AS absence_date, ta_abs.observation`,
                 [
                   parsed.data.status,
                   profile.internalUserId,
@@ -86,7 +92,11 @@ export async function PATCH(
                   scopedMencionId,
                 ]
               )
-            : await client.query(
+            : await client.query<{
+                teacher_user_id: string;
+                absence_date: string;
+                observation: string | null;
+              }>(
                 `UPDATE public.teacher_absences ta_abs
                     SET status = $1,
                         reviewed_by = $2::uuid
@@ -102,19 +112,86 @@ export async function PATCH(
                            AND s.deleted_at IS NULL
                            AND s.mencion_id = $4::uuid
                       )
-                    )`,
+                    )
+                  RETURNING ta_abs.teacher_user_id, ta_abs.absence_date::text AS absence_date, ta_abs.observation`,
                 [parsed.data.status, profile.internalUserId, id, scopedMencionId]
               );
-        return res.rowCount ?? 0;
+
+        const row = res.rows[0];
+        if (!row) {
+          return null;
+        }
+
+        if (
+          parsed.data.status === "acknowledged" ||
+          parsed.data.status === "reorganized"
+        ) {
+          const isReorg = parsed.data.status === "reorganized";
+          const teacherTitle = isReorg
+            ? "Suplencia o reorganización docente confirmada"
+            : "Aviso de inasistencia acusado por Coordinación";
+          const teacherBody = isReorg
+            ? `Tu aviso de inasistencia del ${row.absence_date} fue marcado como reorganizado para garantizar cobertura académica.${row.observation ? ` Nota: ${row.observation}` : ""}`
+            : `La coordinación académica acusó recibo de tu aviso de inasistencia del ${row.absence_date}.`;
+
+          await client.query(
+            `INSERT INTO public.notifications (
+               recipient_user_id, category, title, body, action_url
+             ) VALUES ($1::uuid, 'teacher_absence', $2, $3, '/docente/asistencia')`,
+            [row.teacher_user_id, teacherTitle, teacherBody]
+          );
+
+          await client.query(
+            `INSERT INTO public.notifications (
+               recipient_user_id, category, title, body, action_url
+             )
+             SELECT DISTINCT e.student_user_id,
+                    'teacher_absence',
+                    $2,
+                    $3,
+                    '/estudiante'
+               FROM public.teacher_assignments ta
+               JOIN public.sections s ON s.id = ta.section_id
+               JOIN public.school_years sy ON sy.id = ta.school_year_id
+               JOIN public.enrollments e
+                 ON e.section_id = s.id
+                AND e.school_year_id = sy.id
+              WHERE ta.teacher_user_id = $1::uuid
+                AND ta.is_active = true
+                AND sy.is_current = true
+                AND s.deleted_at IS NULL
+                AND e.enrollment_status = 'active'
+                AND e.deleted_at IS NULL
+                AND ($4::uuid IS NULL OR s.mencion_id = $4::uuid)`,
+            [
+              row.teacher_user_id,
+              isReorg
+                ? "Reorganización académica en tu sección"
+                : "Aviso sobre jornada académica de tu sección",
+              isReorg
+                ? `Coordinación reorganizó las actividades del ${row.absence_date} para asegurar la continuidad de tus clases.`
+                : `Coordinación tomó conocimiento de una contingencia docente para la fecha ${row.absence_date}. Consulta orientaciones en tu panel.`,
+              scopedMencionId,
+            ]
+          );
+        }
+
+        return row;
       }
     );
 
-    if (updatedCount === 0) {
+    if (!updatedRow) {
       return NextResponse.json(
         { error: "Inasistencia no encontrada o fuera de tu mención asignada." },
         { status: 403 }
       );
     }
+
+    revalidatePath("/analitica/mencion");
+    revalidatePath("/docente");
+    revalidatePath("/docente/asistencia");
+    revalidatePath("/estudiante");
+    revalidatePath("/notificaciones");
 
     return NextResponse.json({ ok: true });
   } catch {

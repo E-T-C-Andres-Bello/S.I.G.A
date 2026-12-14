@@ -118,6 +118,7 @@ export interface ControlEstudiosTramitesViewProps {
   initialData: ControlEstudiosTramitesData;
   initialTab?: "cola" | "documentos" | "aranceles";
   initialRequestId?: string | null;
+  readOnly?: boolean;
 }
 
 const ENROLLMENT_STATUS_LABELS: Record<string, string> = {
@@ -180,6 +181,7 @@ export function ControlEstudiosTramitesView({
   initialData,
   initialTab = "cola",
   initialRequestId = null,
+  readOnly = false,
 }: ControlEstudiosTramitesViewProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<
@@ -758,20 +760,28 @@ export function ControlEstudiosTramitesView({
             )}
             Actualizar
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setDirectIssueError(null);
-              setIssueOpen(true);
-            }}
-            className="rounded-xl"
-          >
-            <FilePlus2 data-icon="inline-start" />
-            Emitir documento de oficio
-          </Button>
+          {!readOnly && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setDirectIssueError(null);
+                setIssueOpen(true);
+              }}
+              className="rounded-xl"
+            >
+              <FilePlus2 data-icon="inline-start" />
+              Emitir documento de oficio
+            </Button>
+          )}
         </div>
       </header>
+
+      {readOnly && (
+        <div className="siga-subsurface rounded-2xl border px-4 py-2.5 text-xs text-muted-foreground">
+          Vista de supervisión en solo lectura. Puedes consultar solicitudes, documentos emitidos y aranceles vigentes sin aprobar, emitir ni revocar trámites.
+        </div>
+      )}
 
       {/* Franja KPI SLA */}
       <section
@@ -1190,12 +1200,14 @@ export function ControlEstudiosTramitesView({
                             onClick={() => setSelectedRequest(req)}
                             className="rounded-xl"
                           >
-                            {req.status === "pending" ||
-                            req.status === "in_review"
-                              ? "Atender trámite"
-                              : req.status === "approved"
-                                ? "Gestionar entrega"
-                                : "Ver detalle"}
+                            {readOnly
+                              ? "Ver detalle"
+                              : req.status === "pending" ||
+                                  req.status === "in_review"
+                                ? "Atender trámite"
+                                : req.status === "approved"
+                                  ? "Gestionar entrega"
+                                  : "Ver detalle"}
                           </Button>
                         </div>
                       </div>
@@ -1390,7 +1402,7 @@ export function ControlEstudiosTramitesView({
                             PDF
                           </Button>
 
-                          {doc.status === "valid" ? (
+                          {!readOnly && doc.status === "valid" ? (
                             <Button
                               type="button"
                               size="sm"
@@ -1723,23 +1735,25 @@ export function ControlEstudiosTramitesView({
                     <FieldError>{feeConfigError}</FieldError>
                   ) : null}
 
-                  <Button
-                    type="submit"
-                    disabled={savingFeeConfig}
-                    className="w-full rounded-xl"
-                  >
-                    {savingFeeConfig ? (
-                      <>
-                        <Spinner data-icon="inline-start" />
-                        Guardando configuración...
-                      </>
-                    ) : (
-                      <>
-                        <Save data-icon="inline-start" />
-                        Guardar aranceles y datos de pago
-                      </>
-                    )}
-                  </Button>
+                  {!readOnly && (
+                    <Button
+                      type="submit"
+                      disabled={savingFeeConfig}
+                      className="w-full rounded-xl"
+                    >
+                      {savingFeeConfig ? (
+                        <>
+                          <Spinner data-icon="inline-start" />
+                          Guardando configuración...
+                        </>
+                      ) : (
+                        <>
+                          <Save data-icon="inline-start" />
+                          Guardar aranceles y datos de pago
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </FieldGroup>
               </CardContent>
             </Card>
@@ -2145,98 +2159,100 @@ export function ControlEstudiosTramitesView({
                 ) : null}
               </div>
 
-              <DialogFooter className="flex flex-wrap gap-2 sm:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  {canTransitionStudentRequestStatus(
-                    selectedRequest.status,
-                    "rejected"
-                  ) ? (
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      disabled={Boolean(managingAction)}
-                      onClick={() => void handleManageRequest("rejected")}
-                      className="rounded-xl"
-                    >
-                      {managingAction === "rejected" ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <XCircle data-icon="inline-start" />
-                      )}
-                      Rechazar
-                    </Button>
-                  ) : null}
-                </div>
+              {!readOnly && (
+                <DialogFooter className="flex flex-wrap gap-2 sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canTransitionStudentRequestStatus(
+                      selectedRequest.status,
+                      "rejected"
+                    ) ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        disabled={Boolean(managingAction)}
+                        onClick={() => void handleManageRequest("rejected")}
+                        className="rounded-xl"
+                      >
+                        {managingAction === "rejected" ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : (
+                          <XCircle data-icon="inline-start" />
+                        )}
+                        Rechazar
+                      </Button>
+                    ) : null}
+                  </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {canTransitionStudentRequestStatus(
-                    selectedRequest.status,
-                    "in_review"
-                  ) ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={Boolean(managingAction)}
-                      onClick={() => void handleManageRequest("in_review")}
-                      className="rounded-xl"
-                    >
-                      {managingAction === "in_review" ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <Clock data-icon="inline-start" />
-                      )}
-                      Pasar a revisión
-                    </Button>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canTransitionStudentRequestStatus(
+                      selectedRequest.status,
+                      "in_review"
+                    ) ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={Boolean(managingAction)}
+                        onClick={() => void handleManageRequest("in_review")}
+                        className="rounded-xl"
+                      >
+                        {managingAction === "in_review" ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : (
+                          <Clock data-icon="inline-start" />
+                        )}
+                        Pasar a revisión
+                      </Button>
+                    ) : null}
 
-                  {canTransitionStudentRequestStatus(
-                    selectedRequest.status,
-                    "approved"
-                  ) ? (
-                    <Button
-                      type="button"
-                      disabled={
-                        Boolean(managingAction) || approveBlockedByPayment
-                      }
-                      onClick={() => void handleManageRequest("approved")}
-                      className="rounded-xl"
-                    >
-                      {managingAction === "approved" ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : autoDocTypeForSelected ? (
-                        <FileCheck2 data-icon="inline-start" />
-                      ) : selectedRequest.requestType ===
-                        "activacion_workspace" ? (
-                        <Mail data-icon="inline-start" />
-                      ) : (
-                        <CheckCircle2 data-icon="inline-start" />
-                      )}
-                      {autoDocTypeForSelected
-                        ? "Aprobar y emitir PDF QR"
-                        : "Aprobar solicitud"}
-                    </Button>
-                  ) : null}
+                    {canTransitionStudentRequestStatus(
+                      selectedRequest.status,
+                      "approved"
+                    ) ? (
+                      <Button
+                        type="button"
+                        disabled={
+                          Boolean(managingAction) || approveBlockedByPayment
+                        }
+                        onClick={() => void handleManageRequest("approved")}
+                        className="rounded-xl"
+                      >
+                        {managingAction === "approved" ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : autoDocTypeForSelected ? (
+                          <FileCheck2 data-icon="inline-start" />
+                        ) : selectedRequest.requestType ===
+                          "activacion_workspace" ? (
+                          <Mail data-icon="inline-start" />
+                        ) : (
+                          <CheckCircle2 data-icon="inline-start" />
+                        )}
+                        {autoDocTypeForSelected
+                          ? "Aprobar y emitir PDF QR"
+                          : "Aprobar solicitud"}
+                      </Button>
+                    ) : null}
 
-                  {canTransitionStudentRequestStatus(
-                    selectedRequest.status,
-                    "delivered"
-                  ) ? (
-                    <Button
-                      type="button"
-                      disabled={Boolean(managingAction)}
-                      onClick={() => void handleManageRequest("delivered")}
-                      className="rounded-xl"
-                    >
-                      {managingAction === "delivered" ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <UserCheck data-icon="inline-start" />
-                      )}
-                      Marcar como entregada
-                    </Button>
-                  ) : null}
-                </div>
-              </DialogFooter>
+                    {canTransitionStudentRequestStatus(
+                      selectedRequest.status,
+                      "delivered"
+                    ) ? (
+                      <Button
+                        type="button"
+                        disabled={Boolean(managingAction)}
+                        onClick={() => void handleManageRequest("delivered")}
+                        className="rounded-xl"
+                      >
+                        {managingAction === "delivered" ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : (
+                          <UserCheck data-icon="inline-start" />
+                        )}
+                        Marcar como entregada
+                      </Button>
+                    ) : null}
+                  </div>
+                </DialogFooter>
+              )}
             </>
           ) : null}
         </DialogContent>

@@ -1,6 +1,7 @@
 # 03 · Sección Administración y Coordinaciones — Documentación Completa de Módulos
 
-**Perfiles cubiertos (tabla exclusiva `roles`):** `direccion`, `coordinador_mencion` (acotado por `mencion_id`), `control_estudios`, `orientacion` y `coordinador_pasantias`. Todo personal administrativo y coordinador accede únicamente con cuenta Google Workspace **`@etcandresbello.org`**.  
+**Perfiles cubiertos (tabla exclusiva `roles`):** `direccion`, `coordinador_mencion` (acotado por `mencion_id`), `control_estudios`, `orientacion` y `coordinador_pasantias` *(ampliado al Organigrama Institucional completo con Subdirecciones, Formación General, Formación Científica y Tecnológica, y Cultura en la guía maestra)*. Todo personal administrativo y coordinador accede únicamente con cuenta Google Workspace **`@etcandresbello.org`**.  
+**Especificación extensa de Roles y Matriz de Acceso:** [03B · Catálogo Maestro de Roles Administrativos, Coordinaciones y Matriz de Acceso](./03B-ROLES-Y-MATRIZ-ACCESO.md) *(incluye los 10 roles priorizados, fichas detalladas por cargo, matriz completa de módulos, selector multi-rol y unidades excluidas del organigrama)*.  
 **Modelo de datos referenciado:** [00-MODELO-RELACIONAL-BD.md](./00-MODELO-RELACIONAL-BD.md).
 
 ---

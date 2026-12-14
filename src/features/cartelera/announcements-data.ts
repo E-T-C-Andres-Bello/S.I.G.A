@@ -112,7 +112,7 @@ export async function getSchoolBulletinData(
     { authUserId: profile.authUserId, email: profile.authEmail },
     async (client) => {
       let isDireccion = false;
-      let isControlEstudios = false;
+      let isGlobalEditorRole = false;
       let isCoordPasantias = false;
       let coordMencionId: string | null = null;
       let departmentLabel = 'E.T.C. "Andrés Bello"';
@@ -121,14 +121,23 @@ export async function getSchoolBulletinData(
       try {
         const permRes = await client.query<{
           is_direccion: boolean;
-          is_control_estudios: boolean;
+          is_global_editor: boolean;
           is_coord_pasantias: boolean;
           coord_mencion_id: string | null;
           department_label: string;
         }>(
           `SELECT
              siga_internal.has_any_role(ARRAY['direccion']) AS is_direccion,
-             siga_internal.has_any_role(ARRAY['control_estudios']) AS is_control_estudios,
+             siga_internal.has_any_role(ARRAY[
+               'direccion',
+               'subdirector_academico',
+               'subdirector_tecnico',
+               'control_estudios',
+               'orientacion',
+               'coordinador_formacion_cientifica',
+               'coordinador_formacion_general',
+               'coordinador_cultura'
+             ]) AS is_global_editor,
              siga_internal.has_any_role(ARRAY['coordinador_pasantias']) AS is_coord_pasantias,
              siga_internal.current_coord_mencion_id() AS coord_mencion_id,
              siga_internal.resolve_bulletin_department_label() AS department_label`
@@ -136,7 +145,7 @@ export async function getSchoolBulletinData(
         await client.query("RELEASE SAVEPOINT siga_bulletin_perms");
         const row = permRes.rows[0];
         isDireccion = Boolean(row?.is_direccion);
-        isControlEstudios = Boolean(row?.is_control_estudios);
+        isGlobalEditorRole = Boolean(row?.is_global_editor);
         isCoordPasantias = Boolean(row?.is_coord_pasantias);
         coordMencionId = row?.coord_mencion_id ?? null;
         if (row?.department_label) {
@@ -147,7 +156,7 @@ export async function getSchoolBulletinData(
         await client.query("RELEASE SAVEPOINT siga_bulletin_perms");
       }
 
-      const isGlobalEditor = isDireccion || isControlEstudios;
+      const isGlobalEditor = isGlobalEditorRole;
       const canPublish =
         isGlobalEditor || coordMencionId !== null || isCoordPasantias;
       const restrictedMencionId =

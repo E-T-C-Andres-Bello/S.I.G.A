@@ -38,11 +38,67 @@ export const createSectionSchema = z.object({
   capacity: z.number().int().min(1).max(80),
 });
 
+export const updateSectionSchema = z.object({
+  sectionId: z.string().uuid(),
+  sectionLetter: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{1,3}$/, "La sección debe ser 1 a 3 letras (ej. A)."),
+  capacity: z.number().int().min(1).max(80),
+  deactivate: z.boolean().default(false),
+});
+
 export const assignTeacherSchema = z.object({
   schoolYearId: z.string().uuid(),
   sectionId: z.string().uuid(),
   curriculumSubjectId: z.string().uuid(),
   teacherUserId: z.string().uuid(),
+});
+
+export const manageTeacherAssignmentSchema = z
+  .object({
+    assignmentId: z.string().uuid(),
+    action: z.enum(["reassign", "deactivate"]),
+    newTeacherUserId: z.string().uuid().nullable().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.action === "reassign" && !val.newTeacherUserId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["newTeacherUserId"],
+        message: "Selecciona el nuevo docente titular.",
+      });
+    }
+  });
+
+export const updateEnrollmentAdminSchema = z.object({
+  enrollmentId: z.string().uuid(),
+  newSectionId: z.string().uuid().nullable().optional(),
+  enrollmentStatus: z
+    .enum(["pre_enrolled", "active", "promoted", "withdrawn", "graduated"])
+    .optional(),
+  emergencyContactName: z.string().trim().max(120).optional().nullable(),
+  emergencyContactCedula: z.string().trim().max(20).optional().nullable(),
+  emergencyContactPhone: z.string().trim().max(40).optional().nullable(),
+  emergencyContactRelationship: z.string().trim().max(60).optional().nullable(),
+  reason: z.string().trim().max(300).optional().nullable(),
+});
+
+export const DOSSIER_DOC_TYPE_LIST = [
+  "birth_certificate",
+  "cedula",
+  "grade_certification",
+  "photo",
+  "other",
+  "medical_note",
+] as const;
+
+export const upsertDossierChecklistSchema = z.object({
+  studentUserId: z.string().uuid(),
+  documentType: z.enum(DOSSIER_DOC_TYPE_LIST),
+  verified: z.boolean().default(true),
+  remove: z.boolean().default(false),
 });
 
 export const enrollStudentSchema = z.object({
@@ -171,6 +227,15 @@ export interface CurriculumSubjectOption {
   gradingScale: "NUMERIC_1_20" | "LITERAL_A_E";
 }
 
+export interface StudentDossierItem {
+  id: string;
+  documentType: (typeof DOSSIER_DOC_TYPE_LIST)[number];
+  storagePath: string;
+  hasDigitalFile: boolean;
+  verified: boolean;
+  createdAt: string;
+}
+
 export interface EnrolledStudentItem {
   enrollmentId: string;
   studentUserId: string;
@@ -184,6 +249,11 @@ export interface EnrolledStudentItem {
   mencionName: string;
   enrollmentStatus: string;
   enrollmentType: string;
+  emergencyContactName: string | null;
+  emergencyContactCedula: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelationship: string | null;
+  dossierDocs: StudentDossierItem[];
 }
 
 export interface ControlEstudiosEstructuraData {

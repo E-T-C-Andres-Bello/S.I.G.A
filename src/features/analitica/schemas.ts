@@ -10,9 +10,26 @@ export const analyticsQueryKeySchema = z.enum([
 
 export type AnalyticsQueryKey = z.infer<typeof analyticsQueryKeySchema>;
 
+export const curriculumComponentFilterSchema = z.enum([
+  "formacion_general",
+  "formacion_cientifica_tecnologica",
+  "practica_vocacional_profesional",
+]);
+
+export type CurriculumComponentFilter = z.infer<
+  typeof curriculumComponentFilterSchema
+>;
+
 export const analyticsFilterSchema = z.object({
   schoolYearId: z.string().uuid().nullable().optional(),
-  momentoNumber: z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable().optional(),
+  momentoNumber: z
+    .union([z.literal(1), z.literal(2), z.literal(3)])
+    .nullable()
+    .optional(),
+  mencionId: z.string().uuid().nullable().optional(),
+  curriculumComponent: curriculumComponentFilterSchema.nullable().optional(),
+  gradeYear: z.number().int().min(1).max(6).nullable().optional(),
+  riskOnly: z.boolean().optional(),
 });
 
 export type AnalyticsFilterInput = z.infer<typeof analyticsFilterSchema>;

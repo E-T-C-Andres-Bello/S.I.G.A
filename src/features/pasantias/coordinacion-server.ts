@@ -1,6 +1,6 @@
 import type { PoolClient, QueryResultRow } from "pg";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
-import { assertAuthorizedRole } from "@/lib/auth/rbac";
+import { assertAuthorizedRole, PASANTIAS_READ_ROLES } from "@/lib/auth/rbac";
 import { isNeonDatabaseConfigured, withUserDb } from "@/lib/db/neon";
 import type {
   CompanySector,
@@ -28,12 +28,15 @@ export async function getPasantiasCoordinacionData(
   | { ok: true; data: PasantiasCoordinacionData }
   | { ok: false; message: string }
 > {
-  const auth = assertAuthorizedRole(
-    profile,
-    ["coordinador_pasantias", "direccion", "control_estudios"],
-    { requireVerifiedWorkspace: true }
-  );
+  const auth = assertAuthorizedRole(profile, PASANTIAS_READ_ROLES, {
+    requireVerifiedWorkspace: true,
+  });
   if (!auth.ok) return auth;
+
+  const mencionScope =
+    profile.primaryRole === "coordinador_mencion"
+      ? profile.activeRoleMencionId
+      : null;
 
   if (!isNeonDatabaseConfigured()) {
     return { ok: false, message: "Servicio de datos no disponible." };
@@ -154,8 +157,10 @@ export async function getPasantiasCoordinacionData(
              JOIN public.users su ON su.id = e.student_user_id
              JOIN public.users tu ON tu.id = ip.academic_tutor_user_id
              JOIN public.menciones m ON m.id = e.mencion_id
+            WHERE ($1::uuid IS NULL OR e.mencion_id = $1::uuid)
             ORDER BY ip.created_at DESC
-            LIMIT 120`
+            LIMIT 120`,
+          [mencionScope]
         ),
         activeSy
           ? queryRows<{
@@ -166,26 +171,33 @@ export async function getPasantiasCoordinacionData(
               mencion_code: string;
               mencion_name: string;
               section_label: string;
+              academic_average: number | null;
             }>(
               client,
               `SELECT e.id AS enrollment_id, e.student_user_id,
                       u.first_name || ' ' || u.last_name AS full_name,
                       u.cedula, m.code AS mencion_code, m.name AS mencion_name,
-                      s.grade_year || '.º "' || s.section_letter || '" · ' || m.name AS section_label
+                      s.grade_year || '.º "' || s.section_letter || '" · ' || m.name AS section_label,
+                      ROUND(AVG(mfg.final_numeric), 2)::numeric AS academic_average
                  FROM public.enrollments e
                  JOIN public.users u ON u.id = e.student_user_id
                  JOIN public.sections s ON s.id = e.section_id
                  JOIN public.menciones m ON m.id = e.mencion_id
+                 LEFT JOIN public.moment_final_grades mfg
+                   ON mfg.enrollment_id = e.id
+                  AND mfg.final_numeric IS NOT NULL
                 WHERE e.school_year_id = $1::uuid
                   AND e.grade_year = 6
                   AND e.enrollment_status = 'active'
                   AND e.deleted_at IS NULL
+                  AND ($2::uuid IS NULL OR e.mencion_id = $2::uuid)
                   AND NOT EXISTS (
                     SELECT 1 FROM public.internship_placements ip
                      WHERE ip.enrollment_id = e.id
                   )
+                GROUP BY e.id, e.student_user_id, u.first_name, u.last_name, u.cedula, m.code, m.name, s.grade_year, s.section_letter
                 ORDER BY u.last_name ASC, u.first_name ASC`,
-              [activeSy.id]
+              [activeSy.id, mencionScope]
             )
           : Promise.resolve([]),
         queryRows<{ id: string; full_name: string }>(
@@ -285,6 +297,8 @@ export async function getPasantiasCoordinacionData(
             mencionCode: u.mencion_code,
             mencionName: u.mencion_name,
             sectionLabel: u.section_label,
+            academicAverage:
+              u.academic_average !== null ? Number(u.academic_average) : null,
           })) as UnplacedStudentItem[],
           tutors: tutorsRaw.map((t) => ({
             id: t.id,

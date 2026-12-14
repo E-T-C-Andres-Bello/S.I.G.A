@@ -15,11 +15,16 @@ import {
   createSchoolYearSchema,
   createSectionSchema,
   enrollStudentSchema,
+  manageTeacherAssignmentSchema,
   momentoStatusSchema,
   pendingAttemptSchema,
   schoolYearActionSchema,
   toggleStudentAccessSchema,
+  updateEnrollmentAdminSchema,
+  updateSectionSchema,
+  upsertDossierChecklistSchema,
 } from "./core-schemas";
+import { deleteStudentDossierFileFromNeonStorage } from "@/lib/storage/neon-storage";
 
 export type CoreActionResult<T = unknown> =
   | { ok: true; data?: T }
@@ -36,19 +41,49 @@ async function getAuthorizedActor() {
   return { ok: true as const, profile };
 }
 
+async function getGradesAuthorizedActor() {
+  const profile = await getAuthenticatedDashboardContext();
+  const auth = assertAuthorizedRole(
+    profile,
+    ["control_estudios", "direccion", "subdirector_academico"],
+    {
+      requireVerifiedWorkspace: true,
+    }
+  );
+  if (!auth.ok) {
+    return { ok: false as const, message: auth.message };
+  }
+  return { ok: true as const, profile };
+}
+
 function mapPgError(error: unknown, fallback: string): string {
-  const msg =
-    error && typeof error === "object" && "message" in error
-      ? String((error as { message?: string }).message ?? "")
-      : "";
+  const errObj =
+    error && typeof error === "object"
+      ? (error as { code?: string; message?: string })
+      : {};
+  const msg = String(errObj.message ?? "");
+  const code = errObj.code ?? "";
+
+  if (code === "23P01" || msg.includes("choca con el horario")) {
+    return "El docente seleccionado ya tiene otra clase en el mismo día y horario. Ajusta primero el horario.";
+  }
   if (msg.includes("capaci") || msg.includes("cupos")) {
-    return "La sección alcanzó su capacidad máxima de cupos.";
+    return "La sección alcanzó su capacidad máxima de cupos o no puede reducirse por debajo de la matrícula actual.";
+  }
+  if (msg.includes("estudiantes activos") || msg.includes("estudiante(s) activo(s)")) {
+    return "No se puede desactivar una sección mientras tenga estudiantes inscritos activos.";
+  }
+  if (msg.includes("bloques activos en el horario")) {
+    return "Esta asignatura tiene bloques activos en el horario escolar. Reasigna el docente o limpia esos bloques primero.";
+  }
+  if (msg.includes("calificaciones parciales") || msg.includes("asistencia registrados")) {
+    return "Esta asignatura ya tiene notas o asistencias registradas; utiliza Reasignar docente en su lugar.";
   }
   if (msg.includes("inscripción activa")) {
     return "El estudiante ya posee una inscripción activa en este año escolar.";
   }
   if (msg.includes("cédula")) {
-    return "El formato de la cédula no es válido (ej. V12345678).";
+    return "El formato de la cédula no es válido (ej. V-12345678).";
   }
   return fallback;
 }
@@ -117,7 +152,7 @@ export async function manageSchoolYearAction(
 export async function manageMomentoStatusAction(
   input: unknown
 ): Promise<CoreActionResult> {
-  const actor = await getAuthorizedActor();
+  const actor = await getGradesAuthorizedActor();
   if (!actor.ok) return actor;
 
   const parsed = momentoStatusSchema.safeParse(input);
@@ -211,9 +246,180 @@ export async function assignTeacherAction(
         )
     );
     revalidatePath("/control-estudios/estructura");
+    revalidatePath("/control-estudios/gestion");
+    revalidatePath("/control-estudios/horarios");
+    revalidatePath("/docente");
     return { ok: true };
   } catch (err) {
     return { ok: false, message: mapPgError(err, "No fue posible asignar la cátedra al docente.") };
+  }
+}
+
+export async function updateSectionAction(
+  input: unknown
+): Promise<CoreActionResult> {
+  const actor = await getAuthorizedActor();
+  if (!actor.ok) return actor;
+
+  const parsed = updateSectionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Datos de sección inválidos.",
+    };
+  }
+
+  try {
+    await withUserDb(
+      { authUserId: actor.profile.authUserId, email: actor.profile.authEmail },
+      (client) =>
+        callNeonRpcScalar(client, "siga_actualizar_seccion", {
+          p_section_id: parsed.data.sectionId,
+          p_section_letter: parsed.data.sectionLetter,
+          p_capacity: parsed.data.capacity,
+          p_deactivate: parsed.data.deactivate,
+        })
+    );
+    revalidatePath("/control-estudios/gestion");
+    revalidatePath("/control-estudios/horarios");
+    revalidatePath("/control-estudios");
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      message: mapPgError(err, "No fue posible actualizar o desactivar la sección."),
+    };
+  }
+}
+
+export async function manageTeacherAssignmentAction(
+  input: unknown
+): Promise<CoreActionResult> {
+  const actor = await getAuthorizedActor();
+  if (!actor.ok) return actor;
+
+  const parsed = manageTeacherAssignmentSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message:
+        parsed.error.issues[0]?.message ??
+        "Datos de reasignación docente inválidos.",
+    };
+  }
+
+  try {
+    await withUserDb(
+      { authUserId: actor.profile.authUserId, email: actor.profile.authEmail },
+      (client) =>
+        callNeonRpcScalar(client, "siga_gestionar_asignacion_docente", {
+          p_assignment_id: parsed.data.assignmentId,
+          p_action: parsed.data.action,
+          p_new_teacher_user_id: parsed.data.newTeacherUserId ?? null,
+        })
+    );
+    revalidatePath("/control-estudios/gestion");
+    revalidatePath("/control-estudios/horarios");
+    revalidatePath("/docente");
+    revalidatePath("/aula-virtual");
+    revalidatePath("/notificaciones");
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      message: mapPgError(err, "No fue posible actualizar la asignación docente."),
+    };
+  }
+}
+
+export async function updateEnrollmentAdminAction(
+  input: unknown
+): Promise<CoreActionResult> {
+  const actor = await getAuthorizedActor();
+  if (!actor.ok) return actor;
+
+  const parsed = updateEnrollmentAdminSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message:
+        parsed.error.issues[0]?.message ??
+        "Datos de matrícula inválidos.",
+    };
+  }
+
+  try {
+    await withUserDb(
+      { authUserId: actor.profile.authUserId, email: actor.profile.authEmail },
+      (client) =>
+        callNeonRpcScalar(client, "siga_actualizar_matricula_estudiante", {
+          p_enrollment_id: parsed.data.enrollmentId,
+          p_new_section_id: parsed.data.newSectionId ?? null,
+          p_enrollment_status: parsed.data.enrollmentStatus ?? null,
+          p_emergency_contact_name: parsed.data.emergencyContactName ?? null,
+          p_emergency_contact_cedula: parsed.data.emergencyContactCedula ?? null,
+          p_emergency_contact_phone: parsed.data.emergencyContactPhone ?? null,
+          p_emergency_contact_relationship:
+            parsed.data.emergencyContactRelationship ?? null,
+          p_reason: parsed.data.reason ?? null,
+        })
+    );
+    revalidatePath("/control-estudios/gestion");
+    revalidatePath("/control-estudios");
+    revalidatePath("/estudiante");
+    revalidatePath("/docente");
+    revalidatePath("/notificaciones");
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      message: mapPgError(err, "No fue posible actualizar la ficha de matrícula."),
+    };
+  }
+}
+
+export async function upsertStudentDossierChecklistAction(
+  input: unknown
+): Promise<CoreActionResult> {
+  const actor = await getAuthorizedActor();
+  if (!actor.ok) return actor;
+
+  const parsed = upsertDossierChecklistSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, message: "Datos de recaudo inválidos." };
+  }
+
+  try {
+    const res = await withUserDb(
+      { authUserId: actor.profile.authUserId, email: actor.profile.authEmail },
+      (client) =>
+        callNeonRpcScalar<{ previousStoragePath?: string | null }>(
+          client,
+          "siga_gestionar_recaudo_estudiante",
+          {
+            p_student_user_id: parsed.data.studentUserId,
+            p_document_type: parsed.data.documentType,
+            p_storage_path: "physical://verified",
+            p_verified: parsed.data.verified,
+            p_delete: parsed.data.remove,
+          }
+        )
+    );
+
+    if (parsed.data.remove && res?.previousStoragePath) {
+      await deleteStudentDossierFileFromNeonStorage(res.previousStoragePath);
+    }
+
+    revalidatePath("/control-estudios/gestion");
+    revalidatePath("/estudiante");
+    revalidatePath("/estudiante/tramites");
+    revalidatePath("/notificaciones");
+    return { ok: true, data: res };
+  } catch (err) {
+    return {
+      ok: false,
+      message: mapPgError(err, "No fue posible actualizar el recaudo del expediente."),
+    };
   }
 }
 
@@ -330,7 +536,7 @@ export async function batchPromoteStudentsAction(
 export async function saveControlEstudiosGradeAction(
   input: unknown
 ): Promise<CoreActionResult> {
-  const actor = await getAuthorizedActor();
+  const actor = await getGradesAuthorizedActor();
   if (!actor.ok) return actor;
 
   const parsed = controlEstudiosGradeSchema.safeParse(input);
@@ -364,7 +570,7 @@ export async function saveControlEstudiosGradeAction(
 export async function savePendingSubjectAttemptAction(
   input: unknown
 ): Promise<CoreActionResult> {
-  const actor = await getAuthorizedActor();
+  const actor = await getGradesAuthorizedActor();
   if (!actor.ok) return actor;
 
   const parsed = pendingAttemptSchema.safeParse(input);

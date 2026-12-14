@@ -10,23 +10,18 @@ import {
   type AuthErrorCode,
 } from "@/lib/validators/auth";
 
-export type InstitutionalRoleCode =
-  | "direccion"
-  | "control_estudios"
-  | "orientacion"
-  | "coordinador_pasantias"
-  | "coordinador_mencion"
-  | "docente"
-  | "estudiante";
+import {
+  INSTITUTIONAL_ROLE_CODES,
+  ROLE_HOME_ROUTES,
+  type ActiveRoleAssignment,
+  type InstitutionalRoleCode,
+} from "./roles-catalog";
 
-const ROLE_HOME_ROUTES: Record<InstitutionalRoleCode, string> = {
-  direccion: "/analitica",
-  control_estudios: "/control-estudios",
-  orientacion: "/control-estudios/orientacion",
-  coordinador_pasantias: "/pasantias",
-  coordinador_mencion: "/docente",
-  docente: "/docente",
-  estudiante: "/estudiante",
+export {
+  INSTITUTIONAL_ROLE_CODES,
+  ROLE_HOME_ROUTES,
+  type ActiveRoleAssignment,
+  type InstitutionalRoleCode,
 };
 
 interface InternalUserRow {
@@ -40,8 +35,11 @@ interface InternalUserRow {
 
 interface RoleQueryRow {
   code: string;
+  name: string;
   hierarchy_level: number;
   requires_workspace: boolean;
+  mencion_id: string | null;
+  mencion_name: string | null;
 }
 
 export type PreEnrollmentCheckResult =
@@ -49,6 +47,7 @@ export type PreEnrollmentCheckResult =
       ok: true;
       internalUserId: string;
       primaryRole: InstitutionalRoleCode;
+      activeRoles: ActiveRoleAssignment[];
       redirectTo: string;
     }
   | {
@@ -275,13 +274,21 @@ export async function verifyPreEnrolledAccess(params: {
       }
 
       const rolesResult = await client.query<RoleQueryRow>(
-        `SELECT r.code, r.hierarchy_level, r.requires_workspace
+        `SELECT r.code,
+                r.name,
+                r.hierarchy_level,
+                r.requires_workspace,
+                ur.mencion_id,
+                m.name AS mencion_name
            FROM public.user_roles ur
            JOIN public.roles r ON r.id = ur.role_id
+           LEFT JOIN public.menciones m ON m.id = ur.mencion_id
           WHERE ur.user_id = $1::uuid
             AND ur.is_active = true
             AND r.is_active = true
-          ORDER BY r.hierarchy_level DESC`,
+            AND ur.valid_from <= CURRENT_DATE
+            AND (ur.valid_until IS NULL OR ur.valid_until >= CURRENT_DATE)
+          ORDER BY r.hierarchy_level DESC, ur.created_at DESC`,
         [matchedUser.id]
       );
 
@@ -309,6 +316,20 @@ export async function verifyPreEnrolledAccess(params: {
         return { ok: false, errorCode: "domain_not_allowed" };
       }
 
+      const seenCodes = new Set<InstitutionalRoleCode>();
+      const activeRoles: ActiveRoleAssignment[] = [];
+      for (const r of resolvedRoles) {
+        if (seenCodes.has(r.code)) continue;
+        seenCodes.add(r.code);
+        activeRoles.push({
+          code: r.code,
+          name: r.name,
+          hierarchyLevel: Number(r.hierarchy_level),
+          mencionId: r.mencion_id ?? null,
+          mencionName: r.mencion_name ?? null,
+        });
+      }
+
       const safeNext = sanitizeInternalNextPath(params.requestedNextPath);
       const redirectTo = safeNext ?? ROLE_HOME_ROUTES[primaryRole.code];
 
@@ -316,6 +337,7 @@ export async function verifyPreEnrolledAccess(params: {
         ok: true,
         internalUserId: matchedUser.id,
         primaryRole: primaryRole.code,
+        activeRoles,
         redirectTo,
       };
     });

@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  CalendarClock,
   Clock,
   FileCheck2,
   FileText,
@@ -301,6 +302,27 @@ export function ControlEstudiosOverviewView({
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     Apertura de momentos pedagógicos, registro OCR, estructura y
                     materias pendientes.
+                  </p>
+                </div>
+              </div>
+              <Badge variant="secondary">Disponible</Badge>
+            </Link>
+
+            <Link
+              href="/control-estudios/horarios"
+              className="siga-focus flex items-start justify-between gap-3 rounded-[14px] bg-muted p-4 transition-colors hover:bg-[var(--fy-soft)]"
+            >
+              <div className="flex items-start gap-3">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-[var(--fy-text)]">
+                  <CalendarClock className="size-4" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    Creador de Horarios Escolares
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Bloques semanales por sección, detección de choques docentes y
+                    exportación en PDF.
                   </p>
                 </div>
               </div>

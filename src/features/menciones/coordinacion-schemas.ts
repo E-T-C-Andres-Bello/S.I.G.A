@@ -50,6 +50,14 @@ export const updateTeacherAbsenceSchema = z.object({
   observation: z.string().trim().max(500).optional(),
 });
 
+export const SUPERVISION_MODES = [
+  "mencion",
+  "formacion_general",
+  "formacion_cientifica_tecnologica",
+] as const;
+
+export type SupervisionMode = (typeof SUPERVISION_MODES)[number];
+
 export interface MencionInfo {
   id: string;
   code: string;
@@ -59,6 +67,7 @@ export interface MencionInfo {
 
 export interface MencionSectionOverview {
   sectionId: string;
+  mencionName?: string;
   gradeYear: number;
   sectionLetter: string;
   capacity: number;
@@ -67,6 +76,7 @@ export interface MencionSectionOverview {
 
 export interface MencionAssignmentOverview {
   assignmentId: string;
+  mencionName?: string;
   teacherName: string;
   subjectName: string;
   gradeYear: number;
@@ -111,6 +121,7 @@ export interface MencionDiaryIncidentItem {
 }
 
 export interface MencionCoordinationData {
+  supervisionMode: SupervisionMode;
   activeSchoolYearName: string | null;
   activeMomentoName: string | null;
   isScopedToSingleMencion: boolean;

@@ -38,11 +38,16 @@ INSERT INTO public.roles (code, name, description, hierarchy_level, requires_wor
 VALUES
   ('estudiante', 'Estudiante', 'Alumno regular o pasante de 6.º año (admite acceso provisional inicial por cédula antes de activar Workspace).', 10, false, true, true),
   ('docente', 'Docente', 'Profesor de aula, laboratorio y tutor académico de pasantías.', 20, true, true, true),
-  ('coordinador_mencion', 'Coordinación de Mención', 'Supervisión académica y operativa acotada a una mención técnica específica.', 40, true, true, true),
-  ('coordinador_pasantias', 'Coordinación de Pasantías', 'Vinculación con empresas receptoras, matchmaking IA y evaluación de 6.º año.', 45, true, true, true),
-  ('orientacion', 'Orientación y Psicopedagogía', 'Expediente confidencial cifrado, actas de compromiso y seguimiento psicosocial.', 50, true, true, true),
-  ('control_estudios', 'Control de Estudios y Secretaría', 'Periodos, mallas MPPE, inscripción OCR, materias pendientes, auditoría y emisión PDF/QR.', 60, true, true, true),
-  ('direccion', 'Dirección / Supervisión', 'Gestión institucional, analítica BI, auditoría inmutable y administración RBAC multi-rol.', 90, true, true, true)
+  ('coordinador_cultura', 'Coordinación de Cultura', 'Planificación de agenda cívica, cultural, efemérides, actos escolares y difusión en Cartelera.', 35, true, true, true),
+  ('coordinador_mencion', 'Coordinación de Mención Técnica', 'Supervisión académica y operativa acotada a una mención técnica específica (Telemática, Aduanas o Turismo).', 40, true, true, true),
+  ('coordinador_formacion_general', 'Coord. Formación General', 'Coordinación pedagógica y seguimiento docente en las áreas de Formación General.', 46, true, true, true),
+  ('coordinador_formacion_cientifica', 'Coord. Formación Científica y Tecnológica', 'Coordinación pedagógica en Formación Científica, Tecnológica y Productiva, laboratorios y PEST.', 48, true, true, true),
+  ('coordinador_pasantias', 'Vinculación y Práctica Profesional (6.º Año)', 'Vinculación con empresas receptoras, matchmaking, cartas QR y seguimiento de 1440 h en 6.º año.', 50, true, true, true),
+  ('orientacion', 'Orientación y Bienestar Estudiantil', 'Expediente confidencial cifrado K12, atención de derivaciones, riesgo temprano y bienestar.', 55, true, true, true),
+  ('control_estudios', 'Control de Estudios, Registro y Evaluación', 'Periodos, mallas MPPE, inscripciones OCR, horarios, trámites QR/aranceles, notas y auditoría.', 65, true, true, true),
+  ('subdirector_tecnico', 'Subdirección Técnica', 'Conducción del área técnico-productiva, menciones, proyectos PEST y Pasantías de 6.º año.', 75, true, true, true),
+  ('subdirector_academico', 'Subdirección Académica', 'Supervisión pedagógica transversal de 1.º a 6.º año, evaluación, PEST y auditoría.', 80, true, true, true),
+  ('direccion', 'Dirección / Supervisión', 'Autoridad ejecutiva institucional, analítica BI, auditoría inmutable, resguardo K12 y RBAC multi-rol.', 90, true, true, true)
 ON CONFLICT (code) DO UPDATE
   SET name = EXCLUDED.name,
       description = EXCLUDED.description,
@@ -60,8 +65,15 @@ VALUES
   ('attendance.sync_offline', 'asistencia', 'Sincronizar pases de asistencia desde PWA Offline-First y QR.'),
   ('orientation.read_confidential', 'orientacion', 'Acceder al expediente confidencial psicopedagógico bajo RLS estricto.'),
   ('pasantias.manage_companies', 'pasantias', 'Administrar CRM de empresas de Ciudad Guayana, matchmaking y Magic Links.'),
-  ('analytics.view_institutional', 'analitica', 'Consultar tableros BI, Radar SLA, materias filtro, deserción IA y reportes CDCE.'),
-  ('rbac.assign_roles', 'administracion', 'Asignar o revocar roles institucionales en la tabla user_roles.')
+  ('analytics.view_institutional', 'analitica', 'Consultar tableros BI globales, Radar SLA, materias filtro y reportes CDCE.'),
+  ('analytics.view_scoped', 'analitica', 'Consultar analítica BI acotada al alcance del rol (mención, componente, riesgo o 6.º año).'),
+  ('audit.view_logs', 'administracion', 'Consultar la bitácora inmutable de auditoría académica y salud del sistema.'),
+  ('enrollment.manage_structure', 'control_estudios', 'Administrar períodos, secciones, mallas curriculares, horarios e inscripciones.'),
+  ('tramites.manage_requests', 'control_estudios', 'Atender solicitudes estudiantiles, validar aranceles y emitir/revocar documentos QR.'),
+  ('pedagogy.supervise_area', 'coordinacion', 'Supervisar planes de evaluación, escenarios de laboratorio e inasistencias docentes de su área.'),
+  ('pest.manage_coordination', 'proyectos', 'Gestionar feria socioproductiva, jurados, rúbricas e informes de proyectos PEST.'),
+  ('bulletin.manage_editorial', 'cartelera', 'Redactar, ilustrar y publicar comunicados y agenda en la Cartelera Escolar.'),
+  ('rbac.assign_roles', 'administracion', 'Registrar personal y asignar o revocar roles institucionales en user_roles.')
 ON CONFLICT (code) DO UPDATE
   SET module = EXCLUDED.module,
       description = EXCLUDED.description;
@@ -72,10 +84,15 @@ SELECT r.id, p.id
   JOIN public.permissions p ON (
     (r.code = 'estudiante' AND p.code IN ('academic.view_own', 'lms.participate', 'menciones.use_labs'))
     OR (r.code = 'docente' AND p.code IN ('lms.participate', 'menciones.use_labs', 'grades.write_open_moment', 'attendance.sync_offline'))
-    OR (r.code = 'coordinador_mencion' AND p.code IN ('menciones.use_labs', 'analytics.view_institutional'))
-    OR (r.code = 'coordinador_pasantias' AND p.code IN ('pasantias.manage_companies', 'analytics.view_institutional'))
-    OR (r.code = 'orientacion' AND p.code IN ('orientation.read_confidential', 'analytics.view_institutional'))
-    OR (r.code = 'control_estudios' AND p.code IN ('grades.write_open_moment', 'grades.reopen_closed_moment', 'analytics.view_institutional'))
+    OR (r.code = 'coordinador_cultura' AND p.code IN ('bulletin.manage_editorial'))
+    OR (r.code = 'coordinador_mencion' AND p.code IN ('menciones.use_labs', 'analytics.view_scoped', 'pedagogy.supervise_area', 'pest.manage_coordination', 'bulletin.manage_editorial'))
+    OR (r.code = 'coordinador_formacion_general' AND p.code IN ('analytics.view_scoped', 'pedagogy.supervise_area', 'bulletin.manage_editorial'))
+    OR (r.code = 'coordinador_formacion_cientifica' AND p.code IN ('menciones.use_labs', 'analytics.view_scoped', 'pedagogy.supervise_area', 'pest.manage_coordination', 'bulletin.manage_editorial'))
+    OR (r.code = 'coordinador_pasantias' AND p.code IN ('pasantias.manage_companies', 'analytics.view_scoped', 'bulletin.manage_editorial'))
+    OR (r.code = 'orientacion' AND p.code IN ('orientation.read_confidential', 'analytics.view_scoped', 'bulletin.manage_editorial'))
+    OR (r.code = 'control_estudios' AND p.code IN ('grades.write_open_moment', 'grades.reopen_closed_moment', 'analytics.view_institutional', 'audit.view_logs', 'enrollment.manage_structure', 'tramites.manage_requests', 'bulletin.manage_editorial'))
+    OR (r.code = 'subdirector_tecnico' AND p.code IN ('analytics.view_scoped', 'pedagogy.supervise_area', 'menciones.use_labs', 'pest.manage_coordination', 'pasantias.manage_companies', 'bulletin.manage_editorial'))
+    OR (r.code = 'subdirector_academico' AND p.code IN ('analytics.view_institutional', 'audit.view_logs', 'grades.reopen_closed_moment', 'pedagogy.supervise_area', 'pest.manage_coordination', 'bulletin.manage_editorial'))
     OR (r.code = 'direccion')
   )
 ON CONFLICT DO NOTHING;

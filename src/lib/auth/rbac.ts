@@ -1,9 +1,133 @@
 import type { DashboardUserProfile } from "./dashboard-session";
-import type { InstitutionalRoleCode } from "./verification";
+import {
+  INSTITUTIONAL_ROLE_CODES,
+  type InstitutionalRoleCode,
+} from "./roles-catalog";
 
 export type ExtendedActorRoleCode =
   | InstitutionalRoleCode
   | "tutor_empresarial_externo";
+
+export const ALL_ADMIN_ROLES: readonly InstitutionalRoleCode[] = [
+  "direccion",
+  "subdirector_academico",
+  "subdirector_tecnico",
+  "control_estudios",
+  "orientacion",
+  "coordinador_pasantias",
+  "coordinador_formacion_cientifica",
+  "coordinador_formacion_general",
+  "coordinador_mencion",
+  "coordinador_cultura",
+];
+
+export const ANALYTIC_ROLES: readonly InstitutionalRoleCode[] = [
+  "direccion",
+  "subdirector_academico",
+  "subdirector_tecnico",
+  "control_estudios",
+  "orientacion",
+  "coordinador_pasantias",
+  "coordinador_formacion_cientifica",
+  "coordinador_formacion_general",
+  "coordinador_mencion",
+];
+
+export const PEDAGOGICAL_SUPERVISION_ROLES: readonly InstitutionalRoleCode[] = [
+  "direccion",
+  "subdirector_academico",
+  "subdirector_tecnico",
+  "coordinador_formacion_cientifica",
+  "coordinador_formacion_general",
+  "coordinador_mencion",
+];
+
+export const PASANTIAS_READ_ROLES: readonly InstitutionalRoleCode[] = [
+  "coordinador_pasantias",
+  "subdirector_tecnico",
+  "direccion",
+  "subdirector_academico",
+  "control_estudios",
+  "coordinador_formacion_cientifica",
+  "coordinador_mencion",
+];
+
+export const PASANTIAS_WRITE_ROLES: readonly InstitutionalRoleCode[] = [
+  "coordinador_pasantias",
+  "subdirector_tecnico",
+  "direccion",
+];
+
+export const PEST_COORD_READ_ROLES: readonly InstitutionalRoleCode[] = [
+  "direccion",
+  "subdirector_academico",
+  "subdirector_tecnico",
+  "coordinador_formacion_cientifica",
+  "coordinador_mencion",
+  "control_estudios",
+  "coordinador_pasantias",
+  "coordinador_cultura",
+];
+
+export const PEST_COORD_WRITE_ROLES: readonly InstitutionalRoleCode[] = [
+  "direccion",
+  "subdirector_academico",
+  "subdirector_tecnico",
+  "coordinador_formacion_cientifica",
+  "coordinador_mencion",
+];
+
+export const STAFF_ROLES: readonly InstitutionalRoleCode[] = [
+  ...ALL_ADMIN_ROLES,
+  "docente",
+];
+
+export interface ControlEstudiosRolePermissions {
+  canViewOverview: boolean;
+  canEditStructure: boolean;
+  canEditEnrollments: boolean;
+  canEditGrades: boolean;
+  canReopenMomento: boolean;
+  canEditSchedules: boolean;
+  canManageTramites: boolean;
+  canRevokeQr: boolean;
+  componentScope:
+    | "formacion_general"
+    | "formacion_cientifica_tecnologica"
+    | null;
+}
+
+export function getControlEstudiosPermissions(
+  role: InstitutionalRoleCode
+): ControlEstudiosRolePermissions {
+  const isControlOrDir = role === "control_estudios" || role === "direccion";
+  const isSubAcad = role === "subdirector_academico";
+
+  return {
+    canViewOverview: isControlOrDir || isSubAcad,
+    canEditStructure: isControlOrDir,
+    canEditEnrollments: isControlOrDir,
+    canEditGrades: isControlOrDir || isSubAcad,
+    canReopenMomento: isControlOrDir || isSubAcad,
+    canEditSchedules: isControlOrDir,
+    canManageTramites: isControlOrDir,
+    canRevokeQr: isControlOrDir,
+    componentScope:
+      role === "coordinador_formacion_general"
+        ? "formacion_general"
+        : role === "coordinador_formacion_cientifica"
+          ? "formacion_cientifica_tecnologica"
+          : null,
+  };
+}
+
+export function canWritePasantias(role: InstitutionalRoleCode): boolean {
+  return PASANTIAS_WRITE_ROLES.includes(role);
+}
+
+export function canWritePestCoordination(role: InstitutionalRoleCode): boolean {
+  return PEST_COORD_WRITE_ROLES.includes(role);
+}
 
 /**
  * Matriz canónica de Control de Acceso Basado en Roles (RBAC) por prefijo de ruta
@@ -15,30 +139,78 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
 }> = [
   {
     prefix: "/control-estudios/orientacion",
-    // shortcut: temporalmente visible para QA con control_estudios; RLS en BD sigue estricto para orientacion/direccion
-    allowedRoles: ["orientacion", "direccion", "control_estudios"],
+    allowedRoles: ["orientacion", "direccion"],
+  },
+  {
+    prefix: "/control-estudios/tramites",
+    allowedRoles: ["control_estudios", "direccion", "subdirector_academico"],
+  },
+  {
+    prefix: "/control-estudios/horarios",
+    allowedRoles: [
+      "control_estudios",
+      "direccion",
+      "subdirector_academico",
+      "subdirector_tecnico",
+      "coordinador_formacion_cientifica",
+      "coordinador_formacion_general",
+      "coordinador_mencion",
+    ],
+  },
+  {
+    prefix: "/control-estudios/gestion",
+    allowedRoles: [
+      "control_estudios",
+      "direccion",
+      "subdirector_academico",
+      "subdirector_tecnico",
+      "coordinador_formacion_cientifica",
+      "coordinador_formacion_general",
+    ],
   },
   {
     prefix: "/control-estudios",
-    allowedRoles: ["control_estudios", "direccion"],
+    allowedRoles: ["control_estudios", "direccion", "subdirector_academico"],
   },
   {
     prefix: "/analitica/roles",
-    allowedRoles: ["direccion", "control_estudios"],
+    allowedRoles: ["direccion", "subdirector_academico", "control_estudios"],
+  },
+  {
+    prefix: "/analitica/mencion",
+    allowedRoles: PEDAGOGICAL_SUPERVISION_ROLES,
   },
   {
     prefix: "/analitica",
-    allowedRoles: ["direccion", "control_estudios", "coordinador_mencion"],
+    allowedRoles: ANALYTIC_ROLES,
+  },
+  {
+    prefix: "/pasantias/tutor",
+    allowedRoles: [
+      "docente",
+      "coordinador_pasantias",
+      "subdirector_tecnico",
+      "direccion",
+    ],
   },
   {
     prefix: "/pasantias",
     allowedRoles: [
-      "coordinador_pasantias",
-      "direccion",
-      "control_estudios",
+      ...PASANTIAS_READ_ROLES,
       "docente",
-      "coordinador_mencion",
       "estudiante",
+    ],
+  },
+  {
+    prefix: "/proyectos/coordinacion",
+    allowedRoles: PEST_COORD_READ_ROLES,
+  },
+  {
+    prefix: "/proyectos",
+    allowedRoles: [
+      "estudiante",
+      "docente",
+      ...PEST_COORD_READ_ROLES,
     ],
   },
   {
@@ -47,33 +219,24 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
       "estudiante",
       "docente",
       "coordinador_mencion",
+      "coordinador_formacion_cientifica",
+      "coordinador_formacion_general",
+      "subdirector_tecnico",
+      "subdirector_academico",
       "direccion",
     ],
   },
   {
     prefix: "/docente",
-    allowedRoles: ["docente", "coordinador_mencion", "direccion"],
+    allowedRoles: ["docente", "subdirector_academico", "direccion"],
   },
   {
     prefix: "/cartelera/gestion",
-    allowedRoles: [
-      "direccion",
-      "control_estudios",
-      "coordinador_mencion",
-      "coordinador_pasantias",
-    ],
+    allowedRoles: ALL_ADMIN_ROLES,
   },
   {
     prefix: "/estudiante/cartelera",
-    allowedRoles: [
-      "estudiante",
-      "docente",
-      "coordinador_mencion",
-      "coordinador_pasantias",
-      "control_estudios",
-      "orientacion",
-      "direccion",
-    ],
+    allowedRoles: INSTITUTIONAL_ROLE_CODES,
   },
   {
     prefix: "/estudiante",
@@ -81,19 +244,7 @@ export const DASHBOARD_ROUTE_ACCESS: ReadonlyArray<{
   },
   {
     prefix: "/notificaciones",
-    allowedRoles: [
-      "estudiante",
-      "docente",
-      "coordinador_mencion",
-      "coordinador_pasantias",
-      "orientacion",
-      "control_estudios",
-      "direccion",
-    ],
-  },
-  {
-    prefix: "/representante",
-    allowedRoles: ["direccion", "control_estudios", "orientacion"],
+    allowedRoles: INSTITUTIONAL_ROLE_CODES,
   },
 ];
 

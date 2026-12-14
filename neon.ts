@@ -150,6 +150,31 @@ export default defineConfig({
         },
       },
     },
+    studyai: {
+      name: "Asistente IA Zona de Estudio",
+      source: "./neon/functions/workflow-study-ai-assistant/index.ts",
+      env: {
+        WORKFLOW_WEBHOOK_SECRET: {
+          value: process.env.WORKFLOW_WEBHOOK_SECRET,
+          required: true,
+        },
+        N8N_WEBHOOK_URL_STUDY_AI: {
+          value: process.env.N8N_WEBHOOK_URL_STUDY_AI,
+          required: false,
+          onUndefined: "skip",
+        },
+        N8N_WEBHOOK_BASE_URL: {
+          value: process.env.N8N_WEBHOOK_BASE_URL,
+          required: false,
+          onUndefined: "skip",
+        },
+        N8N_WEBHOOK_SECRET: {
+          value: process.env.N8N_WEBHOOK_SECRET,
+          required: false,
+          onUndefined: "skip",
+        },
+      },
+    },
   },
   // Branch policy: per-branch tuning
   branch: (branch) => {

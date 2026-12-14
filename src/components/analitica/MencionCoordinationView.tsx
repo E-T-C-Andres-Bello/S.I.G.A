@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -10,6 +11,7 @@ import {
   Compass,
   Cpu,
   FlaskConical,
+  FolderKanban,
   Layers,
   Loader2,
   Plus,
@@ -22,7 +24,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "cn";
 import { ROLE_LABELS } from "@/components/dashboard/DashboardSidebar";
-import { CountUp } from "@/components/dashboard/AppPrimitives";
+import { AppSegmented, CountUp } from "@/components/dashboard/AppPrimitives";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,7 @@ import {
   type MencionCoordinationData,
   type MencionLabScenarioItem,
   type MencionTeacherAbsenceItem,
+  type SupervisionMode,
 } from "@/features/menciones/coordinacion-schemas";
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
 
@@ -143,10 +146,24 @@ export function MencionCoordinationView({
     (mencionId: string) => {
       setSelectedYearFilter("all");
       router.push(
-        `/analitica/mencion?mencionId=${encodeURIComponent(mencionId)}`
+        `/analitica/mencion?mode=mencion&mencionId=${encodeURIComponent(mencionId)}`
       );
     },
     [router]
+  );
+
+  const handleModeSwitch = React.useCallback(
+    (nextMode: SupervisionMode) => {
+      setSelectedYearFilter("all");
+      if (nextMode === "mencion" && data?.selectedMencion?.id) {
+        router.push(
+          `/analitica/mencion?mode=mencion&mencionId=${encodeURIComponent(data.selectedMencion.id)}`
+        );
+      } else {
+        router.push(`/analitica/mencion?mode=${encodeURIComponent(nextMode)}`);
+      }
+    },
+    [router, data?.selectedMencion?.id]
   );
 
   // Resumen interactivo por año (1.º a 6.º)
@@ -410,66 +427,124 @@ export function MencionCoordinationView({
   }
 
   const summary = data?.summary;
+  const currentMode: SupervisionMode = data?.supervisionMode ?? "mencion";
   const SelectedMencionIcon = getMencionIcon(data?.selectedMencion?.code);
+  const canSwitchModes =
+    profile.primaryRole === "direccion" ||
+    profile.primaryRole === "subdirector_academico" ||
+    profile.primaryRole === "subdirector_tecnico";
+  const showScenariosTab = currentMode !== "formacion_general";
+
+  const supervisionTitle =
+    currentMode === "formacion_general"
+      ? "Supervisión Pedagógica · Formación General"
+      : currentMode === "formacion_cientifica_tecnologica"
+        ? "Supervisión Pedagógica · Formación Científica y Tecnológica"
+        : `Coordinación Técnica · ${data?.selectedMencion?.name ?? "Mención"}`;
 
   return (
     <div className="font-hero flex flex-col gap-5 pb-10">
-      {/* 1. Barra de Especialidad y Selector de Mención */}
-      <header className="siga-surface flex flex-col gap-4 rounded-[26px] border p-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-start gap-3.5">
-          <span className="siga-subsurface flex size-11 shrink-0 items-center justify-center rounded-2xl border text-primary dark:text-[#7dd3fc]">
-            <SelectedMencionIcon className="size-5" aria-hidden="true" />
-          </span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
-                <Layers className="size-3" />
-                {ROLE_LABELS[profile.primaryRole]}
-              </span>
-              {data?.activeMomentoName && (
-                <span className="siga-pill rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  {data.activeSchoolYearName ?? "Período vigente"} ·{" "}
-                  {data.activeMomentoName}
+      {/* 1. Barra de Especialidad y Selector de Mención / Áreas */}
+      <header className="siga-surface flex flex-col gap-4 rounded-[26px] border p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3.5">
+            <span className="siga-subsurface flex size-11 shrink-0 items-center justify-center rounded-2xl border text-primary dark:text-[#7dd3fc]">
+              <SelectedMencionIcon className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-2.5 py-0.5 text-[11px] font-medium text-primary dark:text-[#7dd3fc]">
+                  <Layers className="size-3" />
+                  {ROLE_LABELS[profile.primaryRole]}
                 </span>
-              )}
+                {data?.activeMomentoName && (
+                  <span className="siga-pill rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    {data.activeSchoolYearName ?? "Período vigente"} ·{" "}
+                    {data.activeMomentoName}
+                  </span>
+                )}
+              </div>
+              <h1 className="mt-1 text-xl font-medium tracking-tight text-foreground sm:text-2xl">
+                {supervisionTitle}
+              </h1>
             </div>
-            <h1 className="mt-1 text-xl font-medium tracking-tight text-foreground sm:text-2xl">
-              Coordinación Técnica · {data?.selectedMencion?.name ?? "Mención"}
-            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/proyectos/coordinacion"
+              className="siga-focus inline-flex items-center gap-1.5 rounded-full bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-[var(--fy-shadow)] transition-opacity hover:opacity-85"
+            >
+              <FolderKanban className="size-3.5 text-[var(--fy-mark)]" aria-hidden="true" />
+              <span>Proyectos PEST y Feria</span>
+            </Link>
+
+            {/* Selector interactivo de Especialidades (solo en modo Por mención) */}
+            {currentMode === "mencion" &&
+            !data?.isScopedToSingleMencion &&
+            data &&
+            data.allowedMenciones.length > 1 ? (
+              <div
+                role="group"
+                aria-label="Cambiar mención técnica"
+                className="siga-subsurface flex flex-wrap items-center gap-1 rounded-2xl border p-1"
+              >
+                {data.allowedMenciones.map((mItem) => {
+                  const Icon = getMencionIcon(mItem.code);
+                  const isSelected = data.selectedMencion?.id === mItem.id;
+                  return (
+                    <button
+                      key={mItem.id}
+                      type="button"
+                      onClick={() => handleMencionSwitch(mItem.id)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition",
+                        isSelected
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <Icon className="size-3.5" />
+                      <span>{mItem.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
           </div>
         </div>
 
-        {/* Selector interactivo de Especialidades */}
-        {!data?.isScopedToSingleMencion &&
-        data &&
-        data.allowedMenciones.length > 1 ? (
-          <div
-            role="group"
-            aria-label="Cambiar mención técnica"
-            className="siga-subsurface flex flex-wrap items-center gap-1 rounded-2xl border p-1"
-          >
-            {data.allowedMenciones.map((mItem) => {
-              const Icon = getMencionIcon(mItem.code);
-              const isSelected = data.selectedMencion?.id === mItem.id;
-              return (
-                <button
-                  key={mItem.id}
-                  type="button"
-                  onClick={() => handleMencionSwitch(mItem.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition",
-                    isSelected
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <Icon className="size-3.5" />
-                  <span>{mItem.name}</span>
-                </button>
-              );
-            })}
+        {canSwitchModes && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+            <span className="text-xs font-medium text-muted-foreground">
+              Enfoque de supervisión pedagógica:
+            </span>
+            <AppSegmented<SupervisionMode>
+              id="supervision-pedagogica-mode"
+              label="Modo de supervisión pedagógica"
+              value={currentMode}
+              onChange={handleModeSwitch}
+              options={
+                profile.primaryRole === "subdirector_tecnico"
+                  ? [
+                      { id: "mencion", label: "Por mención" },
+                      {
+                        id: "formacion_cientifica_tecnologica",
+                        label: "Formación Científica y Tecnológica",
+                      },
+                    ]
+                  : [
+                      { id: "mencion", label: "Por mención" },
+                      { id: "formacion_general", label: "Formación General" },
+                      {
+                        id: "formacion_cientifica_tecnologica",
+                        label: "Formación Científica y Tecnológica",
+                      },
+                    ]
+              }
+            />
           </div>
-        ) : null}
+        )}
       </header>
 
       {/* 2. Tira Compacta de Indicadores */}
@@ -630,11 +705,15 @@ export function MencionCoordinationView({
                 label: "Supervisión Académica",
                 icon: ClipboardCheck,
               },
-              {
-                key: "escenarios",
-                label: `Escenarios Prácticos (${filteredScenarios.length})`,
-                icon: FlaskConical,
-              },
+              ...(showScenariosTab
+                ? ([
+                    {
+                      key: "escenarios",
+                      label: `Escenarios Prácticos (${filteredScenarios.length})`,
+                      icon: FlaskConical,
+                    },
+                  ] as const)
+                : []),
               {
                 key: "incidencias",
                 label: `Inasistencias e Incidencias (${

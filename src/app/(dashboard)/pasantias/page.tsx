@@ -6,7 +6,10 @@ import { StudentInternshipPortalView } from "@/components/pasantias/StudentInter
 import { getPasantiasCoordinacionData } from "@/features/pasantias/coordinacion-server";
 import { getStudentInternshipPortalData } from "@/features/pasantias/student-internship-data";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
-import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
+import {
+  canRoleAccessDashboardPath,
+  canWritePasantias,
+} from "@/lib/auth/rbac";
 
 export const metadata: Metadata = {
   title: 'Portal de Pasantías · S.I.G.A. — E.T.C. "Andrés Bello"',
@@ -31,10 +34,7 @@ export default async function PasantiasHomePage() {
     return <StudentInternshipPortalView data={portalData} />;
   }
 
-  if (
-    profile.primaryRole === "docente" ||
-    profile.primaryRole === "coordinador_mencion"
-  ) {
+  if (profile.primaryRole === "docente") {
     redirect("/pasantias/tutor");
   }
 
@@ -47,5 +47,10 @@ export default async function PasantiasHomePage() {
     );
   }
 
-  return <PasantiasCoordinacionView data={res.data} />;
+  return (
+    <PasantiasCoordinacionView
+      data={res.data}
+      readOnly={!canWritePasantias(profile.primaryRole)}
+    />
+  );
 }

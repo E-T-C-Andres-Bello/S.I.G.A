@@ -45,6 +45,7 @@ export default async function DashboardLayout({
     institutionalEmail: profile.institutionalEmail,
     avatarWebpUrl: profile.avatarWebpUrl,
     primaryRole: profile.primaryRole,
+    activeRoles: profile.activeRoles,
     accessTier: profile.accessTier,
     unreadNotificationsCount: profile.unreadNotificationsCount,
     currentGradeYear: profile.currentGradeYear,

@@ -12,6 +12,8 @@ import {
 import {
   createOrientationFollowupSchema,
   createOrientationRecordSchema,
+  referStudentToOrientationSchema,
+  resolveOrientationReferralSchema,
   sendCitationSchema,
 } from "./schemas";
 
@@ -194,6 +196,119 @@ export async function sendStudentCitationAction(
     return {
       ok: false,
       message: "No fue posible enviar la citación interna al estudiante.",
+    };
+  }
+}
+
+export async function referStudentToOrientationAction(
+  input: unknown
+): Promise<OrientacionActionResult<{ referralId: string; alreadyPending: boolean }>> {
+  const profile = await getAuthenticatedDashboardContext();
+  const auth = assertAuthorizedRole(
+    profile,
+    [
+      "direccion",
+      "subdirector_academico",
+      "subdirector_tecnico",
+      "control_estudios",
+      "orientacion",
+      "coordinador_formacion_cientifica",
+      "coordinador_formacion_general",
+      "coordinador_mencion",
+    ],
+    { requireVerifiedWorkspace: true }
+  );
+  if (!auth.ok) {
+    return { ok: false, message: auth.message };
+  }
+
+  const parsed = referStudentToOrientationSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message:
+        parsed.error.issues[0]?.message ?? "Datos de derivación inválidos.",
+    };
+  }
+
+  try {
+    const res = await withUserDb(
+      { authUserId: profile.authUserId, email: profile.authEmail },
+      (client) =>
+        callNeonRpcScalar<{
+          ok: boolean;
+          referralId: string;
+          alreadyPending: boolean;
+        }>(client, "siga_derivar_estudiante_orientacion", {
+          p_student_user_id: parsed.data.studentUserId,
+          p_risk_level: parsed.data.riskLevel,
+          p_reason: parsed.data.reason,
+          p_source: parsed.data.source,
+        })
+    );
+
+    revalidatePath("/control-estudios/orientacion");
+    revalidatePath("/analitica");
+    revalidatePath("/notificaciones");
+
+    return {
+      ok: true,
+      data: {
+        referralId: res?.referralId ?? "",
+        alreadyPending: Boolean(res?.alreadyPending),
+      },
+    };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "No fue posible registrar la derivación al Departamento de Orientación.",
+    };
+  }
+}
+
+export async function resolveOrientationReferralAction(
+  input: unknown
+): Promise<OrientacionActionResult<{ referralId: string; status: string }>> {
+  const actor = await getAuthorizedActor();
+  if (!actor.ok) return actor;
+
+  const parsed = resolveOrientationReferralSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message:
+        parsed.error.issues[0]?.message ?? "Solicitud de resolución inválida.",
+    };
+  }
+
+  try {
+    const res = await withUserDb(
+      { authUserId: actor.profile.authUserId, email: actor.profile.authEmail },
+      (client) =>
+        callNeonRpcScalar<{
+          ok: boolean;
+          referralId: string;
+          status: string;
+        }>(client, "siga_resolver_derivacion_orientacion", {
+          p_referral_id: parsed.data.referralId,
+          p_status: parsed.data.status,
+          p_orientation_record_id: parsed.data.orientationRecordId ?? null,
+        })
+    );
+
+    revalidatePath("/control-estudios/orientacion");
+    return {
+      ok: true,
+      data: {
+        referralId: res?.referralId ?? parsed.data.referralId,
+        status: res?.status ?? parsed.data.status,
+      },
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "No fue posible actualizar el estado de la derivación.",
     };
   }
 }

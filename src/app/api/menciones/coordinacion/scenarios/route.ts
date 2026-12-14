@@ -17,6 +17,15 @@ export async function POST(request: Request) {
     );
   }
   const { profile } = resolved;
+  if (profile.primaryRole === "coordinador_formacion_general") {
+    return NextResponse.json(
+      {
+        error:
+          "La Coordinación de Formación General no gestiona escenarios técnicos de mención.",
+      },
+      { status: 403 }
+    );
+  }
   let body: unknown;
   try {
     body = await request.json();

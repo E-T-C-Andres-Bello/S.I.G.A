@@ -20,11 +20,11 @@
 | **1.8** | La Cartelera Bellista (Anuncios Oficiales, Contingencias y Eventos) | `/estudiante/cartelera` | Diario |
 | **1.9** | Zona de Estudio Offline (Agenda Personal, Flashcards y Pomodoro) | `/estudiante/estudio` | Diario |
 | **1.10** | Gestor de Proyecto Socioproductivo (Área PEST · 8 h/semana) | `/estudiante/proyectos` | Semanal |
-| **1.11** | Justificativos Digitales de Inasistencia (Reposos y Representante) | `/estudiante/asistencia?vista=justificativos` | Bajo demanda |
-| **1.12** | Orientación y Bienestar (Citas Confidenciales y Guía Vocacional) | `/estudiante/orientacion` | Mensual / Bajo demanda |
 | **1.13** | Portal del Pasante (6.º Año · 1440 h) y Empresas de Guayana | `/pasantias` *(vista alumno)* | Diario (6.º año) |
 | **1.14** | Portafolio Técnico y Hoja de Vida Verificada (PDF + QR) | `/estudiante/portafolio` | Trimestral / Egreso |
 | **1.15** | Boletín Histórico y Récord Académico Multianual (1.º–6.º) | `/estudiante/historial` | Trimestral / Anual |
+
+> **Nota de alcance:** Los módulos **1.6** (Biblioteca Escolar), **1.11** (Justificativos Digitales de Inasistencia) y **1.12** (Orientación y Bienestar Estudiantil — Citas Confidenciales) fueron retirados del alcance y no se implementarán; ver [docs/BITACORA.md](../BITACORA.md).
 
 ---
 
@@ -235,53 +235,6 @@ Acompañar el área de **Proyecto de Economía Socioproductiva y Tecnología** (
 
 ### 5. Criterios de aceptación
 - Colaboración por equipo sobre tareas y bitácora semanal, carga de evidencias `.webp` optimizadas y trazabilidad de retroalimentación docente con aislamiento total entre grupos.
-
----
-
-## Módulo 1.11 · Justificativos Digitales de Inasistencia (Reposos y Representante)
-
-### 1. ¿Qué se quiere?
-Agilizar la entrega y trazabilidad de justificativos médicos o constancias del representante para que las inasistencias justificadas se reflejen en las planillas sin papeles extraviados.
-
-### 2. Funcionalidades detalladas
-- **Solicitud de justificativo:** selección de fecha(s) de ausencia, motivo (*Reposo médico*, *Cita médica*, *Situación familiar*, *Representación institucional/deportiva*), carga de fotografía comprimida a `.webp` del soporte y envío idempotente.
-- **Seguimiento transparente:** estados (`Pendiente de revisión`, `Aprobado y aplicado`, `Observado / Requiere soporte original en Control de Estudios`) con notificación automática al resolverse.
-- **Privacidad médica K12:** almacenamiento en **bucket privado** con URLs firmadas de corta duración, accesible únicamente al estudiante, Orientación, Control de Estudios y Dirección.
-
-### 3. Rutas y arquitectura
-- Integrado en `src/app/(dashboard)/estudiante/asistencia/page.tsx?vista=justificativos`.
-- `src/components/estudiante/StudentExcuseRequestsPanel.tsx`.
-
-### 4. Base de datos y seguridad
-- **Tabla y Storage:** `public.attendance_excuses` (`id`, `enrollment_id`, `student_user_id`, `absence_start_date`, `absence_end_date`, `reason_type`, `notes`, `attachment_storage_path NULL`, `status`, `reviewed_by`, `reviewed_at`, `review_note`, `client_request_id UUID UNIQUE`, `created_at`) + bucket privado `attendance-excuses` con RLS estricta.
-- **RPCs:** `siga_enviar_justificativo_asistencia(...)` y `siga_resolver_justificativo_asistencia(...)` (al aprobar, actualiza a `'justified'` los registros correspondientes en `attendance_records`).
-
-### 5. Criterios de aceptación
-- Envío de justificativo con soporte privado comprimido, notificación automática al dictaminar y actualización inmediata en el semáforo de asistencia del Módulo 1.7.
-
----
-
-## Módulo 1.12 · Orientación y Bienestar Estudiantil (Citas Confidenciales)
-
-### 1. ¿Qué se quiere?
-Facilitar el acceso discreto y humano al Departamento de Orientación y Psicopedagogía, reduciendo la barrera de pedir apoyo presencial frente a compañeros y ofreciendo guías vocacionales acordes a las tres menciones.
-
-### 2. Funcionalidades detalladas
-- **Solicitud privada de cita con Orientación:** motivo general (*Orientación vocacional*, *Hábitos de estudio*, *Acompañamiento personal*, *Apoyo familiar*), preferencia de turno (mañana / tarde) y estado (`Solicitada` → `Programada con fecha/hora` → `Atendida`).
-- **Guías de bienestar y vocación:** recursos sobre manejo del estrés en cierre de lapso, técnicas de estudio y orientación profesional en Ciudad Guayana para *Aduana*, *Turismo* y *Telemática*.
-- **Confidencialidad absoluta:** el expediente psicopedagógico interno (`orientation_records`) **jamás** se expone en este módulo ni en Realtime.
-
-### 3. Rutas y arquitectura
-- `src/app/(dashboard)/estudiante/orientacion/page.tsx` y `loading.tsx`.
-- `src/features/orientacion/student-appointments-data.ts` & `student-appointments-actions.ts`.
-- `src/components/estudiante/StudentOrientationSupportView.tsx`.
-
-### 4. Base de datos y seguridad
-- **Tabla:** `public.orientation_appointments` (`id`, `student_user_id`, `topic_category`, `preferred_shift`, `student_note`, `status IN ('requested','scheduled','completed','cancelled')`, `scheduled_for TIMESTAMPTZ NULL`, `location_label NULL`, `handled_by NULL`, `created_at`, `updated_at`).
-- **Seguridad K12:** sin publicación Realtime; RLS exclusivo para el propio estudiante (solo sus citas) y personal con rol `orientacion` o `direccion`.
-
-### 5. Criterios de aceptación
-- Solicitud y cancelación confidencial de citas, visualización de fecha asignada y aislamiento estricto frente a otros estudiantes y docentes.
 
 ---
 

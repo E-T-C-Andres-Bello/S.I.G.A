@@ -16,10 +16,20 @@ export async function GET(request: Request) {
 
   const rawSchoolYearId = searchParams.get("schoolYearId");
   const rawMomento = searchParams.get("momentoNumber");
+  const rawMencionId = searchParams.get("mencionId");
+  const rawComponent = searchParams.get("curriculumComponent");
+  const rawGradeYear = searchParams.get("gradeYear");
+  const rawRiskOnly = searchParams.get("riskOnly");
 
   const parsedFilters = analyticsFilterSchema.safeParse({
     schoolYearId: rawSchoolYearId ? rawSchoolYearId : null,
     momentoNumber: rawMomento ? Number(rawMomento) : null,
+    mencionId: rawMencionId && rawMencionId !== "all" ? rawMencionId : null,
+    curriculumComponent:
+      rawComponent && rawComponent !== "all" ? rawComponent : null,
+    gradeYear:
+      rawGradeYear && rawGradeYear !== "all" ? Number(rawGradeYear) : null,
+    riskOnly: rawRiskOnly === "true",
   });
 
   if (!parsedFilters.success) {

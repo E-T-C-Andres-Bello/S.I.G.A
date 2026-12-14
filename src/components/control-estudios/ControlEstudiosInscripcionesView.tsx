@@ -4,24 +4,74 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRightLeft,
+  CheckCircle2,
   CheckSquare,
+  ExternalLink,
+  FileCheck2,
   Loader2,
+  Pencil,
   ScanLine,
   Search,
   ShieldCheck,
+  Trash2,
+  Upload,
   UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   batchPromoteStudentsAction,
   enrollStudentAction,
   toggleStudentAccessTierAction,
+  updateEnrollmentAdminAction,
+  upsertStudentDossierChecklistAction,
 } from "@/features/control-estudios/core-actions";
 import type {
   ControlEstudiosInscripcionesData,
+  EnrolledStudentItem,
   OcrExtractedResult,
 } from "@/features/control-estudios/core-schemas";
+
+const OFFICIAL_RECAUDOS_CHECKLIST = [
+  {
+    type: "birth_certificate",
+    label: "Partida de nacimiento (original y copia legible)",
+  },
+  {
+    type: "cedula",
+    label: "Copia de cédula del estudiante y representante",
+  },
+  {
+    type: "grade_certification",
+    label: "Certificación de calificaciones o boleta de promoción",
+  },
+  {
+    type: "photo",
+    label: "Cuatro (04) fotografías tipo carnet vigentes",
+  },
+  {
+    type: "other",
+    label: "Dos (02) carpetas manila tamaño oficio con gancho",
+  },
+] as const;
+
+const ENROLLMENT_STATUS_LABELS: Record<string, string> = {
+  pre_enrolled: "Pre-inscrito",
+  active: "Activo",
+  promoted: "Promovido",
+  withdrawn: "Retirado",
+  graduated: "Egresado",
+};
 
 const ACCESS_TIER_LABELS: Record<string, string> = {
   provisional_cedula: "Provisional (Cédula)",
@@ -32,13 +82,15 @@ const ACCESS_TIER_LABELS: Record<string, string> = {
 export function ControlEstudiosInscripcionesView({
   data,
   embedded = false,
+  readOnly = false,
 }: {
   data: ControlEstudiosInscripcionesData;
   embedded?: boolean;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<"inscribir" | "nomina" | "prosecucion">(
-    "inscribir"
+    readOnly ? "nomina" : "inscribir"
   );
   const submitLockRef = React.useRef(false);
   const [busy, setBusy] = React.useState(false);
@@ -75,6 +127,33 @@ export function ControlEstudiosInscripcionesView({
   const [selectedEnrollmentIds, setSelectedEnrollmentIds] = React.useState<
     string[]
   >([]);
+
+  // Editar ficha de matrícula
+  const [editStudentTarget, setEditStudentTarget] =
+    React.useState<EnrolledStudentItem | null>(null);
+  const [editSectionId, setEditSectionId] = React.useState("");
+  const [editStatus, setEditStatus] = React.useState<
+    "pre_enrolled" | "active" | "promoted" | "withdrawn" | "graduated"
+  >("active");
+  const [editEmergName, setEditEmergName] = React.useState("");
+  const [editEmergCedula, setEditEmergCedula] = React.useState("");
+  const [editEmergPhone, setEditEmergPhone] = React.useState("");
+  const [editEmergRelation, setEditEmergRelation] = React.useState("");
+  const [editReason, setEditReason] = React.useState("");
+
+  // Recaudos del expediente
+  const [dossierTargetId, setDossierTargetId] = React.useState<string | null>(
+    null
+  );
+  const [dossierBusyType, setDossierBusyType] = React.useState<string | null>(
+    null
+  );
+
+  const dossierTargetStudent = React.useMemo(
+    () =>
+      data.students.find((s) => s.studentUserId === dossierTargetId) ?? null,
+    [data.students, dossierTargetId]
+  );
 
   const handleOcrFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -258,13 +337,27 @@ export function ControlEstudiosInscripcionesView({
         </header>
       )}
 
+      {readOnly && (
+        <div className="siga-subsurface rounded-2xl border px-4 py-2.5 text-xs text-muted-foreground">
+          Vista de nómina en solo lectura. Las inscripciones, cambios de sección, recaudos y prosecución son exclusivos de Control de Estudios y Dirección.
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
         {(
-          [
-            { key: "inscribir", label: "Inscribir + Escáner OCR", icon: UserPlus },
-            { key: "nomina", label: `Nómina y Acceso (${data.students.length})`, icon: ShieldCheck },
-            { key: "prosecucion", label: "Prosecución por Lotes", icon: ArrowRightLeft },
-          ] as const
+          readOnly
+            ? ([
+                {
+                  key: "nomina",
+                  label: `Nómina Estudiantil (${data.students.length})`,
+                  icon: ShieldCheck,
+                },
+              ] as const)
+            : ([
+                { key: "inscribir", label: "Inscribir + Escáner OCR", icon: UserPlus },
+                { key: "nomina", label: `Nómina y Acceso (${data.students.length})`, icon: ShieldCheck },
+                { key: "prosecucion", label: "Prosecución por Lotes", icon: ArrowRightLeft },
+              ] as const)
         ).map((t) => {
           const Icon = t.icon;
           return (
@@ -510,57 +603,130 @@ export function ControlEstudiosInscripcionesView({
                   <th className="py-2 pr-4 font-medium">Estudiante</th>
                   <th className="py-2 pr-4 font-medium">Cédula</th>
                   <th className="py-2 pr-4 font-medium">Sección</th>
+                  <th className="py-2 pr-4 font-medium">Recaudos</th>
                   <th className="py-2 pr-4 font-medium">Acceso</th>
-                  <th className="py-2 font-medium text-right">Acción</th>
+                  <th className="py-2 font-medium text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/40">
-                {filteredRoster.map((st) => (
-                  <tr key={st.enrollmentId}>
-                    <td className="py-2.5 pr-4 font-medium text-foreground">
-                      {st.fullName}
-                    </td>
-                    <td className="py-2.5 pr-4 tabular-nums text-foreground">
-                      {st.cedula}
-                    </td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">
-                      {st.sectionLabel}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <span className="siga-subsurface rounded-full border px-2.5 py-0.5 text-[11px]">
-                        {ACCESS_TIER_LABELS[st.accessTier] ?? st.accessTier}
-                      </span>
-                    </td>
-                    <td className="py-2.5 text-right">
-                      {st.accessTier === "suspended" ? (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            handleAccessTier(
-                              st.studentUserId,
-                              "provisional_cedula"
-                            )
-                          }
-                          className="rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-medium text-white"
-                        >
-                          Habilitar provisional
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            handleAccessTier(st.studentUserId, "suspended")
-                          }
-                          className="rounded-full border border-border/70 px-3 py-1 text-[11px] font-medium text-muted-foreground hover:text-rose-500"
-                        >
-                          Suspender
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {filteredRoster.map((st) => {
+                  const verifiedCount = OFFICIAL_RECAUDOS_CHECKLIST.filter((r) =>
+                    st.dossierDocs.some(
+                      (d) => d.documentType === r.type && d.verified
+                    )
+                  ).length;
+
+                  return (
+                    <tr key={st.enrollmentId}>
+                      <td className="py-2.5 pr-4 font-medium text-foreground">
+                        <div>{st.fullName}</div>
+                        <span className="text-[11px] font-normal text-muted-foreground">
+                          {ENROLLMENT_STATUS_LABELS[st.enrollmentStatus] ??
+                            st.enrollmentStatus}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-4 tabular-nums text-foreground">
+                        {st.cedula}
+                      </td>
+                      <td className="py-2.5 pr-4 text-muted-foreground">
+                        {st.sectionLabel}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        {readOnly ? (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums",
+                              verifiedCount >= 5
+                                ? "bg-[var(--fy-soft)] text-[var(--fy-text)]"
+                                : "bg-[var(--fy-amber-bg)] text-[var(--fy-amber)]"
+                            )}
+                          >
+                            <FileCheck2 className="size-3" aria-hidden="true" />
+                            {verifiedCount}/5
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setDossierTargetId(st.studentUserId)}
+                            className={cn(
+                              "inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums transition-colors",
+                              verifiedCount >= 5
+                                ? "bg-[var(--fy-soft)] text-[var(--fy-text)]"
+                                : "bg-[var(--fy-amber-bg)] text-[var(--fy-amber)]"
+                            )}
+                          >
+                            <FileCheck2 className="size-3" aria-hidden="true" />
+                            {verifiedCount}/5
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <span className="siga-subsurface rounded-full border px-2.5 py-0.5 text-[11px]">
+                          {ACCESS_TIER_LABELS[st.accessTier] ?? st.accessTier}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {!readOnly && (
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditStudentTarget(st);
+                                setEditSectionId(st.sectionId);
+                                setEditStatus(
+                                  (st.enrollmentStatus as typeof editStatus) ??
+                                    "active"
+                                );
+                                setEditEmergName(st.emergencyContactName ?? "");
+                                setEditEmergCedula(
+                                  st.emergencyContactCedula ?? ""
+                                );
+                                setEditEmergPhone(
+                                  st.emergencyContactPhone ?? ""
+                                );
+                                setEditEmergRelation(
+                                  st.emergencyContactRelationship ?? ""
+                                );
+                                setEditReason("");
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border/70 px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+                            >
+                              <Pencil className="size-3" aria-hidden="true" />
+                              <span>Ficha</span>
+                            </button>
+
+                            {st.accessTier === "suspended" ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  handleAccessTier(
+                                    st.studentUserId,
+                                    "provisional_cedula"
+                                  )
+                                }
+                                className="cursor-pointer rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-medium text-white"
+                              >
+                                Habilitar
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  handleAccessTier(st.studentUserId, "suspended")
+                                }
+                                className="cursor-pointer rounded-full border border-border/70 px-3 py-1 text-[11px] font-medium text-muted-foreground hover:text-rose-500"
+                              >
+                                Suspender
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -666,6 +832,352 @@ export function ControlEstudiosInscripcionesView({
           )}
         </div>
       )}
+
+      {/* MODAL EDITAR FICHA DE MATRÍCULA */}
+      <Dialog
+        open={Boolean(editStudentTarget)}
+        onOpenChange={(open) => {
+          if (!open && !busy) setEditStudentTarget(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>Editar ficha de matrícula</DialogTitle>
+            <DialogDescription>
+              {editStudentTarget
+                ? `${editStudentTarget.fullName} · ${editStudentTarget.cedula}`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editStudentTarget || submitLockRef.current || busy) return;
+              submitLockRef.current = true;
+              setBusy(true);
+              try {
+                const res = await updateEnrollmentAdminAction({
+                  enrollmentId: editStudentTarget.enrollmentId,
+                  newSectionId: editSectionId || null,
+                  enrollmentStatus: editStatus,
+                  emergencyContactName: editEmergName || null,
+                  emergencyContactCedula: editEmergCedula || null,
+                  emergencyContactPhone: editEmergPhone || null,
+                  emergencyContactRelationship: editEmergRelation || null,
+                  reason: editReason || null,
+                });
+                if (!res.ok) {
+                  toast.error(res.message);
+                  return;
+                }
+                toast.success("Ficha de matrícula actualizada y auditada.");
+                setEditStudentTarget(null);
+                router.refresh();
+              } finally {
+                submitLockRef.current = false;
+                setBusy(false);
+              }
+            }}
+            className="space-y-3.5"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">
+                  Sección asignada
+                </label>
+                <select
+                  value={editSectionId}
+                  onChange={(e) => setEditSectionId(e.target.value)}
+                  disabled={busy}
+                  className="h-9 w-full rounded-xl border border-border bg-background px-3 text-xs outline-none"
+                >
+                  {data.sections.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.gradeYear}.º &quot;{s.sectionLetter}&quot; ·{" "}
+                      {s.mencionName} ({s.enrolledCount}/{s.capacity})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">
+                  Estado de matrícula
+                </label>
+                <select
+                  value={editStatus}
+                  onChange={(e) =>
+                    setEditStatus(e.target.value as typeof editStatus)
+                  }
+                  disabled={busy}
+                  className="h-9 w-full rounded-xl border border-border bg-background px-3 text-xs outline-none"
+                >
+                  <option value="active">Activo</option>
+                  <option value="pre_enrolled">Pre-inscrito</option>
+                  <option value="withdrawn">Retirado</option>
+                  <option value="promoted">Promovido</option>
+                  <option value="graduated">Egresado</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-muted/60 p-3 space-y-2.5">
+              <p className="text-xs font-semibold text-foreground">
+                Contacto de emergencia / Representante legal
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <Input
+                  value={editEmergName}
+                  onChange={(e) => setEditEmergName(e.target.value)}
+                  placeholder="Nombre completo"
+                  disabled={busy}
+                />
+                <Input
+                  value={editEmergCedula}
+                  onChange={(e) => setEditEmergCedula(e.target.value)}
+                  placeholder="Cédula (ej. V-12345678)"
+                  disabled={busy}
+                />
+                <Input
+                  value={editEmergPhone}
+                  onChange={(e) => setEditEmergPhone(e.target.value)}
+                  placeholder="Teléfono"
+                  disabled={busy}
+                />
+                <Input
+                  value={editEmergRelation}
+                  onChange={(e) => setEditEmergRelation(e.target.value)}
+                  placeholder="Parentesco (Madre, Padre...)"
+                  disabled={busy}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">
+                Motivo del ajuste (opcional, queda en bitácora)
+              </label>
+              <Input
+                value={editReason}
+                onChange={(e) => setEditReason(e.target.value)}
+                placeholder="Ej. Cambio de sección solicitado por representante"
+                maxLength={300}
+                disabled={busy}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditStudentTarget(null)}
+                disabled={busy}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy ? (
+                  <Loader2 className="mr-1.5 size-4 animate-spin" />
+                ) : null}
+                Guardar cambios
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL RECAUDOS DEL EXPEDIENTE */}
+      <Dialog
+        open={Boolean(dossierTargetStudent)}
+        onOpenChange={(open) => {
+          if (!open && !dossierBusyType) setDossierTargetId(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>Recaudos oficiales de inscripción</DialogTitle>
+            <DialogDescription>
+              {dossierTargetStudent
+                ? `${dossierTargetStudent.fullName} · ${dossierTargetStudent.cedula}. Marca la entrega física en taquilla o adjunta un respaldo digital (JPG, PNG, WebP o PDF, máx. 5 MB).`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          {dossierTargetStudent ? (
+            <div className="space-y-2.5">
+              {OFFICIAL_RECAUDOS_CHECKLIST.map((reqDoc) => {
+                const existing = dossierTargetStudent.dossierDocs.find(
+                  (d) => d.documentType === reqDoc.type
+                );
+                const isVerified = Boolean(existing?.verified);
+                const isBusyThis = dossierBusyType === reqDoc.type;
+
+                return (
+                  <div
+                    key={reqDoc.type}
+                    className="flex flex-col justify-between gap-2.5 rounded-2xl bg-muted p-3.5 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        {isVerified ? (
+                          <CheckCircle2
+                            className="size-4 shrink-0 text-emerald-600"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <span className="size-4 shrink-0 rounded-full border border-muted-foreground/50" />
+                        )}
+                        <p className="text-xs font-semibold text-foreground">
+                          {reqDoc.label}
+                        </p>
+                      </div>
+                      <p className="mt-0.5 pl-6 text-[11px] text-muted-foreground">
+                        {existing?.hasDigitalFile
+                          ? "Respaldo digital adjunto y verificado"
+                          : isVerified
+                            ? "Verificado físicamente en taquilla"
+                            : "Pendiente por consignar"}
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-0">
+                      {existing?.hasDigitalFile ? (
+                        <a
+                          href={`/api/control-estudios/recaudos?docId=${encodeURIComponent(existing.id)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center gap-1 rounded-full bg-card px-2.5 text-[11px] font-medium text-foreground shadow-xs hover:bg-[var(--fy-soft)]"
+                        >
+                          <ExternalLink className="size-3" aria-hidden="true" />
+                          Ver
+                        </a>
+                      ) : null}
+
+                      <label className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-card px-2.5 text-[11px] font-medium text-foreground shadow-xs hover:bg-[var(--fy-soft)]">
+                        {isBusyThis ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : (
+                          <Upload className="size-3" aria-hidden="true" />
+                        )}
+                        <span>Subir</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          disabled={Boolean(dossierBusyType)}
+                          className="sr-only"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!file) return;
+                            setDossierBusyType(reqDoc.type);
+                            try {
+                              const fd = new FormData();
+                              fd.set(
+                                "studentUserId",
+                                dossierTargetStudent.studentUserId
+                              );
+                              fd.set("documentType", reqDoc.type);
+                              fd.set("file", file);
+                              const res = await fetch(
+                                "/api/control-estudios/recaudos",
+                                { method: "POST", body: fd }
+                              );
+                              const body = await res.json();
+                              if (!res.ok) {
+                                toast.error(
+                                  body?.error ?? "No se pudo subir el recaudo."
+                                );
+                                return;
+                              }
+                              toast.success("Recaudo digital guardado.");
+                              router.refresh();
+                            } finally {
+                              setDossierBusyType(null);
+                            }
+                          }}
+                        />
+                      </label>
+
+                      {isVerified ? (
+                        <button
+                          type="button"
+                          disabled={Boolean(dossierBusyType)}
+                          onClick={async () => {
+                            setDossierBusyType(reqDoc.type);
+                            try {
+                              const res =
+                                await upsertStudentDossierChecklistAction({
+                                  studentUserId:
+                                    dossierTargetStudent.studentUserId,
+                                  documentType: reqDoc.type,
+                                  verified: false,
+                                  remove: true,
+                                });
+                              if (!res.ok) {
+                                toast.error(res.message);
+                                return;
+                              }
+                              toast.success("Marca de recaudo removida.");
+                              router.refresh();
+                            } finally {
+                              setDossierBusyType(null);
+                            }
+                          }}
+                          title="Quitar verificación"
+                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[var(--fy-rose-bg)] px-2.5 text-[11px] font-medium text-[var(--fy-rose)]"
+                        >
+                          <Trash2 className="size-3" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={Boolean(dossierBusyType)}
+                          onClick={async () => {
+                            setDossierBusyType(reqDoc.type);
+                            try {
+                              const res =
+                                await upsertStudentDossierChecklistAction({
+                                  studentUserId:
+                                    dossierTargetStudent.studentUserId,
+                                  documentType: reqDoc.type,
+                                  verified: true,
+                                  remove: false,
+                                });
+                              if (!res.ok) {
+                                toast.error(res.message);
+                                return;
+                              }
+                              toast.success("Recaudo verificado en taquilla.");
+                              router.refresh();
+                            } finally {
+                              setDossierBusyType(null);
+                            }
+                          }}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[var(--fy-700)] px-3 text-[11px] font-semibold text-white"
+                        >
+                          Verificar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDossierTargetId(null)}
+              disabled={Boolean(dossierBusyType)}
+            >
+              Cerrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
