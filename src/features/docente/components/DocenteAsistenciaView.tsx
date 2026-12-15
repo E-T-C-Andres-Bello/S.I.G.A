@@ -126,7 +126,18 @@ export function DocenteAsistenciaView({
   } | null>(null);
 
   // Estado Offline-First PWA
-  const [isOnline, setIsOnline] = React.useState(true);
+  const isOnline = React.useSyncExternalStore(
+    (onStoreChange) => {
+      window.addEventListener("online", onStoreChange);
+      window.addEventListener("offline", onStoreChange);
+      return () => {
+        window.removeEventListener("online", onStoreChange);
+        window.removeEventListener("offline", onStoreChange);
+      };
+    },
+    () => navigator.onLine,
+    () => true
+  );
   const [pendingOfflineCount, setPendingOfflineCount] = React.useState(0);
   const [syncingOffline, setSyncingOffline] = React.useState(false);
 
@@ -200,27 +211,33 @@ export function DocenteAsistenciaView({
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
-    const syncNetworkState = () => {
-      const online = window.navigator.onLine;
-      setIsOnline(online);
-      if (online) {
-        void handleFlushOfflineQueue(true);
-      }
+    let cancelled = false;
+    void listQueuedOfflineMutations()
+      .then((queued) => {
+        if (!cancelled) {
+          setPendingOfflineCount(
+            queued.filter((q) => q.kind === "attendance_batch").length
+          );
+        }
+      })
+      .catch(() => {});
+
+    const syncOnOnline = () => {
+      void handleFlushOfflineQueue(true);
     };
 
-    setIsOnline(window.navigator.onLine);
-    void refreshPendingQueueCount();
     if (window.navigator.onLine) {
-      void handleFlushOfflineQueue(true);
+      void Promise.resolve().then(() => {
+        if (!cancelled) void handleFlushOfflineQueue(true);
+      });
     }
 
-    window.addEventListener("online", syncNetworkState);
-    window.addEventListener("offline", syncNetworkState);
+    window.addEventListener("online", syncOnOnline);
     return () => {
-      window.removeEventListener("online", syncNetworkState);
-      window.removeEventListener("offline", syncNetworkState);
+      cancelled = true;
+      window.removeEventListener("online", syncOnOnline);
     };
-  }, [handleFlushOfflineQueue, refreshPendingQueueCount]);
+  }, [handleFlushOfflineQueue]);
 
   // Recargar nómina y diario al cambiar de asignatura/sección
   const handleAssignmentChange = async (nextAssignmentId: string) => {
@@ -422,7 +439,6 @@ export function DocenteAsistenciaView({
         }
         streamRef.current = null;
       }
-      setQrCameraStatus("idle");
       return;
     }
 
@@ -1333,7 +1349,13 @@ export function DocenteAsistenciaView({
       )}
 
       {/* Modal de Escáner Carnet Digital QR */}
-      <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
+      <Dialog
+        open={qrModalOpen}
+        onOpenChange={(open) => {
+          setQrModalOpen(open);
+          if (!open) setQrCameraStatus("idle");
+        }}
+      >
         <DialogContent className="max-w-md rounded-[20px] border bg-card p-6">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-semibold">

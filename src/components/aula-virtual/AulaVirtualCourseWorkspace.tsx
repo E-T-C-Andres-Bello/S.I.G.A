@@ -57,7 +57,7 @@ import {
   type AulaVirtualCourseWorkspaceData,
   type CourseMaterialType,
   type ExamQuestionType,
-} from "@/features/aula-virtual/teacher-course-data";
+} from "@/features/aula-virtual/teacher-course-types";
 import { cn } from "@/lib/utils";
 
 type CourseTab = "units" | "assignments" | "exams" | "settings";
@@ -359,6 +359,31 @@ export function AulaVirtualCourseWorkspace({
         return;
       }
       toast.success(res.message ?? "Evaluación guardada.");
+      router.refresh();
+    });
+  }
+
+  async function handlePreEvaluateSubmission(submissionId: string) {
+    await runLocked(`preeval-${submissionId}`, async () => {
+      const res = await fetch("/api/ai/docente/evaluacion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "pre_evaluate",
+          submissionId,
+        }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        preEvaluation?: { suggestedScore: number };
+      };
+      if (!res.ok || !json.preEvaluation) {
+        toast.error(json.error ?? "No se pudo analizar la entrega.");
+        return;
+      }
+      toast.success(
+        `Pre-evaluación lista (sugerencia orientativa: ${json.preEvaluation.suggestedScore}/20).`
+      );
       router.refresh();
     });
   }
@@ -1306,6 +1331,59 @@ export function AulaVirtualCourseWorkspace({
                                       <p className="rounded-lg bg-muted p-2.5 text-xs text-foreground">
                                         {sub.textAnswer}
                                       </p>
+                                    ) : null}
+
+                                    {canEdit && sub.textAnswer && sub.textAnswer.trim().length >= 10 ? (
+                                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
+                                        <span className="text-[11px] text-muted-foreground">
+                                          {sub.aiPreEvaluation
+                                            ? `Análisis IA: sugerido ${sub.aiPreEvaluation.suggestedScore}/20 · Similitud máx. en sección: ${sub.aiPreEvaluation.maxSimilarityPercent}%`
+                                            : "Pre-evaluación y control de similitudes disponible"}
+                                        </span>
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline"
+                                          disabled={busyKey === `preeval-${sub.id}`}
+                                          onClick={() =>
+                                            handlePreEvaluateSubmission(sub.id)
+                                          }
+                                          className="h-7 rounded-full px-3 text-[11px]"
+                                        >
+                                          <Sparkles
+                                            className="mr-1 size-3 text-[var(--fy-text)]"
+                                            aria-hidden="true"
+                                          />
+                                          {busyKey === `preeval-${sub.id}`
+                                            ? "Analizando..."
+                                            : sub.aiPreEvaluation
+                                              ? "Reanalizar IA"
+                                              : "Pre-Evaluar IA"}
+                                        </Button>
+                                      </div>
+                                    ) : null}
+
+                                    {sub.aiPreEvaluation ? (
+                                      <div className="space-y-1 rounded-lg border border-border bg-muted/35 p-2.5 text-[11px]">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <Badge className="rounded-full bg-[var(--fy-soft)] text-[var(--fy-text)] text-[10px] tabular-nums">
+                                            Sugerido: {sub.aiPreEvaluation.suggestedScore}/20
+                                          </Badge>
+                                          <Badge
+                                            variant={
+                                              sub.aiPreEvaluation.maxSimilarityPercent >= 45
+                                                ? "destructive"
+                                                : "outline"
+                                            }
+                                            className="rounded-full text-[10px] tabular-nums"
+                                          >
+                                            Similitud: {sub.aiPreEvaluation.maxSimilarityPercent}%
+                                          </Badge>
+                                        </div>
+                                        <p className="text-foreground">
+                                          {sub.aiPreEvaluation.summary}
+                                        </p>
+                                      </div>
                                     ) : null}
                                     {sub.filePath ? (
                                       <p className="text-xs">

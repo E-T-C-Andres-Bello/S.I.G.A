@@ -161,13 +161,25 @@ export function DocenteNotasView({
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
-    void refreshOfflineGradesCount();
+    let cancelled = false;
+    void listQueuedOfflineMutations()
+      .then((queued) => {
+        if (!cancelled) {
+          setPendingOfflineGrades(
+            queued.filter((q) => q.kind === "grade_entry").length
+          );
+        }
+      })
+      .catch(() => {});
     const onOnline = () => {
       void handleFlushOfflineGrades(true);
     };
     window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
-  }, [handleFlushOfflineGrades, refreshOfflineGradesCount]);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", onOnline);
+    };
+  }, [handleFlushOfflineGrades]);
 
   const loadMatrix = React.useCallback(
     async (assignmentId: string, momentoId: string) => {

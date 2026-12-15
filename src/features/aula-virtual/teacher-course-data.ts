@@ -1,152 +1,19 @@
 import type { DashboardUserProfile } from "@/lib/auth/dashboard-session";
 import { isNeonDatabaseConfigured, withUserDb } from "@/lib/db/neon";
+import type {
+  AssignmentAiPreEvaluationDto,
+  AulaVirtualCourseWorkspaceData,
+  CourseAssignmentDto,
+  CourseAssignmentSubmissionDto,
+  CourseEvaluationItemOptionDto,
+  CourseExamQuestionTeacherDto,
+  CourseMaterialDto,
+  CourseMaterialType,
+  CourseSiblingSectionDto,
+  ExamQuestionType,
+} from "./teacher-course-types";
 
-export type CourseMaterialType =
-  | "pdf"
-  | "slides"
-  | "video_link"
-  | "code_snippet"
-  | "guide";
-
-export type ExamQuestionType =
-  | "single_choice"
-  | "multiple_choice"
-  | "true_false";
-
-export const MATERIAL_TYPE_LABELS: Record<CourseMaterialType, string> = {
-  pdf: "Guía PDF",
-  slides: "Presentación / Láminas",
-  video_link: "Video Explicativo",
-  code_snippet: "Práctica / Código",
-  guide: "Guía de Estudio",
-};
-
-export const QUESTION_TYPE_LABELS: Record<ExamQuestionType, string> = {
-  single_choice: "Selección Simple",
-  multiple_choice: "Selección Múltiple",
-  true_false: "Verdadero o Falso",
-};
-
-export interface CourseSiblingSectionDto {
-  teacherAssignmentId: string;
-  sectionLabel: string;
-  teacherName: string;
-  isPublished: boolean;
-}
-
-export interface CourseMaterialDto {
-  id: string;
-  courseModuleId: string;
-  title: string;
-  materialType: CourseMaterialType;
-  storagePathOrUrl: string;
-  ragStatus: string;
-  createdAt: string;
-}
-
-export interface CourseAssignmentSubmissionDto {
-  id: string;
-  assignmentId: string;
-  enrollmentId: string;
-  studentName: string;
-  studentCedula: string | null;
-  filePath: string | null;
-  textAnswer: string | null;
-  submittedAt: string;
-  isLate: boolean;
-  teacherFeedback: string | null;
-  syncedScore: number | null;
-  syncedLiteral: string | null;
-}
-
-export interface CourseAssignmentDto {
-  id: string;
-  courseModuleId: string;
-  title: string;
-  instructions: string;
-  dueAt: string | null;
-  allowLate: boolean;
-  rubricItems: Array<{ criteria: string; maxPoints: number }>;
-  linkedEvaluationItemId: string | null;
-  submissions: CourseAssignmentSubmissionDto[];
-  mySubmission: CourseAssignmentSubmissionDto | null;
-}
-
-export interface CourseModuleDto {
-  id: string;
-  title: string;
-  sortOrder: number;
-  isVisible: boolean;
-  materials: CourseMaterialDto[];
-  assignments: CourseAssignmentDto[];
-}
-
-export interface CourseExamQuestionTeacherDto {
-  id: string;
-  questionType: ExamQuestionType;
-  prompt: string;
-  options: string[];
-  correctAnswer: number | number[];
-  points: number;
-  generatedByAi: boolean;
-  sortOrder: number;
-}
-
-export interface CourseOnlineExamDto {
-  id: string;
-  title: string;
-  opensAt: string;
-  closesAt: string;
-  isCurrentlyOpen: boolean;
-  durationMinutes: number;
-  maxAttempts: number;
-  syncToEvaluationItemId: string | null;
-  questionCount: number;
-  questions: CourseExamQuestionTeacherDto[];
-  myAttemptsCount: number;
-  myBestScore: number | null;
-  attemptsSummary: Array<{
-    id: string;
-    studentName: string;
-    attemptNumber: number;
-    computedScore: number | null;
-    submittedAt: string | null;
-  }>;
-}
-
-export interface CourseEvaluationItemOptionDto {
-  id: string;
-  title: string;
-  evaluationType: string;
-  weightPercent: number;
-  maxPoints: number;
-  momentoName: string;
-  planStatus: "draft" | "published" | "locked";
-  linkedAssignmentId: string | null;
-  linkedExamId: string | null;
-}
-
-export interface AulaVirtualCourseWorkspaceData {
-  mode: "teacher" | "supervisor" | "student";
-  canEdit: boolean;
-  teacherAssignmentId: string | null;
-  virtualCourseId: string | null;
-  curriculumSubjectId: string;
-  subjectCode: string;
-  subjectName: string;
-  gradingScale: "NUMERIC_1_20" | "LITERAL_A_E";
-  sectionLabel: string | null;
-  teacherName: string | null;
-  mencionName: string | null;
-  gradeYear: number | null;
-  welcomeMessage: string;
-  aiTutorEnabled: boolean;
-  isPublished: boolean;
-  siblingSections: CourseSiblingSectionDto[];
-  modules: CourseModuleDto[];
-  exams: CourseOnlineExamDto[];
-  evaluationItems: CourseEvaluationItemOptionDto[];
-}
+export * from "./teacher-course-types";
 
 interface StaffMatchRow {
   teacher_assignment_id: string;
@@ -200,6 +67,32 @@ function parseRubric(raw: unknown): Array<{ criteria: string; maxPoints: number 
 function parseStringArray(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((item) => String(item ?? "").trim()).filter(Boolean);
+}
+
+function parseAiPreEvaluation(raw: unknown): AssignmentAiPreEvaluationDto | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const suggestedScore = Number(r.suggestedScore ?? r.suggested_score ?? NaN);
+  const summary = typeof r.summary === "string" ? r.summary.trim() : "";
+  if (!Number.isFinite(suggestedScore) || !summary) return null;
+  const maxSimilarityPercent = Math.max(
+    0,
+    Math.min(100, Number(r.maxSimilarityPercent ?? r.max_similarity_percent ?? 0) || 0)
+  );
+  const similarSubmissionCount = Math.max(
+    0,
+    Math.trunc(Number(r.similarSubmissionCount ?? r.similar_submission_count ?? 0) || 0)
+  );
+  return {
+    suggestedScore: Math.max(0, Math.min(20, suggestedScore)),
+    maxSimilarityPercent,
+    similarSubmissionCount,
+    summary,
+    strengths: parseStringArray(r.strengths),
+    improvements: parseStringArray(r.improvements),
+    analyzedAt:
+      typeof r.analyzedAt === "string" ? r.analyzedAt : new Date().toISOString(),
+  };
 }
 
 function parseCorrectAnswer(raw: unknown): number | number[] {
@@ -421,6 +314,7 @@ export async function getAulaVirtualCourseWorkspaceData(
           teacherFeedback: s.teacher_feedback,
           syncedScore: null,
           syncedLiteral: null,
+          aiPreEvaluation: null,
         });
       }
 
@@ -712,6 +606,7 @@ export async function getAulaVirtualCourseWorkspaceData(
           text_answer: string | null;
           submitted_at: string;
           is_late: boolean;
+          ai_pre_evaluation: unknown;
           teacher_feedback: string | null;
           synced_score: string | number | null;
           synced_literal: string | null;
@@ -725,6 +620,7 @@ export async function getAulaVirtualCourseWorkspaceData(
                   s.text_answer,
                   s.submitted_at,
                   s.is_late,
+                  s.ai_pre_evaluation,
                   s.teacher_feedback,
                   ss.numeric_score AS synced_score,
                   ss.literal_grade AS synced_literal
@@ -821,6 +717,7 @@ export async function getAulaVirtualCourseWorkspaceData(
         submittedAt: s.submitted_at,
         isLate: s.is_late,
         teacherFeedback: s.teacher_feedback,
+        aiPreEvaluation: parseAiPreEvaluation(s.ai_pre_evaluation),
         syncedScore:
           s.synced_score !== null && s.synced_score !== undefined
             ? Number(s.synced_score)

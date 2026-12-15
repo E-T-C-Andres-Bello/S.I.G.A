@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { ExamQuestionType } from "./teacher-course-data";
+import type { ExamQuestionType } from "./teacher-course-types";
 import {
   resolveDashboardUserContextOrNull,
   type DashboardUserProfile,

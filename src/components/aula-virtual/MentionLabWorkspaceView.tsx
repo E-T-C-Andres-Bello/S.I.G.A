@@ -55,6 +55,23 @@ function formatShortDate(iso: string): string {
   }).format(parsed);
 }
 
+function computeIpv4Cidr(ipStr: string, prefixNum: number): string | null {
+  const parts = ipStr.trim().split(".");
+  if (parts.length !== 4) return null;
+  const nums = parts.map((p) => Number(p));
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+  const prefix = Math.max(1, Math.min(32, Math.trunc(prefixNum)));
+  const ipInt =
+    (((nums[0] << 24) | (nums[1] << 16) | (nums[2] << 8) | nums[3]) >>> 0);
+  const maskInt = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+  const netInt = (ipInt & maskInt) >>> 0;
+  const bcastInt = (netInt | (~maskInt >>> 0)) >>> 0;
+  const toDots = (v: number) =>
+    `${(v >>> 24) & 255}.${(v >>> 16) & 255}.${(v >>> 8) & 255}.${v & 255}`;
+  const usable = prefix >= 31 ? (prefix === 32 ? 1 : 2) : Math.pow(2, 32 - prefix) - 2;
+  return `Red: ${toDots(netInt)}/${prefix} | Máscara: ${toDots(maskInt)} | Broadcast: ${toDots(bcastInt)} | Hosts utilizables: ${usable}`;
+}
+
 export function MentionLabWorkspaceView({
   data,
   primaryRole,
@@ -80,6 +97,19 @@ export function MentionLabWorkspaceView({
   const [evalDrafts, setEvalDrafts] = useState<
     Record<string, { score: string; feedback: string }>
   >({});
+
+  // Interactive Lab Tool Calculators (Telemática IPv4 / Aduanas CIF-FOB)
+  const [cidrIp, setCidrIp] = useState("192.168.10.14");
+  const [cidrPrefix, setCidrPrefix] = useState("26");
+  const [fobVal, setFobVal] = useState("1200");
+  const [freightVal, setFreightVal] = useState("180");
+  const [insurVal, setInsurVal] = useState("24");
+  const [tariffPct, setTariffPct] = useState("12");
+
+  const cidrSummary = computeIpv4Cidr(cidrIp, Number(cidrPrefix) || 24);
+  const cifTotal =
+    (Number(fobVal) || 0) + (Number(freightVal) || 0) + (Number(insurVal) || 0);
+  const tariffTotal = cifTotal * ((Number(tariffPct) || 0) / 100);
 
   const returnHref = ROLE_HOME_PATH[primaryRole] ?? "/docente";
 
@@ -295,6 +325,93 @@ export function MentionLabWorkspaceView({
           <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
             {/* Columna Izquierda: Escenarios Prácticos + Formulario Docente */}
             <div className="space-y-5 lg:col-span-7">
+              {data.slug === "telematica" ? (
+                <section className="space-y-2.5 rounded-[20px] bg-card p-4 shadow-[var(--fy-shadow)]">
+                  <h2 className="text-xs font-semibold text-foreground">
+                    Simulador Rápido · Calculadora de Subredes IPv4 / CIDR
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      value={cidrIp}
+                      onChange={(e) => setCidrIp(e.target.value)}
+                      placeholder="192.168.10.14"
+                      aria-label="Dirección IPv4"
+                      className="h-8 w-44 rounded-xl bg-muted font-mono text-xs"
+                    />
+                    <span className="text-xs font-semibold text-muted-foreground">/</span>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={32}
+                      value={cidrPrefix}
+                      onChange={(e) => setCidrPrefix(e.target.value)}
+                      aria-label="Prefijo CIDR"
+                      className="h-8 w-20 rounded-xl bg-muted font-mono text-xs tabular-nums"
+                    />
+                  </div>
+                  <p className="rounded-xl bg-muted px-3 py-2 font-mono text-[11px] text-foreground">
+                    {cidrSummary ?? "Ingresa una IPv4 válida (ej. 192.168.10.14) y prefijo 1–32."}
+                  </p>
+                </section>
+              ) : null}
+
+              {data.slug === "aduanas" ? (
+                <section className="space-y-2.5 rounded-[20px] bg-card p-4 shadow-[var(--fy-shadow)]">
+                  <h2 className="text-xs font-semibold text-foreground">
+                    Simulador Rápido · Liquidación Aduanera CIF / FOB y Arancel
+                  </h2>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div>
+                      <label className="mb-1 block text-[10px] text-muted-foreground">FOB (USD)</label>
+                      <Input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={fobVal}
+                        onChange={(e) => setFobVal(e.target.value)}
+                        className="h-8 rounded-xl bg-muted text-xs tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-muted-foreground">Flete (USD)</label>
+                      <Input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={freightVal}
+                        onChange={(e) => setFreightVal(e.target.value)}
+                        className="h-8 rounded-xl bg-muted text-xs tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-muted-foreground">Seguro (USD)</label>
+                      <Input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={insurVal}
+                        onChange={(e) => setInsurVal(e.target.value)}
+                        className="h-8 rounded-xl bg-muted text-xs tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-muted-foreground">Alícuota %</label>
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.5"
+                        value={tariffPct}
+                        onChange={(e) => setTariffPct(e.target.value)}
+                        className="h-8 rounded-xl bg-muted text-xs tabular-nums"
+                      />
+                    </div>
+                  </div>
+                  <p className="rounded-xl bg-muted px-3 py-2 text-xs tabular-nums text-foreground">
+                    Valor CIF: <strong>${cifTotal.toFixed(2)}</strong> · Arancel estimado: <strong>${tariffTotal.toFixed(2)}</strong> · Base + Arancel: <strong>${(cifTotal + tariffTotal).toFixed(2)}</strong>
+                  </p>
+                </section>
+              ) : null}
               {data.canManage ? (
                 <form
                   onSubmit={handleCreateScenario}
