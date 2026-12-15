@@ -469,7 +469,10 @@ export function AulaVirtualCampusView({
                         const isStarred = starredCodes.includes(
                           course.subjectCode
                         );
-                        const courseHref = `/aula-virtual/${encodeURIComponent(course.subjectCode)}`;
+                        const courseHref =
+                          data.roleMode === "staff" && course.teacherAssignmentId
+                            ? `/aula-virtual/${encodeURIComponent(course.subjectCode)}?asignacion=${encodeURIComponent(course.teacherAssignmentId)}`
+                            : `/aula-virtual/${encodeURIComponent(course.subjectCode)}`;
 
                         return (
                           <article
@@ -805,14 +808,26 @@ export function AulaVirtualCampusView({
                     </div>
                   </div>
 
-                  <Link
-                    href="/estudiante/asignaturas?vista=mapa"
-                    className="siga-ghost siga-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors"
-                  >
-                    <Sparkles className="size-3.5" aria-hidden="true" />
-                    <span>Ver Pensum de la Mención</span>
-                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {data.labShortcut ? (
+                      <Link
+                        href={data.labShortcut.href}
+                        className="siga-primary siga-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors"
+                      >
+                        <Cpu className="size-3.5" aria-hidden="true" />
+                        <span>Abrir Laboratorio</span>
+                        <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                      </Link>
+                    ) : null}
+                    <Link
+                      href="/estudiante/asignaturas?vista=mapa"
+                      className="siga-ghost siga-focus inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors"
+                    >
+                      <Sparkles className="size-3.5" aria-hidden="true" />
+                      <span>Ver Pensum de la Mención</span>
+                      <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
                 </div>
 
                 {data.labShortcut ? (

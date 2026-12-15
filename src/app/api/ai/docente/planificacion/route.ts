@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { redactSigaPiiForLlm } from "@/lib/analytics/sentry-scrub";
-import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
+import { assertAuthorizedRole } from "@/lib/auth/rbac";
 import { getGeminiServerApiKey } from "@/lib/auth/server-secrets";
-import { verifyPreEnrolledAccess } from "@/lib/auth/verification";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 const aiPlanningRequestSchema = z.object({
@@ -42,24 +42,25 @@ export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   try {
-    if (!isAuthConfigured()) {
+    const resolved = await resolveDashboardUserContextOrNull();
+    if (!resolved.ok) {
+      const status =
+        resolved.reason === "not_configured"
+          ? 503
+          : resolved.reason === "no_session"
+            ? 401
+            : 403;
       return NextResponse.json(
-        { error: "Servicio de autenticación no disponible." },
-        { status: 503 }
+        { error: "Acceso no autorizado. Inicia sesión en el portal docente." },
+        { status }
       );
     }
 
-    const session = await getServerAuthSession();
-    if (!session) {
-      return NextResponse.json(
-        { error: "Acceso no autorizado. Inicia sesión en el portal docente." },
-        { status: 401 }
-      );
-    }
+    const { profile } = resolved;
 
     const rate = await enforceRateLimit({
       namespace: "ai_docente_planificacion",
-      clientKey: session.authUserId,
+      clientKey: profile.authUserId,
       limit: 10,
       windowMs: 10 * 60_000,
     });
@@ -76,18 +77,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const access = await verifyPreEnrolledAccess({
-      authUserId: session.authUserId,
-      email: session.email,
-      loginMethod: "credentials",
-    });
-
-    if (
-      !access.ok ||
-      !["docente", "coordinador_mencion", "direccion", "control_estudios"].includes(
-        access.primaryRole
-      )
-    ) {
+    const authCheck = assertAuthorizedRole(
+      profile,
+      ["docente", "coordinador_mencion", "subdirector_academico", "direccion", "control_estudios"],
+      { requireVerifiedWorkspace: true }
+    );
+    if (!authCheck.ok) {
       return NextResponse.json(
         { error: "No cuentas con permisos docentes para generar planificaciones con IA." },
         { status: 403 }
@@ -232,9 +227,27 @@ Genera la propuesta curricular y plan de evaluación ponderado en JSON válido.`
       );
     }
 
+    // Garantiza que las ponderaciones sugeridas sumen exactamente 100 %
+    const proposal = validatedProposal.data;
+    const sumWeights = proposal.suggestedItems.reduce(
+      (acc, item) => acc + Math.round(item.weightPercent),
+      0
+    );
+    if (sumWeights !== 100 && proposal.suggestedItems.length > 0) {
+      const normalized = proposal.suggestedItems.map((it) => ({
+        ...it,
+        weightPercent: Math.max(1, Math.round((it.weightPercent / (sumWeights || 100)) * 100)),
+      }));
+      const diff =
+        100 - normalized.reduce((acc, it) => acc + it.weightPercent, 0);
+      const last = normalized[normalized.length - 1]!;
+      last.weightPercent = Math.max(1, last.weightPercent + diff);
+      proposal.suggestedItems = normalized;
+    }
+
     return NextResponse.json({
       success: true,
-      proposal: validatedProposal.data,
+      proposal,
     });
   } catch (error) {
     console.error("Error en API de planificación IA:", error);

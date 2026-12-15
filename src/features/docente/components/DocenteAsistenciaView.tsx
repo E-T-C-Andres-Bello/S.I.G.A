@@ -1,27 +1,34 @@
-﻿"use client";
+"use client";
 
 import * as React from "react";
-import { motion, AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
   AlertTriangle,
-  BookOpen,
-  Calendar,
-  CalendarDays,
+  Camera,
   Check,
   CheckCircle2,
-  Clock,
-  HeartHandshake,
+  CloudOff,
   Loader2,
+  QrCode,
+  RefreshCw,
   Save,
   Send,
-  ShieldCheck,
-  UserCheck,
   Users,
   UserX,
+  Wifi,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -30,12 +37,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  enqueueOfflineMutation,
+  flushPendingOfflineMutations,
+  listQueuedOfflineMutations,
+} from "@/lib/offline/mutation-queue";
+import {
+  getDocenteSectionAttendanceContextAction,
   reportTeacherAbsenceAction,
   saveAttendanceSessionAction,
   saveClassDiaryAction,
+  verifyStudentCarnetQrAction,
 } from "../docente-actions";
 import {
-  ATTENDANCE_STATUS_LABELS,
+  TEACHER_ABSENCE_REASON_LABELS,
+  TEACHER_ABSENCE_STATUS_LABELS,
   type AttendanceRecordStatus,
   type ClassDiaryEntryDto,
   type MomentoOption,
@@ -47,6 +62,7 @@ import {
 interface Props {
   assignments: TeacherSectionAssignment[];
   momentos: MomentoOption[];
+  initialMomentoId?: string;
   initialStudents: SectionStudentItem[];
   initialDiary: ClassDiaryEntryDto[];
   initialAbsences: TeacherAbsenceDto[];
@@ -61,29 +77,69 @@ const SCHEDULE_BLOCKS = [
   "Bloque 9-10 (2:00 PM – 3:30 PM)",
 ];
 
+interface BarcodeDetectorResult {
+  rawValue?: string;
+}
+
+interface BarcodeDetectorInstance {
+  detect(source: ImageBitmapSource): Promise<BarcodeDetectorResult[]>;
+}
+
+interface BarcodeDetectorConstructor {
+  new (options?: { formats?: string[] }): BarcodeDetectorInstance;
+}
+
 export function DocenteAsistenciaView({
   assignments,
   momentos,
+  initialMomentoId,
   initialStudents,
   initialDiary,
   initialAbsences,
   todayIso,
 }: Props) {
-  const [activeTab, setActiveTab] = React.useState<"asistencia" | "diario" | "inasistencia">("asistencia");
+  const [activeTab, setActiveTab] = React.useState<
+    "asistencia" | "diario" | "inasistencia"
+  >("asistencia");
 
   const [selectedAssignmentId, setSelectedAssignmentId] = React.useState<string>(
     assignments[0]?.assignmentId ?? ""
   );
-
   const [selectedMomentoId, setSelectedMomentoId] = React.useState<string>(
-    momentos[0]?.id ?? ""
+    initialMomentoId ||
+      momentos.find((m) => m.status === "open")?.id ||
+      momentos[0]?.id ||
+      ""
   );
 
   const [sessionDate, setSessionDate] = React.useState(todayIso);
-  const [selectedBlock, setSelectedBlock] = React.useState(SCHEDULE_BLOCKS[0] ?? "Bloque 1");
+  const [selectedBlock, setSelectedBlock] = React.useState(
+    SCHEDULE_BLOCKS[0] ?? "Bloque 1-2 (7:00 AM – 8:30 AM)"
+  );
   const [students, setStudents] = React.useState<SectionStudentItem[]>(initialStudents);
+  const [loadingSection, setLoadingSection] = React.useState(false);
   const [savingAttendance, setSavingAttendance] = React.useState(false);
-  const [feedback, setFeedback] = React.useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [qrVerifiedIds, setQrVerifiedIds] = React.useState<string[]>([]);
+  const [feedback, setFeedback] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  // Estado Offline-First PWA
+  const [isOnline, setIsOnline] = React.useState(true);
+  const [pendingOfflineCount, setPendingOfflineCount] = React.useState(0);
+  const [syncingOffline, setSyncingOffline] = React.useState(false);
+
+  // Escáner Carnet QR
+  const [qrModalOpen, setQrModalOpen] = React.useState(false);
+  const [qrManualToken, setQrManualToken] = React.useState("");
+  const [qrCameraStatus, setQrCameraStatus] = React.useState<
+    "idle" | "scanning" | "unsupported" | "error"
+  >("idle");
+  const [qrVerifying, setQrVerifying] = React.useState(false);
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const streamRef = React.useRef<MediaStream | null>(null);
+  const lastScannedRef = React.useRef<{ token: string; at: number } | null>(null);
 
   // Estados del Diario de Clases
   const [diaryDate, setDiaryDate] = React.useState(todayIso);
@@ -95,16 +151,98 @@ export function DocenteAsistenciaView({
 
   // Estados de Inasistencia Docente
   const [absenceDate, setAbsenceDate] = React.useState(todayIso);
-  const [absenceCategory, setAbsenceCategory] = React.useState<"medical" | "personal" | "institutional">("personal");
+  const [absenceCategory, setAbsenceCategory] = React.useState<
+    "medical" | "personal" | "institutional"
+  >("personal");
   const [absenceObservation, setAbsenceObservation] = React.useState("");
-  const [absenceBlocks, setAbsenceBlocks] = React.useState<string[]>([SCHEDULE_BLOCKS[0] ?? "Bloque 1-2"]);
-  const [absencesList, setAbsencesList] = React.useState<TeacherAbsenceDto[]>(initialAbsences);
+  const [absenceBlocks, setAbsenceBlocks] = React.useState<string[]>([
+    SCHEDULE_BLOCKS[0] ?? "Bloque 1-2 (7:00 AM – 8:30 AM)",
+  ]);
+  const [absencesList, setAbsencesList] =
+    React.useState<TeacherAbsenceDto[]>(initialAbsences);
   const [savingAbsence, setSavingAbsence] = React.useState(false);
 
-  const currentAssignment = React.useMemo(
-    () => assignments.find((a) => a.assignmentId === selectedAssignmentId),
-    [assignments, selectedAssignmentId]
+  const submitLockRef = React.useRef(false);
+
+  const refreshPendingQueueCount = React.useCallback(async () => {
+    try {
+      const queued = await listQueuedOfflineMutations();
+      setPendingOfflineCount(
+        queued.filter((q) => q.kind === "attendance_batch").length
+      );
+    } catch {
+      // IndexedDB no disponible
+    }
+  }, []);
+
+  const handleFlushOfflineQueue = React.useCallback(
+    async (silent = false) => {
+      if (typeof window === "undefined" || !window.navigator.onLine) return;
+      setSyncingOffline(true);
+      try {
+        const { syncedCount, failedCount } = await flushPendingOfflineMutations();
+        await refreshPendingQueueCount();
+        if (syncedCount > 0) {
+          toast.success(
+            `Se sincronizó ${syncedCount} pase(s) de asistencia guardado(s) sin conexión.`
+          );
+        } else if (!silent && failedCount > 0) {
+          toast.error(
+            "Algunos pases pendientes no pudieron sincronizarse aún. Intenta nuevamente."
+          );
+        }
+      } finally {
+        setSyncingOffline(false);
+      }
+    },
+    [refreshPendingQueueCount]
   );
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncNetworkState = () => {
+      const online = window.navigator.onLine;
+      setIsOnline(online);
+      if (online) {
+        void handleFlushOfflineQueue(true);
+      }
+    };
+
+    setIsOnline(window.navigator.onLine);
+    void refreshPendingQueueCount();
+    if (window.navigator.onLine) {
+      void handleFlushOfflineQueue(true);
+    }
+
+    window.addEventListener("online", syncNetworkState);
+    window.addEventListener("offline", syncNetworkState);
+    return () => {
+      window.removeEventListener("online", syncNetworkState);
+      window.removeEventListener("offline", syncNetworkState);
+    };
+  }, [handleFlushOfflineQueue, refreshPendingQueueCount]);
+
+  // Recargar nómina y diario al cambiar de asignatura/sección
+  const handleAssignmentChange = async (nextAssignmentId: string) => {
+    setSelectedAssignmentId(nextAssignmentId);
+    setQrVerifiedIds([]);
+    setFeedback(null);
+    setLoadingSection(true);
+
+    try {
+      const ctx = await getDocenteSectionAttendanceContextAction(nextAssignmentId);
+      if (ctx.success) {
+        setStudents(ctx.students);
+        setDiaryList(ctx.diary);
+      } else {
+        toast.error("No se pudo cargar la nómina de la sección seleccionada.");
+      }
+    } catch {
+      toast.error("Error de conexión al consultar los estudiantes de la sección.");
+    } finally {
+      setLoadingSection(false);
+    }
+  };
 
   // Resumen de asistencia
   const stats = React.useMemo(() => {
@@ -127,61 +265,262 @@ export function DocenteAsistenciaView({
     setStudents((prev) => prev.map((s) => ({ ...s, status })));
   };
 
-  const handleUpdateStudentStatus = (enrollmentId: string, status: AttendanceRecordStatus) => {
+  const handleUpdateStudentStatus = (
+    enrollmentId: string,
+    status: AttendanceRecordStatus
+  ) => {
     setStudents((prev) =>
       prev.map((s) => (s.enrollmentId === enrollmentId ? { ...s, status } : s))
     );
   };
 
-  const handleSaveAttendance = async () => {
-    if (!selectedAssignmentId || !selectedMomentoId) return;
-    setSavingAttendance(true);
-    setFeedback(null);
-
-    const res = await saveAttendanceSessionAction({
-      teacherAssignmentId: selectedAssignmentId,
-      momentoId: selectedMomentoId,
-      sessionDate,
-      blockLabel: selectedBlock,
-      recordedMode: "online",
-      records: students.map((s) => ({
-        enrollmentId: s.enrollmentId,
-        status: s.status,
-        note: s.note ?? null,
-      })),
-    });
-
-    setSavingAttendance(false);
-    if (res.success) {
-      setFeedback({ type: "success", text: res.message });
-    } else {
-      setFeedback({ type: "error", text: res.message });
+  const queueAttendanceOffline = async (
+    mode: "offline_pwa" | "qr_scan"
+  ): Promise<boolean> => {
+    try {
+      await enqueueOfflineMutation({
+        dedupKey: `attendance:${selectedAssignmentId}:${sessionDate}:${selectedBlock}`,
+        kind: "attendance_batch",
+        payload: {
+          teacherAssignmentId: selectedAssignmentId,
+          momentoId: selectedMomentoId,
+          sessionDate,
+          blockLabel: selectedBlock,
+          recordedMode: mode,
+          records: students.map((s) => ({
+            enrollment_id: s.enrollmentId,
+            status: s.status,
+            note: s.note,
+            client_mutation_id: crypto.randomUUID(),
+          })),
+        },
+      });
+      await refreshPendingQueueCount();
+      return true;
+    } catch {
+      return false;
     }
   };
 
+  const handleSaveAttendance = async () => {
+    if (!selectedAssignmentId || !selectedMomentoId || submitLockRef.current) return;
+    if (students.length === 0) return;
+
+    submitLockRef.current = true;
+    setSavingAttendance(true);
+    setFeedback(null);
+
+    const recordedMode: "online" | "offline_pwa" | "qr_scan" =
+      qrVerifiedIds.length > 0 ? "qr_scan" : "online";
+
+    try {
+      if (typeof window !== "undefined" && !window.navigator.onLine) {
+        const queued = await queueAttendanceOffline("offline_pwa");
+        if (queued) {
+          const msg =
+            "Sin conexión: la asistencia se guardó en tu dispositivo y se sincronizará automáticamente al recuperar señal.";
+          setFeedback({ type: "success", text: msg });
+          toast.success("Asistencia encolada localmente (Modo Sin Conexión).");
+        } else {
+          setFeedback({
+            type: "error",
+            text: "No hay conexión y no se pudo guardar en el almacenamiento local.",
+          });
+        }
+        return;
+      }
+
+      const res = await saveAttendanceSessionAction({
+        teacherAssignmentId: selectedAssignmentId,
+        momentoId: selectedMomentoId,
+        sessionDate,
+        blockLabel: selectedBlock,
+        recordedMode,
+        records: students.map((s) => ({
+          enrollmentId: s.enrollmentId,
+          status: s.status,
+          note: s.note ?? null,
+        })),
+      });
+
+      if (res.success) {
+        setFeedback({ type: "success", text: res.message });
+        toast.success(res.message);
+      } else {
+        setFeedback({ type: "error", text: res.message });
+      }
+    } catch {
+      const queued = await queueAttendanceOffline("offline_pwa");
+      if (queued) {
+        const msg =
+          "Conexión inestable: la asistencia quedó resguardada localmente y se sincronizará al restablecer la red.";
+        setFeedback({ type: "success", text: msg });
+        toast.info("Respaldada en cola local para sincronización automática.");
+      } else {
+        setFeedback({
+          type: "error",
+          text: "No se pudo registrar la asistencia. Intenta nuevamente.",
+        });
+      }
+    } finally {
+      setSavingAttendance(false);
+      submitLockRef.current = false;
+    }
+  };
+
+  const processQrToken = React.useCallback(
+    async (rawToken: string) => {
+      const clean = rawToken.trim();
+      if (!clean || !selectedAssignmentId || qrVerifying) return;
+
+      const now = Date.now();
+      if (
+        lastScannedRef.current &&
+        lastScannedRef.current.token === clean &&
+        now - lastScannedRef.current.at < 3000
+      ) {
+        return;
+      }
+      lastScannedRef.current = { token: clean, at: now };
+
+      setQrVerifying(true);
+      try {
+        const res = await verifyStudentCarnetQrAction({
+          teacherAssignmentId: selectedAssignmentId,
+          token: clean,
+        });
+        if (res.success && res.enrollmentId) {
+          const matchedId = res.enrollmentId;
+          setStudents((prev) =>
+            prev.map((st) =>
+              st.enrollmentId === matchedId ? { ...st, status: "present" } : st
+            )
+          );
+          setQrVerifiedIds((prev) =>
+            prev.includes(matchedId) ? prev : [...prev, matchedId]
+          );
+          setQrManualToken("");
+          toast.success(res.message);
+        } else {
+          toast.error(res.message);
+        }
+      } catch {
+        toast.error("No se pudo validar el código QR en este momento.");
+      } finally {
+        setQrVerifying(false);
+      }
+    },
+    [qrVerifying, selectedAssignmentId]
+  );
+
+  // Ciclo de cámara + BarcodeDetector cuando el modal QR está abierto
+  React.useEffect(() => {
+    if (!qrModalOpen) {
+      if (streamRef.current) {
+        for (const track of streamRef.current.getTracks()) {
+          track.stop();
+        }
+        streamRef.current = null;
+      }
+      setQrCameraStatus("idle");
+      return;
+    }
+
+    let cancelled = false;
+    let rafTimer: number | null = null;
+
+    const startCamera = async () => {
+      const DetectorCtor = (
+        window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
+      ).BarcodeDetector;
+
+      if (!navigator.mediaDevices?.getUserMedia || !DetectorCtor) {
+        if (!cancelled) setQrCameraStatus("unsupported");
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+        setQrCameraStatus("scanning");
+
+        const detector = new DetectorCtor({ formats: ["qr_code"] });
+        const tick = async () => {
+          if (cancelled) return;
+          if (videoRef.current && videoRef.current.readyState >= 2) {
+            try {
+              const codes = await detector.detect(videoRef.current);
+              const raw = codes[0]?.rawValue?.trim();
+              if (raw) {
+                void processQrToken(raw);
+              }
+            } catch {
+              // Ignorar frame ilegible
+            }
+          }
+          if (!cancelled) {
+            rafTimer = window.setTimeout(() => {
+              void tick();
+            }, 550);
+          }
+        };
+        void tick();
+      } catch {
+        if (!cancelled) setQrCameraStatus("error");
+      }
+    };
+
+    void startCamera();
+
+    return () => {
+      cancelled = true;
+      if (rafTimer !== null) {
+        window.clearTimeout(rafTimer);
+      }
+      if (streamRef.current) {
+        for (const track of streamRef.current.getTracks()) {
+          track.stop();
+        }
+        streamRef.current = null;
+      }
+    };
+  }, [processQrToken, qrModalOpen]);
+
   const handleSaveDiary = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     if (!topicCovered.trim()) {
       setFeedback({ type: "error", text: "El tema dictado es obligatorio." });
       return;
     }
 
+    submitLockRef.current = true;
     setSavingDiary(true);
     setFeedback(null);
 
-    const res = await saveClassDiaryAction({
-      teacherAssignmentId: selectedAssignmentId,
-      entryDate: diaryDate,
-      topicCovered: topicCovered.trim(),
-      classroomIncidents: classroomIncidents.trim() || undefined,
-      deriveToOrientation,
-    });
+    try {
+      const res = await saveClassDiaryAction({
+        teacherAssignmentId: selectedAssignmentId,
+        entryDate: diaryDate,
+        topicCovered: topicCovered.trim(),
+        classroomIncidents: classroomIncidents.trim() || undefined,
+        deriveToOrientation,
+      });
 
-    setSavingDiary(false);
-    if (res.success) {
-      setFeedback({ type: "success", text: res.message });
-      setDiaryList((prev) => [
-        {
+      if (res.success) {
+        setFeedback({ type: "success", text: res.message });
+        toast.success(res.message);
+        const created = res.entry ?? {
           id: crypto.randomUUID(),
           teacherAssignmentId: selectedAssignmentId,
           entryDate: diaryDate,
@@ -189,39 +528,52 @@ export function DocenteAsistenciaView({
           classroomIncidents: classroomIncidents.trim() || null,
           deriveToOrientation,
           createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-      setTopicCovered("");
-      setClassroomIncidents("");
-      setDeriveToOrientation(false);
-    } else {
-      setFeedback({ type: "error", text: res.message });
+        };
+        setDiaryList((prev) => [created, ...prev]);
+        setTopicCovered("");
+        setClassroomIncidents("");
+        setDeriveToOrientation(false);
+      } else {
+        setFeedback({ type: "error", text: res.message });
+      }
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "No se pudo conectar para registrar el diario de clases.",
+      });
+    } finally {
+      setSavingDiary(false);
+      submitLockRef.current = false;
     }
   };
 
   const handleReportAbsence = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     if (absenceBlocks.length === 0) {
-      setFeedback({ type: "error", text: "Selecciona al menos un bloque horario afectado." });
+      setFeedback({
+        type: "error",
+        text: "Selecciona al menos un bloque horario afectado.",
+      });
       return;
     }
 
+    submitLockRef.current = true;
     setSavingAbsence(true);
     setFeedback(null);
 
-    const res = await reportTeacherAbsenceAction({
-      absenceDate,
-      reasonCategory: absenceCategory,
-      observation: absenceObservation.trim() || undefined,
-      affectedBlocks: absenceBlocks,
-    });
+    try {
+      const res = await reportTeacherAbsenceAction({
+        absenceDate,
+        reasonCategory: absenceCategory,
+        observation: absenceObservation.trim() || undefined,
+        affectedBlocks: absenceBlocks,
+      });
 
-    setSavingAbsence(false);
-    if (res.success) {
-      setFeedback({ type: "success", text: res.message });
-      setAbsencesList((prev) => [
-        {
+      if (res.success) {
+        setFeedback({ type: "success", text: res.message });
+        toast.success(res.message);
+        const created = res.absence ?? {
           id: crypto.randomUUID(),
           absenceDate,
           reasonCategory: absenceCategory,
@@ -229,12 +581,20 @@ export function DocenteAsistenciaView({
           affectedBlocks: absenceBlocks,
           status: "reported",
           createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-      setAbsenceObservation("");
-    } else {
-      setFeedback({ type: "error", text: res.message });
+        };
+        setAbsencesList((prev) => [created, ...prev]);
+        setAbsenceObservation("");
+      } else {
+        setFeedback({ type: "error", text: res.message });
+      }
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "No se pudo enviar el aviso de inasistencia docente.",
+      });
+    } finally {
+      setSavingAbsence(false);
+      submitLockRef.current = false;
     }
   };
 
@@ -263,15 +623,51 @@ export function DocenteAsistenciaView({
       {/* Encabezado */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <span className="siga-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-primary">
-            <CalendarDays className="size-3.5" />
-            Módulo 2.2 · Control de Aula y Convivencia
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="siga-pill inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium text-primary">
+              <QrCode className="size-3.5" aria-hidden="true" />
+              Módulo 2.2 · Control de Aula y Convivencia
+            </span>
+
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                isOnline
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              )}
+            >
+              {isOnline ? (
+                <Wifi className="size-3" aria-hidden="true" />
+              ) : (
+                <CloudOff className="size-3" aria-hidden="true" />
+              )}
+              {isOnline ? "En línea" : "Modo sin conexión (Local)"}
+            </span>
+
+            {pendingOfflineCount > 0 ? (
+              <button
+                type="button"
+                disabled={!isOnline || syncingOffline}
+                onClick={() => void handleFlushOfflineQueue(false)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-semibold text-amber-800 hover:bg-amber-500/30 disabled:opacity-60 dark:text-amber-200"
+              >
+                <RefreshCw
+                  className={cn("size-3", syncingOffline && "animate-spin")}
+                  aria-hidden="true"
+                />
+                {syncingOffline
+                  ? "Sincronizando..."
+                  : `${pendingOfflineCount} pase(s) por sincronizar`}
+              </button>
+            ) : null}
+          </div>
+
           <h1 className="mt-2 text-2xl font-normal tracking-tight text-foreground sm:text-3xl">
             Asistencia, Diario de Clases y Reportes
           </h1>
           <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-            Pase de lista diario por bloque, registro pedagógico de contenidos y derivación confidencial a Orientación.
+            Pase de lista diario con respaldo sin internet, lectura de Carnet Digital QR y derivación confidencial a Orientación.
           </p>
         </div>
 
@@ -351,14 +747,15 @@ export function DocenteAsistenciaView({
 
       {/* Selectores de Contexto de Aula */}
       <div className="siga-surface grid grid-cols-1 gap-4 rounded-[20px] border p-5 sm:grid-cols-2 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-4">
           <label className="block text-xs font-medium text-muted-foreground">
             Asignatura y Sección
           </label>
           <div className="mt-2">
             <Select
               value={selectedAssignmentId}
-              onValueChange={(val) => setSelectedAssignmentId(val)}
+              disabled={loadingSection}
+              onValueChange={handleAssignmentChange}
             >
               <SelectTrigger className="w-full rounded-xl border bg-background/50">
                 <SelectValue placeholder="Seleccionar asignatura..." />
@@ -377,15 +774,32 @@ export function DocenteAsistenciaView({
           </div>
         </div>
 
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-3">
+          <label className="block text-xs font-medium text-muted-foreground">
+            Momento Pedagógico
+          </label>
+          <div className="mt-2">
+            <Select value={selectedMomentoId} onValueChange={setSelectedMomentoId}>
+              <SelectTrigger className="w-full rounded-xl border bg-background/50">
+                <SelectValue placeholder="Momento..." />
+              </SelectTrigger>
+              <SelectContent>
+                {momentos.map((m) => (
+                  <SelectItem key={m.id} value={m.id}>
+                    {m.name} {m.status === "open" ? "(Abierto)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="lg:col-span-3">
           <label className="block text-xs font-medium text-muted-foreground">
             Bloque Horario
           </label>
           <div className="mt-2">
-            <Select
-              value={selectedBlock}
-              onValueChange={(val) => setSelectedBlock(val)}
-            >
+            <Select value={selectedBlock} onValueChange={setSelectedBlock}>
               <SelectTrigger className="w-full rounded-xl border bg-background/50">
                 <SelectValue placeholder="Seleccionar bloque..." />
               </SelectTrigger>
@@ -400,8 +814,10 @@ export function DocenteAsistenciaView({
           </div>
         </div>
 
-        <div className="lg:col-span-3">
-          <label className="block text-xs font-medium text-muted-foreground">Fecha de Sesión</label>
+        <div className="lg:col-span-2">
+          <label className="block text-xs font-medium text-muted-foreground">
+            Fecha de Sesión
+          </label>
           <input
             type="date"
             value={sessionDate}
@@ -417,34 +833,47 @@ export function DocenteAsistenciaView({
           {/* Tarjetas Resumen */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <div className="siga-subsurface flex flex-col justify-between rounded-2xl border p-3.5">
-              <span className="text-[11px] font-medium text-muted-foreground">Matrícula</span>
-              <p className="font-mono text-2xl font-bold text-foreground">{stats.total}</p>
+              <span className="text-[11px] font-medium text-muted-foreground">
+                Matrícula
+              </span>
+              <p className="font-mono text-2xl font-bold text-foreground tabular-nums">
+                {stats.total}
+              </p>
             </div>
             <div className="siga-subsurface flex flex-col justify-between rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-emerald-800 dark:text-emerald-200">
               <span className="text-[11px] font-medium">Presentes</span>
-              <p className="font-mono text-2xl font-bold">{stats.present}</p>
+              <p className="font-mono text-2xl font-bold tabular-nums">
+                {stats.present}
+              </p>
             </div>
             <div className="siga-subsurface flex flex-col justify-between rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-rose-800 dark:text-rose-200">
               <span className="text-[11px] font-medium">Ausentes</span>
-              <p className="font-mono text-2xl font-bold">{stats.absent}</p>
+              <p className="font-mono text-2xl font-bold tabular-nums">
+                {stats.absent}
+              </p>
             </div>
             <div className="siga-subsurface flex flex-col justify-between rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-amber-800 dark:text-amber-200">
               <span className="text-[11px] font-medium">Tardanzas</span>
-              <p className="font-mono text-2xl font-bold">{stats.late}</p>
+              <p className="font-mono text-2xl font-bold tabular-nums">
+                {stats.late}
+              </p>
             </div>
             <div className="siga-subsurface flex flex-col justify-between rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3.5 text-sky-800 dark:text-sky-200">
               <span className="text-[11px] font-medium">Justificadas</span>
-              <p className="font-mono text-2xl font-bold">{stats.justified}</p>
+              <p className="font-mono text-2xl font-bold tabular-nums">
+                {stats.justified}
+              </p>
             </div>
           </div>
 
           {/* Barra de Acciones de Lista */}
           <div className="siga-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={loadingSection}
                 onClick={() => handleSetAllStatus("present")}
                 className="rounded-full text-xs text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-300"
               >
@@ -455,32 +884,53 @@ export function DocenteAsistenciaView({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={loadingSection}
                 onClick={() => handleSetAllStatus("absent")}
                 className="rounded-full text-xs text-rose-700 hover:bg-rose-500/10 dark:text-rose-300"
               >
                 <UserX className="size-3.5" />
                 Todos Ausentes
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loadingSection || !isOnline || students.length === 0}
+                onClick={() => setQrModalOpen(true)}
+                className="rounded-full text-xs text-primary hover:bg-primary/10"
+              >
+                <QrCode className="size-3.5" />
+                Escanear Carnet QR
+              </Button>
             </div>
 
             <Button
               type="button"
-              disabled={savingAttendance || students.length === 0}
+              disabled={savingAttendance || loadingSection || students.length === 0}
               onClick={handleSaveAttendance}
               className="rounded-full bg-primary px-5 text-xs font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
             >
               {savingAttendance ? (
                 <Loader2 className="size-3.5 animate-spin" />
-              ) : (
+              ) : isOnline ? (
                 <Save className="size-3.5" />
+              ) : (
+                <CloudOff className="size-3.5" />
               )}
-              Guardar Asistencia de Clase
+              {isOnline
+                ? "Guardar Asistencia de Clase"
+                : "Guardar en Dispositivo (Offline)"}
             </Button>
           </div>
 
           {/* Nómina de Alumnos */}
           <div className="siga-surface overflow-hidden rounded-[20px] border">
-            {students.length === 0 ? (
+            {loadingSection ? (
+              <div className="flex items-center justify-center gap-2 p-10 text-xs text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" />
+                <span>Cargando nómina de estudiantes de la sección...</span>
+              </div>
+            ) : students.length === 0 ? (
               <div className="p-8 text-center text-xs text-muted-foreground">
                 No hay estudiantes matriculados en esta sección.
               </div>
@@ -496,10 +946,19 @@ export function DocenteAsistenciaView({
                         {idx + 1}
                       </span>
                       <div>
-                        <p className="text-sm font-medium text-foreground">
-                          {student.lastName}, {student.firstName}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium text-foreground">
+                            {student.lastName}, {student.firstName}
+                          </p>
+                          {qrVerifiedIds.includes(student.enrollmentId) ? (
+                            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              QR Verificado
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          {student.cedula}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">{student.cedula}</p>
                       </div>
                     </div>
 
@@ -507,7 +966,9 @@ export function DocenteAsistenciaView({
                     <div className="flex items-center gap-1.5 self-end sm:self-center">
                       <button
                         type="button"
-                        onClick={() => handleUpdateStudentStatus(student.enrollmentId, "present")}
+                        onClick={() =>
+                          handleUpdateStudentStatus(student.enrollmentId, "present")
+                        }
                         title="Presente"
                         className={cn(
                           "rounded-lg px-3 py-1 text-xs font-semibold transition-all",
@@ -520,7 +981,9 @@ export function DocenteAsistenciaView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleUpdateStudentStatus(student.enrollmentId, "absent")}
+                        onClick={() =>
+                          handleUpdateStudentStatus(student.enrollmentId, "absent")
+                        }
                         title="Ausente"
                         className={cn(
                           "rounded-lg px-3 py-1 text-xs font-semibold transition-all",
@@ -533,7 +996,9 @@ export function DocenteAsistenciaView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleUpdateStudentStatus(student.enrollmentId, "late")}
+                        onClick={() =>
+                          handleUpdateStudentStatus(student.enrollmentId, "late")
+                        }
                         title="Tardanza"
                         className={cn(
                           "rounded-lg px-3 py-1 text-xs font-semibold transition-all",
@@ -546,7 +1011,9 @@ export function DocenteAsistenciaView({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleUpdateStudentStatus(student.enrollmentId, "justified")}
+                        onClick={() =>
+                          handleUpdateStudentStatus(student.enrollmentId, "justified")
+                        }
                         title="Justificada"
                         className={cn(
                           "rounded-lg px-3 py-1 text-xs font-semibold transition-all",
@@ -655,13 +1122,20 @@ export function DocenteAsistenciaView({
 
           {/* Historial de Entradas */}
           <div className="siga-surface rounded-[20px] border p-6 lg:col-span-5">
-            <h3 className="text-base font-semibold text-foreground">Historial de Temas Dictados</h3>
+            <h3 className="text-base font-semibold text-foreground">
+              Historial de Temas Dictados
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Últimas bitácoras registradas para esta asignatura.
             </p>
 
             <div className="mt-4 max-h-[460px] space-y-3 overflow-y-auto">
-              {diaryList.length === 0 ? (
+              {loadingSection ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" />
+                  <span>Cargando historial...</span>
+                </div>
+              ) : diaryList.length === 0 ? (
                 <div className="py-8 text-center text-xs text-muted-foreground">
                   Aún no hay temas registrados en el diario para esta materia.
                 </div>
@@ -679,7 +1153,9 @@ export function DocenteAsistenciaView({
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 font-medium text-foreground">{entry.topicCovered}</p>
+                    <p className="mt-2 font-medium text-foreground">
+                      {entry.topicCovered}
+                    </p>
                     {entry.classroomIncidents && (
                       <p className="mt-1.5 text-muted-foreground italic">
                         Incidencia: {entry.classroomIncidents}
@@ -725,7 +1201,7 @@ export function DocenteAsistenciaView({
                 <label className="block text-xs font-medium text-muted-foreground">
                   Motivo de la Ausencia
                 </label>
-                <div className="mt-1.5 flex gap-2">
+                <div className="mt-1.5 flex flex-wrap gap-2">
                   {[
                     { id: "personal", label: "Causa Personal" },
                     { id: "medical", label: "Causa Médica" },
@@ -734,7 +1210,9 @@ export function DocenteAsistenciaView({
                     <button
                       key={cat.id}
                       type="button"
-                      onClick={() => setAbsenceCategory(cat.id as typeof absenceCategory)}
+                      onClick={() =>
+                        setAbsenceCategory(cat.id as typeof absenceCategory)
+                      }
                       className={cn(
                         "rounded-xl px-3 py-1.5 text-xs font-medium transition-all",
                         absenceCategory === cat.id
@@ -800,7 +1278,9 @@ export function DocenteAsistenciaView({
 
           {/* Historial de Avisos */}
           <div className="siga-surface rounded-[20px] border p-6 lg:col-span-5">
-            <h3 className="text-base font-semibold text-foreground">Avisos Enviados</h3>
+            <h3 className="text-base font-semibold text-foreground">
+              Avisos Enviados
+            </h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Registro histórico de tus inasistencias reportadas.
             </p>
@@ -817,7 +1297,9 @@ export function DocenteAsistenciaView({
                     className="siga-subsurface rounded-xl border p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-foreground">{item.absenceDate}</span>
+                      <span className="font-semibold text-foreground">
+                        {item.absenceDate}
+                      </span>
                       <span
                         className={cn(
                           "rounded-full px-2 py-0.5 text-[10px] font-semibold",
@@ -826,11 +1308,11 @@ export function DocenteAsistenciaView({
                             : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                         )}
                       >
-                        {item.status === "reorganized" ? "Reorganizado" : "Reportado"}
+                        {TEACHER_ABSENCE_STATUS_LABELS[item.status]}
                       </span>
                     </div>
-                    <p className="mt-1 text-muted-foreground capitalize">
-                      Motivo: {item.reasonCategory}
+                    <p className="mt-1 text-muted-foreground">
+                      Motivo: {TEACHER_ABSENCE_REASON_LABELS[item.reasonCategory]}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1">
                       {item.affectedBlocks.map((b, i) => (
@@ -849,6 +1331,80 @@ export function DocenteAsistenciaView({
           </div>
         </div>
       )}
+
+      {/* Modal de Escáner Carnet Digital QR */}
+      <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
+        <DialogContent className="max-w-md rounded-[20px] border bg-card p-6">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-semibold">
+              <QrCode className="size-5 text-primary" aria-hidden="true" />
+              Escanear Carnet Digital QR
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Apunta la cámara al Carnet Digital del estudiante o ingresa el código
+              desde un lector QR para marcar su asistencia como Presente al instante.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
+              {qrCameraStatus === "scanning" ? (
+                <video
+                  ref={videoRef}
+                  muted
+                  playsInline
+                  className="aspect-video w-full object-cover"
+                />
+              ) : (
+                <div className="flex aspect-video flex-col items-center justify-center gap-2 p-5 text-center text-xs text-muted-foreground">
+                  <Camera className="size-7 opacity-65" aria-hidden="true" />
+                  <p>
+                    {qrCameraStatus === "unsupported"
+                      ? "Tu navegador no soporta detección nativa de cámara. Usa un lector USB o pega el código del carnet abajo."
+                      : qrCameraStatus === "error"
+                        ? "No se pudo activar la cámara. Verifica permisos del navegador o usa el ingreso manual abajo."
+                        : "Iniciando cámara..."}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void processQrToken(qrManualToken);
+              }}
+              className="flex gap-2"
+            >
+              <Input
+                value={qrManualToken}
+                onChange={(e) => setQrManualToken(e.target.value)}
+                placeholder="Pega o escanea el código del carnet..."
+                autoComplete="off"
+                className="font-mono text-xs"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={qrVerifying || qrManualToken.trim().length < 10}
+              >
+                {qrVerifying ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  "Validar"
+                )}
+              </Button>
+            </form>
+
+            {qrVerifiedIds.length > 0 ? (
+              <p className="text-center text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                {qrVerifiedIds.length} estudiante(s) verificado(s) por QR en esta
+                sesión. Recuerda presionar «Guardar Asistencia de Clase» al finalizar.
+              </p>
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

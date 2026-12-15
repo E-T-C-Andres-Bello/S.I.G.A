@@ -19,12 +19,21 @@ export default async function DocentePlanificacionPage() {
     redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
   }
 
-  const { assignments, momentos } = await getDocentePlanificacionPageData(profile);
+  const {
+    assignments,
+    momentos,
+    initialAssignmentId,
+    initialMomentoId,
+    initialPlan,
+  } = await getDocentePlanificacionPageData(profile);
 
   return (
     <DocentePlanificacionView
       assignments={assignments}
       momentos={momentos}
+      initialAssignmentId={initialAssignmentId}
+      initialMomentoId={initialMomentoId}
+      initialPlan={initialPlan}
     />
   );
 }

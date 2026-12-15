@@ -32,6 +32,7 @@ export default async function DocenteAsistenciaPage() {
   const {
     assignments,
     momentos,
+    initialMomentoId,
     initialStudents,
     initialDiary,
     initialAbsences,
@@ -43,6 +44,7 @@ export default async function DocenteAsistenciaPage() {
     <DocenteAsistenciaView
       assignments={assignments}
       momentos={momentos}
+      initialMomentoId={initialMomentoId}
       initialStudents={initialStudents}
       initialDiary={initialDiary}
       initialAbsences={initialAbsences}

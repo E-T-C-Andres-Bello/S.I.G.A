@@ -97,3 +97,155 @@ export interface TeacherAbsenceDto {
   affectedBlocks: string[];
   createdAt: string;
 }
+
+export const TEACHER_ABSENCE_REASON_LABELS: Record<
+  TeacherAbsenceDto["reasonCategory"],
+  string
+> = {
+  personal: "Causa Personal",
+  medical: "Causa Médica",
+  institutional: "Comisión Institucional",
+};
+
+export const TEACHER_ABSENCE_STATUS_LABELS: Record<
+  TeacherAbsenceDto["status"],
+  string
+> = {
+  reported: "Reportado",
+  acknowledged: "Recibido",
+  reorganized: "Reorganizado",
+};
+
+export type AudiovisualCategory =
+  | "videobeam"
+  | "laptop"
+  | "audio"
+  | "didactic_kit";
+
+export const AUDIOVISUAL_CATEGORY_LABELS: Record<AudiovisualCategory, string> = {
+  videobeam: "Videobeam / Proyector",
+  laptop: "Laptop / Equipo Móvil",
+  audio: "Sonido y Micrófonos",
+  didactic_kit: "Kit Didáctico",
+};
+
+export type AudiovisualCondition = "available" | "damaged" | "retired";
+
+export type AudiovisualReservationStatus =
+  | "reserved"
+  | "checked_out"
+  | "returned"
+  | "cancelled";
+
+export const AUDIOVISUAL_STATUS_LABELS: Record<
+  AudiovisualReservationStatus,
+  string
+> = {
+  reserved: "Reservado",
+  checked_out: "En Uso",
+  returned: "Devuelto",
+  cancelled: "Cancelado",
+};
+
+export interface AudiovisualResourceDto {
+  id: string;
+  assetQrCode: string;
+  name: string;
+  category: AudiovisualCategory;
+  conditionStatus: AudiovisualCondition;
+}
+
+export interface AudiovisualReservationDto {
+  id: string;
+  resourceId: string;
+  resourceName: string;
+  resourceCategory: AudiovisualCategory;
+  assetQrCode: string;
+  teacherName: string;
+  isOwn: boolean;
+  reservedDate: string;
+  blockStart: string;
+  blockEnd: string;
+  purpose: string;
+  status: AudiovisualReservationStatus;
+}
+
+export interface DocenteScheduleBlockDto {
+  id: string;
+  dayOfWeek: number;
+  blockLabel: string;
+  startTime: string;
+  endTime: string;
+  roomLabel: string;
+  subjectName: string;
+  sectionFullName: string;
+}
+
+export interface DocenteHomeDashboardData {
+  schoolYearName: string | null;
+  activeMomento: MomentoOption | null;
+  assignments: TeacherSectionAssignment[];
+  totalStudentsCovered: number;
+  publishedPlansCount: number;
+  draftPlansCount: number;
+  attendanceSessionsCount: number;
+  diaryEntriesCount: number;
+  upcomingReservationsCount: number;
+  assignedInternsCount: number;
+  scheduleBlocks: DocenteScheduleBlockDto[];
+}
+
+export type LiteralGrade = "A" | "B" | "C" | "D" | "E";
+
+export interface GradebookPlanItem {
+  id: string;
+  title: string;
+  evaluationType: EvaluationType;
+  weightPercent: number;
+  maxPoints: number;
+  scheduledDate: string | null;
+}
+
+export interface GradebookScoreCell {
+  scoreId: string;
+  numericScore: number | null;
+  literalGrade: LiteralGrade | null;
+  source: string;
+  updatedAt: string;
+}
+
+export interface GradebookStudentRow {
+  enrollmentId: string;
+  studentUserId: string;
+  firstName: string;
+  lastName: string;
+  cedula: string;
+  avatarWebpUrl: string | null;
+  scoresByItemId: Record<string, GradebookScoreCell>;
+  rawWeightedAvg: number | null;
+  finalNumeric: number | null;
+  finalLiteral: LiteralGrade | null;
+  qualitativeObservation: string | null;
+  isLocked: boolean;
+  reopenedUntil: string | null;
+  attendancePercent: number | null;
+}
+
+export interface GradebookMatrixDto {
+  assignment: TeacherSectionAssignment;
+  curriculumSubjectId: string;
+  momento: MomentoOption & {
+    gradeEntryOpenAt: string | null;
+    gradeEntryCloseAt: string | null;
+  };
+  plan: {
+    id: string;
+    title: string;
+    status: "draft" | "published" | "locked";
+    totalWeight: number;
+  } | null;
+  items: GradebookPlanItem[];
+  students: GradebookStudentRow[];
+  canEditMomento: boolean;
+  lockReason: string | null;
+}

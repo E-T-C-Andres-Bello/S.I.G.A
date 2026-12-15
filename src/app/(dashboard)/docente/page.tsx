@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ROLE_HOME_PATH } from "@/components/dashboard/DashboardSidebar";
-import { RoleGenericDashboardView } from "@/components/dashboard/RoleGenericDashboardView";
+import { DocenteDashboardHomeView } from "@/features/docente/components/DocenteDashboardHomeView";
+import { getDocenteHomePageData } from "@/features/docente/docente-service";
 import { getAuthenticatedDashboardContext } from "@/lib/auth/dashboard-session";
 import { canRoleAccessDashboardPath } from "@/lib/auth/rbac";
 
@@ -38,12 +39,16 @@ export default async function DocenteHomePage() {
   if (!canRoleAccessDashboardPath(profile.primaryRole, "/docente")) {
     redirect(ROLE_HOME_PATH[profile.primaryRole] ?? "/");
   }
-  const { todayIso, greeting } = getCaracasTimeContext();
+
+  const [{ todayIso, greeting }, data] = await Promise.all([
+    Promise.resolve(getCaracasTimeContext()),
+    getDocenteHomePageData(profile),
+  ]);
 
   return (
-    <RoleGenericDashboardView
+    <DocenteDashboardHomeView
       profile={profile}
-      workspaceKey="docente"
+      data={data}
       todayIso={todayIso}
       greeting={greeting}
     />

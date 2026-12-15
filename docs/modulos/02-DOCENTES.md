@@ -5,7 +5,7 @@
 
 ---
 
-## Arquitectura Transversal de Acceso Docente
+## Arquitectura Transversal de Acceso Docente+--
 
 - Todo miembro del profesorado inicia sesión obligatoriamente con su cuenta Google Workspace **`@etcandresbello.org`** (`access_tier = 'verified_workspace'`).
 - Todas sus vistas filtran dinámicamente por sus asignaciones reales en `teacher_assignments` para el `school_year_id` vigente, de modo que un profesor nunca puede leer ni editar calificaciones de secciones o asignaturas que no imparte.

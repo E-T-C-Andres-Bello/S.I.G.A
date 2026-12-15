@@ -25,6 +25,7 @@ import {
   Layers,
   Megaphone,
   Palette,
+  Projector,
   Settings,
   ShieldCheck,
   SquarePen,
@@ -236,6 +237,15 @@ export function getRoleNavItems(profile: NavProfileInput): SidebarNavItem[] {
         icon: FileSpreadsheet,
         group: "menu",
         keywords: "cargar notas evaluar momentos escala 1-20",
+      },
+      {
+        id: "audiovisual",
+        label: "Equipos Audiovisuales",
+        shortLabel: "Audiovisual",
+        href: "/docente/audiovisual",
+        icon: Projector,
+        group: "menu",
+        keywords: "videobeam laptop equipos audiovisual reservas aula",
       },
       {
         id: "pasantias-tutor",

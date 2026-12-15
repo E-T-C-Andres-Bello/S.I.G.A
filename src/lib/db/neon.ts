@@ -69,10 +69,12 @@ export function getNeonPool(): Pool {
     connectionString: normalizedConnectionString,
     ssl: isLocal ? false : { rejectUnauthorized: true },
     max: 10,
-    idleTimeoutMillis: 60_000,
+    idleTimeoutMillis: 25_000,
     connectionTimeoutMillis: 10_000,
+    query_timeout: 20_000,
     statement_timeout: 15_000,
     keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
   });
 
   pool.on("error", (err) => {
@@ -111,7 +113,7 @@ async function runInRoleTransaction<T>(
           : "service_role";
 
     await client.query(
-      `BEGIN; SET LOCAL ROLE ${roleSql}; SELECT set_config('request.jwt.claim.role', ${escapePgLiteral(role)}, true), set_config('request.jwt.claim.sub', ${escapePgLiteral(sub)}, true), set_config('request.jwt.claims', ${escapePgLiteral(claimsJson)}, true)`
+      `BEGIN; SET LOCAL ROLE ${roleSql}; SET LOCAL statement_timeout = 15000; SELECT set_config('request.jwt.claim.role', ${escapePgLiteral(role)}, true), set_config('request.jwt.claim.sub', ${escapePgLiteral(sub)}, true), set_config('request.jwt.claims', ${escapePgLiteral(claimsJson)}, true)`
     );
 
     const result = await fn(client);

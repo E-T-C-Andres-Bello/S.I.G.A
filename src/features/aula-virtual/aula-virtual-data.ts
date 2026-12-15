@@ -27,6 +27,7 @@ export interface AulaVirtualCourseUnitItem {
 
 export interface AulaVirtualCourseCardItem {
   curriculumSubjectId: string;
+  teacherAssignmentId: string | null;
   virtualCourseId: string | null;
   subjectCode: string;
   subjectName: string;
@@ -233,7 +234,7 @@ function resolveMentionLabShortcut(
     return {
       mencionCode: "TELEMATICA",
       mencionName: mencionName ?? "Telemática",
-      href: "/estudiante/asignaturas",
+      href: "/aula-virtual/telematica",
       title: "Laboratorio Práctico de Telemática",
       description:
         "Entorno SQL interactivo sobre Neon Serverless, subredes IPv4, cableado T568A/B y bitácora de soporte TI.",
@@ -248,7 +249,7 @@ function resolveMentionLabShortcut(
     return {
       mencionCode: "ADUANAS",
       mencionName: mencionName ?? "Aduana",
-      href: "/estudiante/asignaturas",
+      href: "/aula-virtual/aduanas",
       title: "Simulador Técnico de Aduana y Comercio Exterior",
       description:
         "Clasificación arancelaria Nandina, liquidación aduanera CIF/FOB y validación de Declaración Única (DUA / B/L).",
@@ -263,7 +264,7 @@ function resolveMentionLabShortcut(
     return {
       mencionCode: "TURISMO",
       mencionName: mencionName ?? "Turismo",
-      href: "/estudiante/asignaturas",
+      href: "/aula-virtual/turismo",
       title: "Laboratorio de Rutas Turísticas y Hospitalidad",
       description:
         "Diseño de circuitos en Ciudad Guayana (La Llovizna, Cachamay, Orinoco), protocolo de eventos y recepción hotelera.",
@@ -675,6 +676,7 @@ export async function getAulaVirtualCampusData(
 
         return {
           curriculumSubjectId: cs.id,
+          teacherAssignmentId: assign?.id ?? null,
           virtualCourseId: vc?.id ?? null,
           subjectCode: subj.code,
           subjectName: subj.name,
@@ -829,6 +831,7 @@ export async function getAulaVirtualCampusData(
       const vc = virtualCoursesMap.get(ta.id);
       return {
         curriculumSubjectId: cs.id,
+        teacherAssignmentId: ta.id,
         virtualCourseId: vc?.id ?? null,
         subjectCode: subj.code,
         subjectName: subj.name,

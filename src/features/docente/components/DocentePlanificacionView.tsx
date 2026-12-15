@@ -1,17 +1,12 @@
-﻿"use client";
+"use client";
 
 import * as React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   AlertCircle,
-  BookOpen,
-  Calendar,
   CheckCircle2,
-  ChevronRight,
   ClipboardCheck,
-  FileSpreadsheet,
   GraduationCap,
-  Layers,
   Loader2,
   Plus,
   Save,
@@ -43,6 +38,7 @@ import {
 import {
   EVALUATION_TYPE_LABELS,
   type EvaluationItemDto,
+  type EvaluationPlanDto,
   type EvaluationType,
   type MomentoOption,
   type TeacherSectionAssignment,
@@ -53,6 +49,77 @@ interface Props {
   momentos: MomentoOption[];
   initialAssignmentId?: string;
   initialMomentoId?: string;
+  initialPlan?: EvaluationPlanDto | null;
+}
+
+const ACTION_TIMEOUT_MS = 25_000;
+
+class ActionTimeoutError extends Error {}
+
+function withActionTimeout<T>(
+  promise: Promise<T>,
+  timeoutMs: number,
+  timeoutMessage: string
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new ActionTimeoutError(timeoutMessage));
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+function buildDefaultDraftState(momento?: MomentoOption): {
+  title: string;
+  status: "draft" | "published" | "locked";
+  planningAiNotes: string | null;
+  items: EvaluationItemDto[];
+} {
+  return {
+    title: `Plan de Evaluación — ${momento?.name ?? "Momento Pedagógico"}`,
+    status: "draft",
+    planningAiNotes: null,
+    items: [
+      {
+        title: "Actividad Diagnóstica / Primera Evaluación",
+        evaluationType: "classroom_activity",
+        weightPercent: 25,
+        maxPoints: 20,
+        scheduledDate: null,
+      },
+      {
+        title: "Taller Práctico / Guía de Ejercicios",
+        evaluationType: "assignment_lms",
+        weightPercent: 25,
+        maxPoints: 20,
+        scheduledDate: null,
+      },
+      {
+        title: "Práctica de Especialidad / Laboratorio",
+        evaluationType: "lab_mention",
+        weightPercent: 25,
+        maxPoints: 20,
+        scheduledDate: null,
+      },
+      {
+        title: "Prueba Objetiva o Examen Parcial",
+        evaluationType: "exam_online",
+        weightPercent: 25,
+        maxPoints: 20,
+        scheduledDate: null,
+      },
+    ],
+  };
 }
 
 interface AiProposal {
@@ -73,21 +140,53 @@ export function DocentePlanificacionView({
   momentos,
   initialAssignmentId,
   initialMomentoId,
+  initialPlan,
 }: Props) {
+  const defaultAssignmentId =
+    initialAssignmentId || assignments[0]?.assignmentId || "";
+  const defaultMomentoId =
+    initialMomentoId ||
+    momentos.find((m) => m.status === "open")?.id ||
+    momentos[0]?.id ||
+    "";
+
   const [selectedAssignmentId, setSelectedAssignmentId] = React.useState<string>(
-    initialAssignmentId ?? assignments[0]?.assignmentId ?? ""
+    defaultAssignmentId
   );
 
   const [selectedMomentoId, setSelectedMomentoId] = React.useState<string>(
-    initialMomentoId ?? momentos[0]?.id ?? ""
+    defaultMomentoId
   );
 
-  const [planTitle, setPlanTitle] = React.useState("");
-  const [planStatus, setPlanStatus] = React.useState<"draft" | "published" | "locked">("draft");
-  const [aiNotes, setAiNotes] = React.useState<string | null>(null);
-  const [items, setItems] = React.useState<EvaluationItemDto[]>([]);
+  const initialMomentoObj = momentos.find((m) => m.id === defaultMomentoId);
+  const initialDraft =
+    initialPlan === undefined
+      ? null
+      : initialPlan ?? buildDefaultDraftState(initialMomentoObj);
+
+  const [planTitle, setPlanTitle] = React.useState(initialDraft?.title ?? "");
+  const [planStatus, setPlanStatus] = React.useState<"draft" | "published" | "locked">(
+    initialDraft?.status ?? "draft"
+  );
+  const [aiNotes, setAiNotes] = React.useState<string | null>(
+    initialDraft?.planningAiNotes ?? null
+  );
+  const [items, setItems] = React.useState<EvaluationItemDto[]>(
+    initialDraft?.items ?? []
+  );
   const [loadingPlan, setLoadingPlan] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const saveLockRef = React.useRef(false);
+  const aiLockRef = React.useRef(false);
+  const momentosRef = React.useRef(momentos);
+  React.useEffect(() => {
+    momentosRef.current = momentos;
+  }, [momentos]);
+  const loadedSelectionKeyRef = React.useRef<string>(
+    initialPlan !== undefined && defaultAssignmentId && defaultMomentoId
+      ? `${defaultAssignmentId}::${defaultMomentoId}`
+      : ""
+  );
   const [feedback, setFeedback] = React.useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Modal de IA
@@ -106,59 +205,47 @@ export function DocentePlanificacionView({
     [momentos, selectedMomentoId]
   );
 
-  // Cargar plan al cambiar de sección o momento
+  // Cargar plan al cambiar de sección o momento (evita recarga redundante tras hidratación o revalidatePath)
   React.useEffect(() => {
     if (!selectedAssignmentId || !selectedMomentoId) return;
+
+    const selectionKey = `${selectedAssignmentId}::${selectedMomentoId}`;
+    if (loadedSelectionKeyRef.current === selectionKey) {
+      return;
+    }
 
     let active = true;
     setLoadingPlan(true);
     setFeedback(null);
 
-    getEvaluationPlanAction(selectedAssignmentId, selectedMomentoId)
+    withActionTimeout(
+      getEvaluationPlanAction(selectedAssignmentId, selectedMomentoId),
+      ACTION_TIMEOUT_MS,
+      "La consulta del plan tardó demasiado tiempo. Intenta recargar."
+    )
       .then((plan) => {
         if (!active) return;
+        loadedSelectionKeyRef.current = selectionKey;
         if (plan) {
           setPlanTitle(plan.title);
           setPlanStatus(plan.status);
           setAiNotes(plan.planningAiNotes);
           setItems(plan.items);
         } else {
-          // Inicializar plantilla en blanco con título sugerido
-          const mom = momentos.find((m) => m.id === selectedMomentoId);
-          setPlanTitle(`Plan de Evaluación — ${mom?.name ?? "Momento Pedagógico"}`);
-          setPlanStatus("draft");
-          setAiNotes(null);
-          setItems([
-            {
-              title: "Actividad Diagnóstica / Primera Evaluación",
-              evaluationType: "classroom_activity",
-              weightPercent: 25,
-              maxPoints: 20,
-              scheduledDate: null,
-            },
-            {
-              title: "Taller Práctico / Guía de Ejercicios",
-              evaluationType: "assignment_lms",
-              weightPercent: 25,
-              maxPoints: 20,
-              scheduledDate: null,
-            },
-            {
-              title: "Práctica de Especialidad / Laboratorio",
-              evaluationType: "lab_mention",
-              weightPercent: 25,
-              maxPoints: 20,
-              scheduledDate: null,
-            },
-            {
-              title: "Prueba Objetiva o Examen Parcial",
-              evaluationType: "exam_online",
-              weightPercent: 25,
-              maxPoints: 20,
-              scheduledDate: null,
-            },
-          ]);
+          const mom = momentosRef.current.find((m) => m.id === selectedMomentoId);
+          const draft = buildDefaultDraftState(mom);
+          setPlanTitle(draft.title);
+          setPlanStatus(draft.status);
+          setAiNotes(draft.planningAiNotes);
+          setItems(draft.items);
         }
+      })
+      .catch(() => {
+        if (!active) return;
+        setFeedback({
+          type: "error",
+          text: "No se pudo consultar la planificación del momento seleccionado.",
+        });
       })
       .finally(() => {
         if (active) setLoadingPlan(false);
@@ -167,15 +254,14 @@ export function DocentePlanificacionView({
     return () => {
       active = false;
     };
-  }, [selectedAssignmentId, selectedMomentoId, momentos]);
+  }, [selectedAssignmentId, selectedMomentoId]);
 
   const totalWeight = React.useMemo(() => {
     return items.reduce((acc, item) => acc + (Number(item.weightPercent) || 0), 0);
   }, [items]);
 
-  const isExact100 = Math.round(totalWeight) === 100;
-  const isOver100 = totalWeight > 100;
-  const isUnder100 = totalWeight < 100;
+  const isExact100 = Math.round(totalWeight * 100) === 10000;
+  const isOver100 = totalWeight > 100 && !isExact100;
 
   const handleAddItem = () => {
     setItems((prev) => [
@@ -207,45 +293,74 @@ export function DocentePlanificacionView({
   };
 
   const handleSave = async (publish: boolean) => {
+    if (saveLockRef.current) return;
+    saveLockRef.current = true;
     setSaving(true);
     setFeedback(null);
 
-    const res = await saveEvaluationPlanAction({
-      teacherAssignmentId: selectedAssignmentId,
-      momentoId: selectedMomentoId,
-      title: planTitle,
-      status: publish ? "published" : "draft",
-      planningAiNotes: aiNotes,
-      items,
-    });
+    try {
+      const res = await withActionTimeout(
+        saveEvaluationPlanAction({
+          teacherAssignmentId: selectedAssignmentId,
+          momentoId: selectedMomentoId,
+          title: planTitle,
+          status: publish ? "published" : "draft",
+          planningAiNotes: aiNotes,
+          items,
+        }),
+        ACTION_TIMEOUT_MS,
+        "La operación tardó más de lo esperado. Verifica tu conexión o recarga la página e intenta nuevamente."
+      );
 
-    setSaving(false);
-    if (res.success) {
-      setPlanStatus(publish ? "published" : "draft");
-      setFeedback({ type: "success", text: res.message });
-    } else {
-      setFeedback({ type: "error", text: res.message });
+      if (res.success) {
+        loadedSelectionKeyRef.current = `${selectedAssignmentId}::${selectedMomentoId}`;
+        if (res.plan) {
+          setPlanTitle(res.plan.title);
+          setPlanStatus(res.plan.status);
+          setAiNotes(res.plan.planningAiNotes);
+          setItems(res.plan.items);
+        } else {
+          setPlanStatus(publish ? "published" : "draft");
+        }
+        setFeedback({ type: "success", text: res.message });
+      } else {
+        setFeedback({ type: "error", text: res.message });
+      }
+    } catch (err) {
+      const msg =
+        err instanceof ActionTimeoutError
+          ? err.message
+          : "No se pudo completar el guardado del plan. Verifica tu conexión e intenta nuevamente.";
+      setFeedback({ type: "error", text: msg });
+    } finally {
+      saveLockRef.current = false;
+      setSaving(false);
     }
   };
 
   // Solicitar sugerencia curricular a Gemini 2.5 Flash
   const handleGenerateAiPlan = async () => {
-    if (!currentAssignment || !currentMomento) return;
+    if (!currentAssignment || !currentMomento || aiLockRef.current) return;
+    aiLockRef.current = true;
     setIsAiLoading(true);
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/ai/docente/planificacion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          subjectName: currentAssignment.subjectName,
-          gradeYear: currentAssignment.gradeYear,
-          mencion: currentAssignment.mencionName,
-          momento: currentMomento.number,
-          customTopic: aiCustomTopic.trim() || undefined,
+      const res = await withActionTimeout(
+        fetch("/api/ai/docente/planificacion", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subjectName: currentAssignment.subjectName,
+            gradeYear: currentAssignment.gradeYear,
+            mencion: currentAssignment.mencionName,
+            momento: currentMomento.number,
+            customTopic: aiCustomTopic.trim() || undefined,
+          }),
         }),
-      });
+        ACTION_TIMEOUT_MS,
+        "El asistente tardó demasiado tiempo en responder. Intenta nuevamente."
+      );
 
       const data = await res.json();
       if (!res.ok) {
@@ -254,9 +369,13 @@ export function DocentePlanificacionView({
 
       setAiProposal(data.proposal);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al conectar con el Asistente IA.";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Error al conectar con el Asistente IA.";
       setFeedback({ type: "error", text: msg });
     } finally {
+      aiLockRef.current = false;
       setIsAiLoading(false);
     }
   };
@@ -342,6 +461,7 @@ export function DocentePlanificacionView({
           <Button
             type="button"
             variant="outline"
+            disabled={saving || loadingPlan || planStatus === "locked"}
             className="siga-surface rounded-full border px-4 text-xs font-medium text-primary hover:bg-primary/10"
             onClick={() => setIsAiModalOpen(true)}
           >
@@ -510,9 +630,10 @@ export function DocentePlanificacionView({
             <input
               type="text"
               value={planTitle}
+              disabled={planStatus === "locked"}
               onChange={(e) => setPlanTitle(e.target.value)}
               placeholder="Ej. Plan de Evaluación I Lapso — Redes y Enrutamiento"
-              className="mt-1.5 w-full rounded-xl border border-input bg-background/60 px-3.5 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+              className="mt-1.5 w-full rounded-xl border border-input bg-background/60 px-3.5 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60"
             />
           </div>
 
@@ -520,6 +641,7 @@ export function DocentePlanificacionView({
             type="button"
             variant="outline"
             size="sm"
+            disabled={planStatus === "locked"}
             onClick={handleAddItem}
             className="rounded-full border-dashed px-3 text-xs"
           >
@@ -552,9 +674,10 @@ export function DocentePlanificacionView({
                   <input
                     type="text"
                     value={item.title}
+                    disabled={planStatus === "locked"}
                     onChange={(e) => handleUpdateItem(idx, "title", e.target.value)}
                     placeholder="Descripción de la actividad..."
-                    className="w-full rounded-lg border border-input/60 bg-background/50 px-3 py-1.5 text-xs font-medium text-foreground outline-none focus:border-primary sm:text-sm"
+                    className="w-full rounded-lg border border-input/60 bg-background/50 px-3 py-1.5 text-xs font-medium text-foreground outline-none focus:border-primary disabled:opacity-60 sm:text-sm"
                   />
                 </div>
 
@@ -562,6 +685,7 @@ export function DocentePlanificacionView({
                 <div className="lg:w-3/12">
                   <Select
                     value={item.evaluationType}
+                    disabled={planStatus === "locked"}
                     onValueChange={(val) =>
                       handleUpdateItem(idx, "evaluationType", val as EvaluationType)
                     }
@@ -590,11 +714,12 @@ export function DocentePlanificacionView({
                       min={1}
                       max={100}
                       step={1}
+                      disabled={planStatus === "locked"}
                       value={item.weightPercent}
                       onChange={(e) =>
                         handleUpdateItem(idx, "weightPercent", Number(e.target.value))
                       }
-                      className="w-full rounded-lg border border-input/60 bg-background/50 px-3 py-1.5 text-right text-xs font-semibold text-foreground outline-none focus:border-primary"
+                      className="w-full rounded-lg border border-input/60 bg-background/50 px-3 py-1.5 text-right text-xs font-semibold text-foreground outline-none focus:border-primary disabled:opacity-60"
                     />
                     <span className="pointer-events-none absolute right-2.5 top-1.5 text-xs text-muted-foreground">
                       %
@@ -607,16 +732,18 @@ export function DocentePlanificacionView({
                   <label className="text-[11px] text-muted-foreground lg:hidden">Fecha:</label>
                   <input
                     type="date"
+                    disabled={planStatus === "locked"}
                     value={item.scheduledDate ?? ""}
                     onChange={(e) =>
                       handleUpdateItem(idx, "scheduledDate", e.target.value || null)
                     }
-                    className="w-full rounded-lg border border-input/60 bg-background/50 px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary"
+                    className="w-full rounded-lg border border-input/60 bg-background/50 px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary disabled:opacity-60"
                   />
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
+                    disabled={planStatus === "locked"}
                     onClick={() => handleRemoveItem(idx)}
                     className="size-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   >
