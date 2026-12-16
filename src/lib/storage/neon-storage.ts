@@ -680,3 +680,327 @@ export async function deleteStudentDossierFileFromNeonStorage(
     // Limpieza best-effort en storage privado
   }
 }
+
+export const LMS_BANNER_MAX_BYTES = 3 * 1024 * 1024;
+export const LMS_FILE_MAX_BYTES = 10 * 1024 * 1024;
+
+export const LMS_MATERIAL_KEY_REGEX =
+  /^lms-materials\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(pdf|png|jpg|webp|docx|pptx|xlsx)$/i;
+
+export const LMS_SUBMISSION_KEY_REGEX =
+  /^lms-submissions\/[0-9a-f-]{36}\/[0-9a-f-]{36}-[0-9a-f-]{36}\.(pdf|png|jpg|webp|docx|pptx|xlsx)$/i;
+
+export type LmsSafeExt =
+  | "pdf"
+  | "png"
+  | "jpg"
+  | "webp"
+  | "docx"
+  | "pptx"
+  | "xlsx";
+
+const OFFICE_EXT_TO_MIME: Record<"docx" | "pptx" | "xlsx", string> = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+export function detectSafeLmsFileMime(
+  bytes: Buffer,
+  declaredName?: string
+): { ext: LmsSafeExt; mime: string } | null {
+  if (bytes.length < 4 || bytes.length > LMS_FILE_MAX_BYTES) {
+    return null;
+  }
+
+  // PDF: %PDF
+  if (
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46
+  ) {
+    return { ext: "pdf", mime: "application/pdf" };
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return { ext: "png", mime: "image/png" };
+  }
+
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { ext: "jpg", mime: "image/jpeg" };
+  }
+
+  // WebP: RIFF....WEBP
+  if (
+    bytes.length >= 12 &&
+    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return { ext: "webp", mime: "image/webp" };
+  }
+
+  // Office Open XML (ZIP container PK 03 04)
+  if (
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    bytes[2] === 0x03 &&
+    bytes[3] === 0x04
+  ) {
+    const extMatch = (declaredName ?? "").toLowerCase().match(/\.(docx|pptx|xlsx)$/);
+    const ext = extMatch?.[1] as "docx" | "pptx" | "xlsx" | undefined;
+    if (ext) {
+      return { ext, mime: OFFICE_EXT_TO_MIME[ext] };
+    }
+  }
+
+  return null;
+}
+
+export async function uploadLmsBannerToNeonStorage(params: {
+  courseId: string;
+  bytes: Buffer;
+  contentType: string;
+}): Promise<{ ok: true; publicUrl: string } | { ok: false; message: string }> {
+  const detected = detectSafeLmsFileMime(params.bytes);
+  if (
+    !detected ||
+    !["png", "jpg", "webp"].includes(detected.ext) ||
+    params.bytes.length > LMS_BANNER_MAX_BYTES
+  ) {
+    return {
+      ok: false,
+      message: "La portada debe ser una imagen PNG, JPG o WebP de hasta 3 MB.",
+    };
+  }
+
+  const config = getNeonStorageConfig("school-announcements");
+  if (!config) {
+    return {
+      ok: false,
+      message:
+        "El servicio de almacenamiento de imágenes no está habilitado en este entorno.",
+    };
+  }
+
+  const key = `lms-banners/${params.courseId}.${detected.ext}`;
+  const files = createNeonBucketFiles("school-announcements");
+  try {
+    await files.upload(key, params.bytes, {
+      contentType: params.contentType || detected.mime,
+    });
+    return {
+      ok: true,
+      publicUrl: `${config.publicBaseUrl}/${key}?v=${Date.now()}`,
+    };
+  } catch (error) {
+    console.error("[neon-storage] Error subiendo portada LMS:", error);
+    return {
+      ok: false,
+      message: "No se pudo guardar la imagen de portada en este momento.",
+    };
+  }
+}
+
+export async function uploadLmsMaterialFileToNeonStorage(params: {
+  courseId: string;
+  fileUuid: string;
+  originalName: string;
+  bytes: Buffer;
+}): Promise<
+  | { ok: true; storageKey: string; mime: string; ext: LmsSafeExt }
+  | { ok: false; message: string }
+> {
+  const detected = detectSafeLmsFileMime(params.bytes, params.originalName);
+  if (!detected) {
+    return {
+      ok: false,
+      message:
+        "Formato no permitido. Sube PDF, PNG, JPG, WebP, Word (.docx), PowerPoint (.pptx) o Excel (.xlsx) de hasta 10 MB.",
+    };
+  }
+
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      message:
+        "El servicio de carga de archivos no está habilitado en este entorno. Puedes compartir el recurso mediante un enlace externo.",
+    };
+  }
+
+  const key = `lms-materials/${params.courseId}/${params.fileUuid}.${detected.ext}`;
+  if (!LMS_MATERIAL_KEY_REGEX.test(key)) {
+    return {
+      ok: false,
+      message: "No se pudo generar un identificador válido para el archivo.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.upload(key, params.bytes, { contentType: detected.mime });
+    return { ok: true, storageKey: key, mime: detected.mime, ext: detected.ext };
+  } catch (error) {
+    console.error("[neon-storage] Error subiendo material LMS:", error);
+    return {
+      ok: false,
+      message: "No se pudo guardar el archivo del material en este momento.",
+    };
+  }
+}
+
+export async function downloadLmsMaterialFileFromNeonStorage(
+  storageKey: string
+): Promise<
+  | { ok: true; bytes: Buffer; contentType: string }
+  | { ok: false; status: number; message: string }
+> {
+  if (!LMS_MATERIAL_KEY_REGEX.test(storageKey)) {
+    return { ok: false, status: 400, message: "Identificador de recurso inválido." };
+  }
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      message: "El servicio de descarga de archivos no está disponible temporalmente.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    const stored = await files.download(storageKey);
+    const bytes = Buffer.from(await stored.arrayBuffer());
+    const ext = storageKey.split(".").pop()?.toLowerCase() ?? "";
+    const detected = detectSafeLmsFileMime(bytes, `file.${ext}`);
+    return {
+      ok: true,
+      bytes,
+      contentType:
+        detected?.mime || stored.contentType || "application/octet-stream",
+    };
+  } catch (error) {
+    console.error("[neon-storage] Error descargando material LMS:", error);
+    return {
+      ok: false,
+      status: 404,
+      message: "No se encontró el archivo solicitado.",
+    };
+  }
+}
+
+export async function deleteLmsMaterialFileFromNeonStorage(
+  storageKey: string
+): Promise<void> {
+  if (!LMS_MATERIAL_KEY_REGEX.test(storageKey)) return;
+  const config = getNeonStorageConfig("uploads");
+  if (!config) return;
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.delete(storageKey);
+  } catch {
+    // Limpieza best-effort
+  }
+}
+
+export async function uploadLmsSubmissionFileToNeonStorage(params: {
+  assignmentId: string;
+  enrollmentId: string;
+  fileUuid: string;
+  originalName: string;
+  bytes: Buffer;
+}): Promise<
+  | { ok: true; storageKey: string; mime: string }
+  | { ok: false; message: string }
+> {
+  const detected = detectSafeLmsFileMime(params.bytes, params.originalName);
+  if (!detected) {
+    return {
+      ok: false,
+      message:
+        "Formato no permitido. Adjunta PDF, PNG, JPG, WebP, Word (.docx), PowerPoint (.pptx) o Excel (.xlsx) de hasta 10 MB.",
+    };
+  }
+
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      message:
+        "La carga directa de archivos no está habilitada en este entorno. Puedes entregar tu respuesta escrita o mediante un enlace.",
+    };
+  }
+
+  const key = `lms-submissions/${params.assignmentId}/${params.enrollmentId}-${params.fileUuid}.${detected.ext}`;
+  if (!LMS_SUBMISSION_KEY_REGEX.test(key)) {
+    return {
+      ok: false,
+      message: "No se pudo generar un identificador válido para el archivo adjunto.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    await files.upload(key, params.bytes, { contentType: detected.mime });
+    return { ok: true, storageKey: key, mime: detected.mime };
+  } catch (error) {
+    console.error("[neon-storage] Error subiendo entrega LMS:", error);
+    return {
+      ok: false,
+      message: "No se pudo guardar el archivo adjunto en este momento.",
+    };
+  }
+}
+
+export async function downloadLmsSubmissionFileFromNeonStorage(
+  storageKey: string
+): Promise<
+  | { ok: true; bytes: Buffer; contentType: string }
+  | { ok: false; status: number; message: string }
+> {
+  if (!LMS_SUBMISSION_KEY_REGEX.test(storageKey)) {
+    return { ok: false, status: 400, message: "Identificador de entrega inválido." };
+  }
+  const config = getNeonStorageConfig("uploads");
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      message: "El servicio de descarga de entregas no está disponible temporalmente.",
+    };
+  }
+
+  const files = createNeonBucketFiles("uploads");
+  try {
+    const stored = await files.download(storageKey);
+    const bytes = Buffer.from(await stored.arrayBuffer());
+    const ext = storageKey.split(".").pop()?.toLowerCase() ?? "";
+    const detected = detectSafeLmsFileMime(bytes, `file.${ext}`);
+    return {
+      ok: true,
+      bytes,
+      contentType:
+        detected?.mime || stored.contentType || "application/octet-stream",
+    };
+  } catch (error) {
+    console.error("[neon-storage] Error descargando entrega LMS:", error);
+    return {
+      ok: false,
+      status: 404,
+      message: "No se encontró el archivo adjunto de esta entrega.",
+    };
+  }
+}

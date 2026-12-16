@@ -56,6 +56,13 @@ const ACTION_TIMEOUT_MS = 25_000;
 
 class ActionTimeoutError extends Error {}
 
+function formatIsoToDdMmYyyy(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  if (!y || !m || !d) return iso;
+  return `${d}/${m}/${y}`;
+}
+
 function withActionTimeout<T>(
   promise: Promise<T>,
   timeoutMs: number,
@@ -205,6 +212,9 @@ export function DocentePlanificacionView({
     [momentos, selectedMomentoId]
   );
 
+  const minScheduledDate = currentMomento?.startDate?.slice(0, 10) ?? undefined;
+  const maxScheduledDate = currentMomento?.endDate?.slice(0, 10) ?? undefined;
+
   // Cargar plan al cambiar de sección o momento (evita recarga redundante tras hidratación o revalidatePath)
   React.useEffect(() => {
     if (!selectedAssignmentId || !selectedMomentoId) return;
@@ -294,6 +304,29 @@ export function DocentePlanificacionView({
 
   const handleSave = async (publish: boolean) => {
     if (saveLockRef.current) return;
+
+    for (const item of items) {
+      if (!item.scheduledDate) continue;
+      if (
+        (minScheduledDate && item.scheduledDate < minScheduledDate) ||
+        (maxScheduledDate && item.scheduledDate > maxScheduledDate)
+      ) {
+        const rangeText =
+          minScheduledDate && maxScheduledDate
+            ? `del ${formatIsoToDdMmYyyy(minScheduledDate)} al ${formatIsoToDdMmYyyy(maxScheduledDate)}`
+            : minScheduledDate
+              ? `a partir del ${formatIsoToDdMmYyyy(minScheduledDate)}`
+              : maxScheduledDate
+                ? `hasta el ${formatIsoToDdMmYyyy(maxScheduledDate)}`
+                : "del lapso vigente";
+        setFeedback({
+          type: "error",
+          text: `La fecha de "${item.title || "Actividad"}" (${formatIsoToDdMmYyyy(item.scheduledDate)}) está fuera del rango del lapso (${rangeText}).`,
+        });
+        return;
+      }
+    }
+
     saveLockRef.current = true;
     setSaving(true);
     setFeedback(null);
@@ -650,6 +683,19 @@ export function DocentePlanificacionView({
           </Button>
         </div>
 
+        {minScheduledDate || maxScheduledDate ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Fechas válidas para {currentMomento?.name ?? "este lapso"}:{" "}
+            <span className="font-medium text-foreground">
+              {minScheduledDate && maxScheduledDate
+                ? `${formatIsoToDdMmYyyy(minScheduledDate)} – ${formatIsoToDdMmYyyy(maxScheduledDate)}`
+                : minScheduledDate
+                  ? `Desde ${formatIsoToDdMmYyyy(minScheduledDate)}`
+                  : `Hasta ${formatIsoToDdMmYyyy(maxScheduledDate)}`}
+            </span>
+          </p>
+        ) : null}
+
         {/* Lista de Actividades Evaluativas */}
         {loadingPlan ? (
           <div className="flex h-48 items-center justify-center">
@@ -732,12 +778,21 @@ export function DocentePlanificacionView({
                   <label className="text-[11px] text-muted-foreground lg:hidden">Fecha:</label>
                   <input
                     type="date"
+                    min={minScheduledDate}
+                    max={maxScheduledDate}
                     disabled={planStatus === "locked"}
                     value={item.scheduledDate ?? ""}
                     onChange={(e) =>
                       handleUpdateItem(idx, "scheduledDate", e.target.value || null)
                     }
-                    className="w-full rounded-lg border border-input/60 bg-background/50 px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary disabled:opacity-60"
+                    className={cn(
+                      "w-full rounded-lg border bg-background/50 px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary disabled:opacity-60",
+                      item.scheduledDate &&
+                        ((minScheduledDate && item.scheduledDate < minScheduledDate) ||
+                          (maxScheduledDate && item.scheduledDate > maxScheduledDate))
+                        ? "border-destructive text-destructive"
+                        : "border-input/60"
+                    )}
                   />
                   <Button
                     type="button"

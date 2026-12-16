@@ -39,6 +39,15 @@ export interface AulaVirtualCourseCardItem {
   sectionLabel: string | null;
   scheduleSummary: string;
   welcomeMessage: string | null;
+  bannerUrl: string | null;
+  accentColor: string | null;
+  coursePurpose: string | null;
+  curricularCompetency: string | null;
+  professionalCompetency: string | null;
+  liveLinksCount: number;
+  lastAccessedAt: string | null;
+  completedItemsCount: number;
+  totalTrackableItemsCount: number;
   aiTutorEnabled: boolean;
   isPublished: boolean;
   progressPercent: number;
@@ -159,6 +168,15 @@ interface VirtualCourseRow {
   welcome_message: string | null;
   ai_tutor_enabled: boolean;
   is_published: boolean;
+  banner_url: string | null;
+  accent_color: string | null;
+  course_purpose: string | null;
+  curricular_competency: string | null;
+  professional_competency: string | null;
+  live_links_json: unknown;
+  last_accessed_at: string | null;
+  completed_items_count: number;
+  total_trackable_items_count: number;
 }
 
 interface EvalPlanRow {
@@ -382,9 +400,53 @@ export async function getAulaVirtualCampusData(
              COALESCE((
                SELECT json_agg(vc_row)
                  FROM (
-                   SELECT v.id, v.teacher_assignment_id, v.welcome_message, v.ai_tutor_enabled, v.is_published
+                   SELECT v.id,
+                          v.teacher_assignment_id,
+                          v.welcome_message,
+                          v.ai_tutor_enabled,
+                          v.is_published,
+                          v.banner_url,
+                          v.accent_color,
+                          v.course_purpose,
+                          v.curricular_competency,
+                          v.professional_competency,
+                          v.live_links_json,
+                          cua.last_accessed_at,
+                          COALESCE((
+                            SELECT count(*)::int
+                              FROM public.course_item_completions cic
+                             WHERE cic.virtual_course_id = v.id
+                               AND cic.user_id = $1::uuid
+                          ), 0) AS completed_items_count,
+                          (
+                            COALESCE((
+                              SELECT count(*)::int
+                                FROM public.course_materials cm_mat
+                                JOIN public.course_modules cm ON cm.id = cm_mat.course_module_id
+                               WHERE cm.virtual_course_id = v.id
+                                 AND cm.is_visible = true
+                                 AND cm_mat.is_visible = true
+                                 AND cm_mat.material_type <> 'label'
+                            ), 0) +
+                            COALESCE((
+                              SELECT count(*)::int
+                                FROM public.assignments asg
+                                JOIN public.course_modules cm ON cm.id = asg.course_module_id
+                               WHERE cm.virtual_course_id = v.id
+                                 AND cm.is_visible = true
+                                 AND asg.is_visible = true
+                            ), 0) +
+                            COALESCE((
+                              SELECT count(*)::int
+                                FROM public.online_exams oe
+                               WHERE oe.virtual_course_id = v.id
+                            ), 0)
+                          )::int AS total_trackable_items_count
                      FROM public.virtual_courses v
                      JOIN ta_list ta ON ta.id = v.teacher_assignment_id
+                     LEFT JOIN public.course_user_access cua
+                       ON cua.virtual_course_id = v.id
+                      AND cua.user_id = $1::uuid
                  ) vc_row
              ), '[]'::json) AS virtual_courses_json,
              COALESCE((SELECT json_agg(pl) FROM plan_list pl), '[]'::json) AS plans_json,
@@ -667,12 +729,22 @@ export async function getAulaVirtualCampusData(
               ? `Literal ${fg.final_literal}`
               : null;
 
-        const progressPercent =
+        const totalTrackableItemsCount = vc?.total_trackable_items_count ?? 0;
+        const completedItemsCount = vc?.completed_items_count ?? 0;
+        const lmsProgress =
+          totalTrackableItemsCount > 0
+            ? Math.min(100, Math.round((completedItemsCount / totalTrackableItemsCount) * 100))
+            : 0;
+        const evalProgress =
           totalActivitiesCount > 0
             ? Math.min(100, Math.round(activeEvaluatedWeight))
             : currentGradeLabel
               ? 100
               : 0;
+        const progressPercent =
+          totalTrackableItemsCount > 0 && completedItemsCount > 0
+            ? lmsProgress
+            : evalProgress;
 
         return {
           curriculumSubjectId: cs.id,
@@ -690,6 +762,17 @@ export async function getAulaVirtualCampusData(
           sectionLabel: `${enrollment.grade_year}.º Año · Sec. ${sectionObj?.section_letter ?? "A"}`,
           scheduleSummary,
           welcomeMessage: vc?.welcome_message ?? null,
+          bannerUrl: vc?.banner_url ?? null,
+          accentColor: vc?.accent_color ?? null,
+          coursePurpose: vc?.course_purpose ?? null,
+          curricularCompetency: vc?.curricular_competency ?? null,
+          professionalCompetency: vc?.professional_competency ?? null,
+          liveLinksCount: Array.isArray(vc?.live_links_json)
+            ? vc.live_links_json.length
+            : 0,
+          lastAccessedAt: vc?.last_accessed_at ?? null,
+          completedItemsCount,
+          totalTrackableItemsCount,
           aiTutorEnabled: vc?.ai_tutor_enabled ?? true,
           isPublished: Boolean(vc?.is_published || totalActivitiesCount > 0),
           progressPercent,
@@ -737,79 +820,114 @@ export async function getAulaVirtualCampusData(
       ? profile.activeRoleMencionId
       : null;
 
-  const { rows, virtualCoursesMap } = await withUserDb(authSession, async (client) => {
-    const staffRow = await querySingleRow<{
-      assignments_json: TeacherAssignmentRow[] | null;
-      vc_json: VirtualCourseRow[] | null;
-    }>(
-      client,
-      `WITH active_sy AS (
-         SELECT id FROM public.school_years WHERE is_current = true LIMIT 1
-       ),
-       ta_rows AS (
-         SELECT ta.id,
-                ta.curriculum_subject_id,
-                json_build_object(
-                  'first_name', u.first_name,
-                  'last_name', u.last_name
-                ) AS users,
-                CASE WHEN sec.id IS NOT NULL THEN json_build_object(
-                  'grade_year', sec.grade_year,
-                  'section_letter', sec.section_letter,
-                  'menciones', CASE WHEN m.id IS NOT NULL THEN json_build_object('code', m.code, 'name', m.name) ELSE NULL END
-                ) ELSE NULL END AS sections,
-                CASE WHEN cs.id IS NOT NULL THEN json_build_object(
-                  'id', cs.id,
-                  'weekly_hours', cs.weekly_hours,
-                  'annual_hours', cs.annual_hours,
-                  'display_order', cs.display_order,
-                  'subjects', json_build_object(
-                    'code', subj.code,
-                    'name', subj.name,
-                    'grading_scale', subj.grading_scale,
-                    'is_technical_core', subj.is_technical_core
-                  )
-                ) ELSE NULL END AS curriculum_subjects
-           FROM public.teacher_assignments ta
-           JOIN public.users u ON u.id = ta.teacher_user_id
-           LEFT JOIN public.sections sec ON sec.id = ta.section_id
-           LEFT JOIN public.menciones m ON m.id = sec.mencion_id
-           LEFT JOIN public.curriculum_subjects cs ON cs.id = ta.curriculum_subject_id
-           LEFT JOIN public.subjects subj ON subj.id = cs.subject_id
-          WHERE ta.is_active = true
-            AND (
-              NOT $1::boolean
-              OR ta.teacher_user_id = $2::uuid
-            )
-            AND (
-              $1::boolean
-              OR (SELECT id FROM active_sy) IS NULL
-              OR ta.school_year_id = (SELECT id FROM active_sy)
-            )
-            AND ($3::text IS NULL OR cs.curriculum_component = $3::text)
-            AND ($4::uuid IS NULL OR sec.mencion_id = $4::uuid)
-          LIMIT 120
-       )
-       SELECT
-         COALESCE((SELECT json_agg(t) FROM ta_rows t), '[]'::json) AS assignments_json,
-         COALESCE((
-           SELECT json_agg(v_row)
-             FROM (
-               SELECT vc.id, vc.teacher_assignment_id, vc.welcome_message, vc.ai_tutor_enabled, vc.is_published
-                 FROM public.virtual_courses vc
-                 JOIN ta_rows t ON t.id = vc.teacher_assignment_id
-             ) v_row
-         ), '[]'::json) AS vc_json`,
-      [isTeacherOwnView, profile.internalUserId, componentScope, mencionScope]
-    );
+  const { schoolYearName, activeMomentName, rows, virtualCoursesMap } = await withUserDb(
+    authSession,
+    async (client) => {
+      const staffRow = await querySingleRow<{
+        school_year_name: string | null;
+        active_moment_name: string | null;
+        assignments_json: TeacherAssignmentRow[] | null;
+        vc_json: VirtualCourseRow[] | null;
+      }>(
+        client,
+        `WITH active_sy AS (
+           SELECT id, name FROM public.school_years WHERE is_current = true LIMIT 1
+         ),
+         active_moment AS (
+           SELECT name
+             FROM public.momentos
+            WHERE school_year_id = (SELECT id FROM active_sy)
+            ORDER BY (status = 'open') DESC, moment_number ASC
+            LIMIT 1
+         ),
+         ta_rows AS (
+           SELECT ta.id,
+                  ta.curriculum_subject_id,
+                  json_build_object(
+                    'first_name', u.first_name,
+                    'last_name', u.last_name
+                  ) AS users,
+                  CASE WHEN sec.id IS NOT NULL THEN json_build_object(
+                    'grade_year', sec.grade_year,
+                    'section_letter', sec.section_letter,
+                    'menciones', CASE WHEN m.id IS NOT NULL THEN json_build_object('code', m.code, 'name', m.name) ELSE NULL END
+                  ) ELSE NULL END AS sections,
+                  CASE WHEN cs.id IS NOT NULL THEN json_build_object(
+                    'id', cs.id,
+                    'weekly_hours', cs.weekly_hours,
+                    'annual_hours', cs.annual_hours,
+                    'display_order', cs.display_order,
+                    'subjects', json_build_object(
+                      'code', subj.code,
+                      'name', subj.name,
+                      'grading_scale', subj.grading_scale,
+                      'is_technical_core', subj.is_technical_core
+                    )
+                  ) ELSE NULL END AS curriculum_subjects
+             FROM public.teacher_assignments ta
+             JOIN public.school_years sy ON sy.id = ta.school_year_id AND sy.is_current = true
+             JOIN public.users u ON u.id = ta.teacher_user_id
+             LEFT JOIN public.sections sec ON sec.id = ta.section_id
+             LEFT JOIN public.menciones m ON m.id = sec.mencion_id
+             LEFT JOIN public.curriculum_subjects cs ON cs.id = ta.curriculum_subject_id
+             LEFT JOIN public.subjects subj ON subj.id = cs.subject_id
+            WHERE ta.is_active = true
+              AND (
+                NOT $1::boolean
+                OR ta.teacher_user_id = $2::uuid
+              )
+              AND ($3::text IS NULL OR cs.curriculum_component = $3::text)
+              AND ($4::uuid IS NULL OR sec.mencion_id = $4::uuid)
+            ORDER BY sec.grade_year ASC NULLS LAST,
+                     sec.section_letter ASC NULLS LAST,
+                     subj.is_technical_core DESC NULLS LAST,
+                     subj.name ASC NULLS LAST
+            LIMIT 120
+         )
+         SELECT
+           (SELECT name FROM active_sy) AS school_year_name,
+           (SELECT name FROM active_moment) AS active_moment_name,
+           COALESCE((SELECT json_agg(t) FROM ta_rows t), '[]'::json) AS assignments_json,
+           COALESCE((
+             SELECT json_agg(v_row)
+               FROM (
+                 SELECT vc.id,
+                        vc.teacher_assignment_id,
+                        vc.welcome_message,
+                        vc.ai_tutor_enabled,
+                        vc.is_published,
+                        vc.banner_url,
+                        vc.accent_color,
+                        vc.course_purpose,
+                        vc.curricular_competency,
+                        vc.professional_competency,
+                        vc.live_links_json,
+                        cua.last_accessed_at,
+                        0::int AS completed_items_count,
+                        0::int AS total_trackable_items_count
+                   FROM public.virtual_courses vc
+                   JOIN ta_rows t ON t.id = vc.teacher_assignment_id
+                   LEFT JOIN public.course_user_access cua
+                     ON cua.virtual_course_id = vc.id
+                    AND cua.user_id = $2::uuid
+               ) v_row
+           ), '[]'::json) AS vc_json`,
+        [isTeacherOwnView, profile.internalUserId, componentScope, mencionScope]
+      );
 
-    const vcMap = new Map<string, VirtualCourseRow>();
-    for (const vc of staffRow?.vc_json ?? []) {
-      vcMap.set(vc.teacher_assignment_id, vc);
+      const vcMap = new Map<string, VirtualCourseRow>();
+      for (const vc of staffRow?.vc_json ?? []) {
+        vcMap.set(vc.teacher_assignment_id, vc);
+      }
+
+      return {
+        schoolYearName: staffRow?.school_year_name ?? null,
+        activeMomentName: staffRow?.active_moment_name ?? null,
+        rows: staffRow?.assignments_json ?? [],
+        virtualCoursesMap: vcMap,
+      };
     }
-
-    return { rows: staffRow?.assignments_json ?? [], virtualCoursesMap: vcMap };
-  });
+  );
 
   let firstMencionCode: string | null = null;
   let firstMencionName: string | null = null;
@@ -852,6 +970,17 @@ export async function getAulaVirtualCampusData(
             ? `${cs.annual_hours} h/año escolar`
             : `${cs.weekly_hours} h/semana`,
         welcomeMessage: vc?.welcome_message ?? null,
+        bannerUrl: vc?.banner_url ?? null,
+        accentColor: vc?.accent_color ?? null,
+        coursePurpose: vc?.course_purpose ?? null,
+        curricularCompetency: vc?.curricular_competency ?? null,
+        professionalCompetency: vc?.professional_competency ?? null,
+        liveLinksCount: Array.isArray(vc?.live_links_json)
+          ? vc.live_links_json.length
+          : 0,
+        lastAccessedAt: vc?.last_accessed_at ?? null,
+        completedItemsCount: 0,
+        totalTrackableItemsCount: 0,
         aiTutorEnabled: vc?.ai_tutor_enabled ?? true,
         isPublished: vc?.is_published ?? false,
         progressPercent: vc?.is_published ? 100 : 0,
@@ -866,8 +995,8 @@ export async function getAulaVirtualCampusData(
   return {
     roleMode: "staff",
     hasEnrollmentOrAssignment: courses.length > 0,
-    schoolYearName: null,
-    activeMomentName: "Momento Activo",
+    schoolYearName: schoolYearName ?? null,
+    activeMomentName: activeMomentName ?? "Momento Activo",
     gradeYear: null,
     sectionLetter: null,
     mencionCode: firstMencionCode,

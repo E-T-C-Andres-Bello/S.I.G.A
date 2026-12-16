@@ -86,6 +86,12 @@ const getEvaluationPlanArgsSchema = z.object({
   momentoId: z.string().uuid(),
 });
 
+function formatIsoToDdMmYyyy(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-");
+  if (!y || !m || !d) return iso;
+  return `${d}/${m}/${y}`;
+}
+
 export async function getEvaluationPlanAction(
   teacherAssignmentId: string,
   momentoId: string
@@ -152,13 +158,22 @@ export async function saveEvaluationPlanAction(
     const result = await withUserDb(
       { authUserId: profile.authUserId, email: profile.authEmail },
       async (client) => {
-        const assignmentCheck = await querySingleRow<{ id: string }>(
+        const assignmentCheck = await querySingleRow<{
+          id: string;
+          school_year_id: string;
+          sy_start: string | null;
+          sy_end: string | null;
+        }>(
           client,
-          `SELECT id
-             FROM public.teacher_assignments
-            WHERE id = $1::uuid
-              AND teacher_user_id = $2::uuid
-              AND is_active = true
+          `SELECT ta.id,
+                  ta.school_year_id,
+                  sy.start_date::text AS sy_start,
+                  sy.end_date::text AS sy_end
+             FROM public.teacher_assignments ta
+             JOIN public.school_years sy ON sy.id = ta.school_year_id
+            WHERE ta.id = $1::uuid
+              AND ta.teacher_user_id = $2::uuid
+              AND ta.is_active = true
             LIMIT 1`,
           [validated.teacherAssignmentId, profile.internalUserId]
         );
@@ -168,6 +183,63 @@ export async function saveEvaluationPlanAction(
             success: false,
             message: "No tienes autorización para editar la planificación de esta sección.",
           };
+        }
+
+        const momentoCheck = await querySingleRow<{
+          name: string;
+          start_date: string | null;
+          end_date: string | null;
+        }>(
+          client,
+          `SELECT name, start_date::text AS start_date, end_date::text AS end_date
+             FROM public.momentos
+            WHERE id = $1::uuid
+              AND school_year_id = $2::uuid
+            LIMIT 1`,
+          [validated.momentoId, assignmentCheck.school_year_id]
+        );
+
+        if (!momentoCheck) {
+          return {
+            success: false,
+            message:
+              "El momento pedagógico seleccionado no pertenece al año escolar de esta asignatura.",
+          };
+        }
+
+        const syStart = assignmentCheck.sy_start?.slice(0, 10) ?? null;
+        const mStart = momentoCheck.start_date?.slice(0, 10) ?? null;
+        const syEnd = assignmentCheck.sy_end?.slice(0, 10) ?? null;
+        const mEnd = momentoCheck.end_date?.slice(0, 10) ?? null;
+
+        const minDate =
+          syStart && mStart
+            ? syStart > mStart
+              ? syStart
+              : mStart
+            : (syStart ?? mStart);
+        const maxDate =
+          syEnd && mEnd ? (syEnd < mEnd ? syEnd : mEnd) : (syEnd ?? mEnd);
+
+        for (const item of validated.items) {
+          if (!item.scheduledDate) continue;
+          if (
+            (minDate && item.scheduledDate < minDate) ||
+            (maxDate && item.scheduledDate > maxDate)
+          ) {
+            const rangeText =
+              minDate && maxDate
+                ? `del ${formatIsoToDdMmYyyy(minDate)} al ${formatIsoToDdMmYyyy(maxDate)}`
+                : minDate
+                  ? `a partir del ${formatIsoToDdMmYyyy(minDate)}`
+                  : maxDate
+                    ? `hasta el ${formatIsoToDdMmYyyy(maxDate)}`
+                    : "del lapso vigente";
+            return {
+              success: false,
+              message: `La fecha de "${item.title}" (${formatIsoToDdMmYyyy(item.scheduledDate)}) está fuera del rango permitido para ${momentoCheck.name} (${rangeText}).`,
+            };
+          }
         }
 
         const existingPlan = await querySingleRow<{ id: string; status: string }>(

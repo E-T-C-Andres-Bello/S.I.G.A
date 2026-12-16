@@ -131,7 +131,26 @@ export default async function AulaVirtualCourseStandalonePage({
 
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8">
         <div className="space-y-5 rounded-[26px] bg-muted p-4 sm:p-6">
-          <section className="siga-hero overflow-hidden rounded-[22px] p-6 sm:p-8">
+          <section
+            style={
+              !workspace?.bannerUrl && workspace?.accentColor
+                ? { backgroundColor: workspace.accentColor }
+                : undefined
+            }
+            className="siga-hero relative overflow-hidden rounded-[22px] p-6 sm:p-8"
+          >
+            {workspace?.bannerUrl ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={workspace.bannerUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 size-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/55 to-black/35" />
+              </>
+            ) : null}
             <div className="relative z-10">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge className="rounded-full border-white/25 bg-white/15 font-mono text-white">

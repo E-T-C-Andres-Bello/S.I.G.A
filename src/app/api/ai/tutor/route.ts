@@ -2,9 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { detectsDirectHomeworkSolveAttempt } from "@/lib/ai/socratic-tutor-guard";
 import { redactSigaPiiForLlm } from "@/lib/analytics/sentry-scrub";
-import { getServerAuthSession, isAuthConfigured } from "@/lib/auth/server";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
+import { isAuthConfigured } from "@/lib/auth/server";
 import { getGeminiServerApiKey } from "@/lib/auth/server-secrets";
-import { verifyPreEnrolledAccess } from "@/lib/auth/verification";
 import { querySingleRow, withUserDb } from "@/lib/db/neon";
 import {
   enforceRateLimit,
@@ -57,21 +57,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const session = await getServerAuthSession();
-  if (!session) {
+  const resolved = await resolveDashboardUserContextOrNull();
+  if (!resolved.ok) {
+    const isUnauthenticated = resolved.reason === "no_session";
     return NextResponse.json(
       {
         ok: false,
-        code: "unauthorized",
-        message: "Tu sesión institucional expiró. Inicia sesión nuevamente.",
+        code: isUnauthenticated ? "unauthorized" : "forbidden",
+        message: isUnauthenticated
+          ? "Tu sesión institucional expiró. Inicia sesión nuevamente."
+          : "Acceso no autorizado al Tutor IA.",
       },
-      { status: 401 }
+      { status: isUnauthenticated ? 401 : 403 }
     );
   }
 
+  const { profile } = resolved;
+
   const userRate = await enforceRateLimit({
     namespace: "ai_socratic_tutor_user",
-    clientKey: session.authUserId,
+    clientKey: profile.authUserId,
     limit: 15,
     windowMs: 60_000,
   });
@@ -91,13 +96,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const verification = await verifyPreEnrolledAccess({
-    authUserId: session.authUserId,
-    email: session.email,
-    loginMethod: "credentials",
-  });
-
-  if (!verification.ok) {
+  if (profile.accessTier !== "verified_workspace") {
     return NextResponse.json(
       {
         ok: false,
@@ -153,7 +152,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   try {
     courseRow = await withUserDb(
-      { authUserId: session.authUserId, email: session.email },
+      { authUserId: profile.authUserId, email: profile.authEmail },
       (client) =>
         querySingleRow<{
           id: string;
@@ -161,11 +160,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           is_published: boolean;
         }>(
           client,
-          `SELECT id, ai_tutor_enabled, is_published
-             FROM public.virtual_courses
-            WHERE id = $1::uuid
+          `SELECT vc.id, vc.ai_tutor_enabled, vc.is_published
+             FROM public.virtual_courses vc
+             JOIN public.teacher_assignments ta ON ta.id = vc.teacher_assignment_id
+             JOIN public.school_years sy ON sy.id = ta.school_year_id
+            WHERE vc.id = $1::uuid
+              AND (
+                NOT $2::boolean
+                OR (
+                  ta.teacher_user_id = $3::uuid
+                  AND ta.is_active = true
+                  AND sy.is_current = true
+                )
+              )
             LIMIT 1`,
-          [parsed.data.virtualCourseId]
+          [
+            parsed.data.virtualCourseId,
+            profile.primaryRole === "docente",
+            profile.internalUserId,
+          ]
         )
     );
   } catch {

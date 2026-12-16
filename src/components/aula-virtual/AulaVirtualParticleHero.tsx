@@ -10,13 +10,17 @@ export type ParticleFormationKind =
   | "neural_brain"
   | "school_crest";
 
-export type MoodleWorkspaceSection = "overview" | "courses" | "labs";
+export type MoodleWorkspaceSection = "courses" | "tutor" | "labs";
 
 export interface AulaVirtualParticleHeroProps {
   firstName: string;
   subtitle: string;
   mencionName: string | null;
-  onExploreCourses: () => void;
+  schoolYearName?: string | null;
+  activeMomentName?: string | null;
+  coursesCount?: number;
+  variant?: "full" | "compact";
+  onExploreCourses?: () => void;
 }
 
 const FORMATIONS: readonly ParticleFormationKind[] = [
@@ -584,8 +588,17 @@ export function AulaVirtualParticleHero({
   firstName,
   subtitle,
   mencionName,
+  schoolYearName,
+  activeMomentName,
+  coursesCount,
+  variant = "compact",
   onExploreCourses,
 }: AulaVirtualParticleHeroProps) {
+  const isCompact = variant === "compact";
+  const isCompactRef = React.useRef(isCompact);
+  React.useEffect(() => {
+    isCompactRef.current = isCompact;
+  }, [isCompact]);
   const { accent, theme } = useAccentTheme();
   const stageRef = React.useRef<HTMLElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -808,7 +821,8 @@ export function AulaVirtualParticleHero({
     const resize = () => {
       const rect = stage.getBoundingClientRect();
       const w = Math.max(300, Math.round(rect.width));
-      const h = Math.max(480, Math.round(rect.height));
+      const minH = isCompactRef.current ? 260 : 480;
+      const h = Math.max(minH, Math.round(rect.height));
       dpr = Math.min(2, window.devicePixelRatio || 1);
       aspect = w / h;
 
@@ -935,50 +949,90 @@ export function AulaVirtualParticleHero({
           ? "radial-gradient(62% 58% at 50% 48%, color-mix(in srgb, var(--siga-accent) 16%, transparent) 0%, transparent 72%)"
           : "radial-gradient(60% 56% at 50% 48%, var(--card) 0%, color-mix(in srgb, var(--siga-accent) 6%, var(--muted)) 62%, var(--background) 100%)",
       }}
-      className="relative flex min-h-screen w-full cursor-pointer flex-col justify-between overflow-hidden bg-background pt-24 pb-8 text-foreground transition-colors duration-300 select-none"
+      className={
+        isCompact
+          ? "relative flex min-h-[290px] w-full cursor-pointer flex-col justify-between overflow-hidden rounded-[26px] border border-border bg-card p-6 text-foreground shadow-[var(--fy-shadow)] transition-colors duration-300 select-none sm:min-h-[320px] sm:p-8"
+          : "relative flex min-h-screen w-full cursor-pointer flex-col justify-between overflow-hidden bg-background pt-24 pb-8 text-foreground transition-colors duration-300 select-none"
+      }
     >
-      {/* Lienzo WebGL GPU a pantalla completa */}
+      {/* Lienzo WebGL GPU */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 size-full"
       />
 
-      {/* Composición limpia: Título arriba + Subtítulo y botón Explorar mis cursos abajo a la derecha */}
-      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between px-5 py-4 sm:px-10">
+      {/* Composición limpia: Título + metadatos de período + CTA directo a Mis Cursos */}
+      <div
+        className={
+          isCompact
+            ? "relative z-10 flex flex-1 flex-col justify-between gap-6 sm:flex-row sm:items-end"
+            : "relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-between px-5 py-4 sm:px-10"
+        }
+      >
         <div className="max-w-xl">
-          <h1 className="text-[2.5rem] leading-[1.06] font-semibold tracking-[-0.038em] text-foreground sm:text-[3.85rem]">
-            Bienvenido al
-            <br />
+          <div className="mb-2.5 flex flex-wrap items-center gap-2">
+            {schoolYearName ? (
+              <span className="inline-flex items-center rounded-full border border-border bg-card/85 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                {schoolYearName}
+              </span>
+            ) : null}
+            {activeMomentName ? (
+              <span className="inline-flex items-center rounded-full bg-[var(--fy-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--fy-text)]">
+                {activeMomentName}
+              </span>
+            ) : null}
+            {typeof coursesCount === "number" ? (
+              <span className="inline-flex items-center rounded-full border border-border bg-muted/85 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+                {coursesCount} {coursesCount === 1 ? "asignatura" : "asignaturas"}
+              </span>
+            ) : null}
+          </div>
+
+          <h1
+            className={
+              isCompact
+                ? "text-2xl leading-[1.08] font-semibold tracking-[-0.035em] text-foreground sm:text-4xl"
+                : "text-[2.5rem] leading-[1.06] font-semibold tracking-[-0.038em] text-foreground sm:text-[3.85rem]"
+            }
+          >
+            {firstName ? `¡Hola, ${firstName}! · ` : ""}
             <span className="text-[var(--fy-700)] dark:text-[var(--fy-400)]">
               Aula Virtual
             </span>
           </h1>
-          <p className="mt-3 text-xs font-medium text-muted-foreground sm:text-sm">
-            {firstName ? `Hola, ${firstName} · ` : ""}
+          <p className="mt-2 text-xs font-medium text-muted-foreground sm:text-sm">
             {mencionName
-              ? `Mención ${mencionName}`
+              ? `Mención ${mencionName} · E.T.C. "Andrés Bello"`
               : 'E.T.C. "Andrés Bello"'}
           </p>
         </div>
 
-        <div className="mt-auto flex flex-col items-start gap-3.5 pt-12 sm:ml-auto sm:max-w-xs sm:items-end sm:text-right">
+        <div
+          className={
+            isCompact
+              ? "flex flex-col items-start gap-3 sm:max-w-xs sm:items-end sm:text-right"
+              : "mt-auto flex flex-col items-start gap-3.5 pt-12 sm:ml-auto sm:max-w-xs sm:items-end sm:text-right"
+          }
+        >
           <p className="text-xs leading-relaxed text-muted-foreground">
             {subtitle}
           </p>
 
-          <button
-            type="button"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onExploreCourses}
-            className="siga-primary siga-focus group inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-full px-5 text-[13.5px] font-semibold shadow-[var(--fy-shadow)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
-          >
-            <span>Explorar mis cursos</span>
-            <ArrowRight
-              className="size-4 transition-transform group-hover:translate-x-0.5"
-              aria-hidden="true"
-            />
-          </button>
+          {!isCompact && onExploreCourses ? (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onExploreCourses}
+              className="siga-primary siga-focus group inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-5 text-xs font-semibold shadow-[var(--fy-shadow)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+            >
+              <span>Ir a Mis Cursos</span>
+              <ArrowRight
+                className="size-3.5 transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </button>
+          ) : null}
         </div>
       </div>
     </section>

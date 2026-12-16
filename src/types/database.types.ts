@@ -258,7 +258,11 @@ export type Database = {
           assignment_id: string
           content_sha256: string | null
           enrollment_id: string
+          file_mime_type: string | null
+          file_name: string | null
           file_path: string | null
+          file_size_bytes: number | null
+          file_storage_key: string | null
           id: string
           is_late: boolean
           submitted_at: string
@@ -270,7 +274,11 @@ export type Database = {
           assignment_id: string
           content_sha256?: string | null
           enrollment_id: string
+          file_mime_type?: string | null
+          file_name?: string | null
           file_path?: string | null
+          file_size_bytes?: number | null
+          file_storage_key?: string | null
           id?: string
           is_late?: boolean
           submitted_at?: string
@@ -282,7 +290,11 @@ export type Database = {
           assignment_id?: string
           content_sha256?: string | null
           enrollment_id?: string
+          file_mime_type?: string | null
+          file_name?: string | null
           file_path?: string | null
+          file_size_bytes?: number | null
+          file_storage_key?: string | null
           id?: string
           is_late?: boolean
           submitted_at?: string
@@ -314,7 +326,10 @@ export type Database = {
           due_at: string | null
           id: string
           instructions: string
+          is_visible: boolean
           rubric_json: Json
+          section_group: string | null
+          sort_order: number
           title: string
           updated_at: string
         }
@@ -325,7 +340,10 @@ export type Database = {
           due_at?: string | null
           id?: string
           instructions: string
+          is_visible?: boolean
           rubric_json?: Json
+          section_group?: string | null
+          sort_order?: number
           title: string
           updated_at?: string
         }
@@ -336,7 +354,10 @@ export type Database = {
           due_at?: string | null
           id?: string
           instructions?: string
+          is_visible?: boolean
           rubric_json?: Json
+          section_group?: string | null
+          sort_order?: number
           title?: string
           updated_at?: string
         }
@@ -582,33 +603,210 @@ export type Database = {
           },
         ]
       }
-      course_materials: {
+      course_forum_posts: {
         Row: {
-          course_module_id: string
+          author_user_id: string
+          body: string
           created_at: string
           id: string
-          material_type: string
-          rag_status: string
-          storage_path_or_url: string
-          title: string
+          is_teacher_endorsed: boolean
+          parent_post_id: string | null
+          topic_id: string
+          updated_at: string
         }
         Insert: {
-          course_module_id: string
+          author_user_id: string
+          body: string
           created_at?: string
           id?: string
-          material_type: string
-          rag_status?: string
-          storage_path_or_url: string
-          title: string
+          is_teacher_endorsed?: boolean
+          parent_post_id?: string | null
+          topic_id: string
+          updated_at?: string
         }
         Update: {
-          course_module_id?: string
+          author_user_id?: string
+          body?: string
           created_at?: string
           id?: string
+          is_teacher_endorsed?: boolean
+          parent_post_id?: string | null
+          topic_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      course_forum_topics: {
+        Row: {
+          author_user_id: string
+          body: string
+          created_at: string
+          forum_id: string
+          id: string
+          is_locked: boolean
+          is_pinned: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_user_id: string
+          body: string
+          created_at?: string
+          forum_id: string
+          id?: string
+          is_locked?: boolean
+          is_pinned?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_user_id?: string
+          body?: string
+          created_at?: string
+          forum_id?: string
+          id?: string
+          is_locked?: boolean
+          is_pinned?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      course_forums: {
+        Row: {
+          course_module_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          forum_type: string
+          id: string
+          is_locked: boolean
+          is_visible: boolean
+          section_group: string | null
+          sort_order: number
+          title: string
+          updated_at: string
+          virtual_course_id: string
+        }
+        Insert: {
+          course_module_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          forum_type?: string
+          id?: string
+          is_locked?: boolean
+          is_visible?: boolean
+          section_group?: string | null
+          sort_order?: number
+          title: string
+          updated_at?: string
+          virtual_course_id: string
+        }
+        Update: {
+          course_module_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          forum_type?: string
+          id?: string
+          is_locked?: boolean
+          is_visible?: boolean
+          section_group?: string | null
+          sort_order?: number
+          title?: string
+          updated_at?: string
+          virtual_course_id?: string
+        }
+        Relationships: []
+      }
+      course_item_completions: {
+        Row: {
+          completed_at: string
+          id: string
+          item_id: string
+          item_kind: string
+          user_id: string
+          virtual_course_id: string
+        }
+        Insert: {
+          completed_at?: string
+          id?: string
+          item_id: string
+          item_kind: string
+          user_id: string
+          virtual_course_id: string
+        }
+        Update: {
+          completed_at?: string
+          id?: string
+          item_id?: string
+          item_kind?: string
+          user_id?: string
+          virtual_course_id?: string
+        }
+        Relationships: []
+      }
+      course_materials: {
+        Row: {
+          content_markdown: string | null
+          course_module_id: string
+          created_at: string
+          description: string | null
+          file_mime_type: string | null
+          file_name: string | null
+          file_size_bytes: number | null
+          file_storage_key: string | null
+          id: string
+          is_visible: boolean
+          live_schedule_label: string | null
+          material_type: string
+          rag_status: string
+          section_group: string | null
+          sort_order: number
+          storage_path_or_url: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          content_markdown?: string | null
+          course_module_id: string
+          created_at?: string
+          description?: string | null
+          file_mime_type?: string | null
+          file_name?: string | null
+          file_size_bytes?: number | null
+          file_storage_key?: string | null
+          id?: string
+          is_visible?: boolean
+          live_schedule_label?: string | null
+          material_type: string
+          rag_status?: string
+          section_group?: string | null
+          sort_order?: number
+          storage_path_or_url?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          content_markdown?: string | null
+          course_module_id?: string
+          created_at?: string
+          description?: string | null
+          file_mime_type?: string | null
+          file_name?: string | null
+          file_size_bytes?: number | null
+          file_storage_key?: string | null
+          id?: string
+          is_visible?: boolean
+          live_schedule_label?: string | null
           material_type?: string
           rag_status?: string
-          storage_path_or_url?: string
+          section_group?: string | null
+          sort_order?: number
+          storage_path_or_url?: string | null
           title?: string
+          updated_at?: string
         }
         Relationships: [
           {
@@ -624,25 +822,34 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          is_home_tab: boolean
           is_visible: boolean
           sort_order: number
+          summary: string | null
           title: string
+          updated_at: string
           virtual_course_id: string
         }
         Insert: {
           created_at?: string
           id?: string
+          is_home_tab?: boolean
           is_visible?: boolean
           sort_order?: number
+          summary?: string | null
           title: string
+          updated_at?: string
           virtual_course_id: string
         }
         Update: {
           created_at?: string
           id?: string
+          is_home_tab?: boolean
           is_visible?: boolean
           sort_order?: number
+          summary?: string | null
           title?: string
+          updated_at?: string
           virtual_course_id?: string
         }
         Relationships: [
@@ -654,6 +861,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      course_user_access: {
+        Row: {
+          last_accessed_at: string
+          user_id: string
+          virtual_course_id: string
+          visit_count: number
+        }
+        Insert: {
+          last_accessed_at?: string
+          user_id: string
+          virtual_course_id: string
+          visit_count?: number
+        }
+        Update: {
+          last_accessed_at?: string
+          user_id?: string
+          virtual_course_id?: string
+          visit_count?: number
+        }
+        Relationships: []
       }
       curriculum_subjects: {
         Row: {
@@ -1797,33 +2025,42 @@ export type Database = {
       online_exams: {
         Row: {
           closes_at: string
+          course_module_id: string | null
           created_at: string
           duration_minutes: number
           id: string
           max_attempts: number
           opens_at: string
+          section_group: string | null
+          sort_order: number
           sync_to_evaluation_item_id: string | null
           title: string
           virtual_course_id: string
         }
         Insert: {
           closes_at: string
+          course_module_id?: string | null
           created_at?: string
           duration_minutes?: number
           id?: string
           max_attempts?: number
           opens_at: string
+          section_group?: string | null
+          sort_order?: number
           sync_to_evaluation_item_id?: string | null
           title: string
           virtual_course_id: string
         }
         Update: {
           closes_at?: string
+          course_module_id?: string | null
           created_at?: string
           duration_minutes?: number
           id?: string
           max_attempts?: number
           opens_at?: string
+          section_group?: string | null
+          sort_order?: number
           sync_to_evaluation_item_id?: string | null
           title?: string
           virtual_course_id?: string
@@ -2940,29 +3177,62 @@ export type Database = {
       }
       virtual_courses: {
         Row: {
+          accent_color: string | null
           ai_tutor_enabled: boolean
+          banner_url: string | null
+          course_purpose: string | null
           created_at: string
+          curricular_competency: string | null
+          facilitator_bio: string | null
+          facilitator_contact_url: string | null
+          facilitator_email: string | null
           id: string
           is_published: boolean
+          live_links_json: Json
+          professional_competency: string | null
+          schedule_notes: string | null
           teacher_assignment_id: string
+          template_initialized: boolean
           updated_at: string
           welcome_message: string | null
         }
         Insert: {
+          accent_color?: string | null
           ai_tutor_enabled?: boolean
+          banner_url?: string | null
+          course_purpose?: string | null
           created_at?: string
+          curricular_competency?: string | null
+          facilitator_bio?: string | null
+          facilitator_contact_url?: string | null
+          facilitator_email?: string | null
           id?: string
           is_published?: boolean
+          live_links_json?: Json
+          professional_competency?: string | null
+          schedule_notes?: string | null
           teacher_assignment_id: string
+          template_initialized?: boolean
           updated_at?: string
           welcome_message?: string | null
         }
         Update: {
+          accent_color?: string | null
           ai_tutor_enabled?: boolean
+          banner_url?: string | null
+          course_purpose?: string | null
           created_at?: string
+          curricular_competency?: string | null
+          facilitator_bio?: string | null
+          facilitator_contact_url?: string | null
+          facilitator_email?: string | null
           id?: string
           is_published?: boolean
+          live_links_json?: Json
+          professional_competency?: string | null
+          schedule_notes?: string | null
           teacher_assignment_id?: string
+          template_initialized?: boolean
           updated_at?: string
           welcome_message?: string | null
         }
@@ -3084,6 +3354,26 @@ export type Database = {
           p_valid_until?: string
         }
         Returns: Json
+      }
+      siga_get_course_participants: {
+        Args: { p_virtual_course_id: string }
+        Returns: {
+          avatar_url: string | null
+          cedula: string | null
+          completed_items_count: number
+          course_role: string
+          full_name: string
+          last_accessed_at: string | null
+          user_id: string
+        }[]
+      }
+      siga_initialize_course_starter_template: {
+        Args: { p_virtual_course_id: string }
+        Returns: Json
+      }
+      siga_touch_course_access: {
+        Args: { p_virtual_course_id: string }
+        Returns: undefined
       }
       siga_get_exam_questions_student: {
         Args: { p_online_exam_id: string }
