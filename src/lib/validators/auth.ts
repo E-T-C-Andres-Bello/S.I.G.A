@@ -119,6 +119,7 @@ export const loginCredentialsSchema = z.object({
     .string()
     .min(6, "Ingresa tu contraseña institucional (mínimo 6 caracteres).")
     .max(128, "Contraseña demasiado larga."),
+  next: z.string().max(512).nullable().optional(),
 });
 
 export type ParsedIdentifier = z.infer<typeof parsedIdentifierSchema>;

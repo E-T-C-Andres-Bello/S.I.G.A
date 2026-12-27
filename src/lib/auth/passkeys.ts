@@ -1,5 +1,6 @@
 "use client";
 
+import { sanitizeInternalNextPath } from "@/lib/validators/auth";
 import { authClient } from "./client";
 
 export interface PasskeyFactorSummary {
@@ -127,3 +128,87 @@ export async function removeInstitutionalPasskey(
 }
 
 export const unenrollInstitutionalPasskey = removeInstitutionalPasskey;
+
+/**
+ * Inicia sesión con una llave biométrica WebAuthn (Passkey) registrada previamente
+ * y valida matrícula/rol en servidor antes de permitir acceso al panel.
+ */
+export async function signInWithInstitutionalPasskey(
+  nextPath?: string | null
+): Promise<{ ok: true; redirectTo: string } | { ok: false; message: string }> {
+  if (
+    typeof window === "undefined" ||
+    typeof window.PublicKeyCredential === "undefined"
+  ) {
+    return {
+      ok: false,
+      message:
+        "Este dispositivo o navegador no es compatible con llaves biométricas.",
+    };
+  }
+
+  try {
+    const result = await authClient.signIn.passkey();
+    if (result?.error) {
+      const rawMsg = (result.error.message ?? "").toLowerCase();
+      if (
+        rawMsg.includes("abort") ||
+        rawMsg.includes("cancel") ||
+        rawMsg.includes("notallowed")
+      ) {
+        return {
+          ok: false,
+          message: "Acceso biométrico cancelado.",
+        };
+      }
+      return {
+        ok: false,
+        message:
+          "No se pudo verificar tu llave biométrica. Usa Google Workspace o tus credenciales.",
+      };
+    }
+  } catch {
+    return {
+      ok: false,
+      message:
+        "No se pudo completar la lectura biométrica en este dispositivo.",
+    };
+  }
+
+  try {
+    const safeNext = sanitizeInternalNextPath(nextPath);
+    const verifyRes = await fetch("/api/auth/passkey-verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ next: safeNext }),
+    });
+    const payload = (await verifyRes.json()) as {
+      ok?: boolean;
+      redirectTo?: string;
+      message?: string;
+    };
+
+    if (!verifyRes.ok || !payload.ok || !payload.redirectTo) {
+      return {
+        ok: false,
+        message:
+          payload.message ??
+          "No se pudo completar el acceso con tu llave biométrica.",
+      };
+    }
+
+    try {
+      window.sessionStorage.removeItem("siga-intro-shown-v1");
+    } catch {
+      // Ignorar si sessionStorage está restringido.
+    }
+
+    return { ok: true, redirectTo: payload.redirectTo };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "Sin respuesta del servidor de autenticación. Verifica tu conexión.",
+    };
+  }
+}

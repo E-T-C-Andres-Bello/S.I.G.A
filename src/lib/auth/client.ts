@@ -21,10 +21,16 @@ export const authClient = createAuthClient({
  * Inicia el flujo OAuth institucional de Google Workspace (`@etcandresbello.org`).
  */
 export async function startGoogleWorkspaceOAuth(
-  returnPath = "/"
+  returnPath = "/",
+  nextPath?: string | null
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const safeReturn = sanitizeInternalNextPath(returnPath) ?? "/";
-  const callbackURL = `/api/auth/callback?return_to=${encodeURIComponent(safeReturn)}`;
+  const safeNext = sanitizeInternalNextPath(nextPath);
+  const callbackParams = new URLSearchParams({ return_to: safeReturn });
+  if (safeNext) {
+    callbackParams.set("next", safeNext);
+  }
+  const callbackURL = `/api/auth/callback?${callbackParams.toString()}`;
   const errorCallbackURL = `${safeReturn}?auth_error=oauth_failed`;
 
   try {
@@ -97,6 +103,7 @@ const USER_LOCAL_STORAGE_PREFIXES = [
 const USER_INDEXED_DB_NAMES = [
   "siga_offline_queue_v1",
   "siga_bulletin_cache_v1",
+  "siga_study_zone_v1",
 ] as const;
 
 function clearLocalUserCachesOnSignOut(): void {
@@ -127,6 +134,25 @@ function clearLocalUserCachesOnSignOut(): void {
     }
   } catch {
     // Ignorar fallos de limpieza IndexedDB
+  }
+
+  try {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.controller?.postMessage({
+        type: "SIGA_CLEAR_USER_CACHES",
+      });
+      void navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => {
+          reg?.active?.postMessage({ type: "SIGA_CLEAR_USER_CACHES" });
+        })
+        .catch(() => {});
+    }
+    if ("caches" in window) {
+      void window.caches.delete("siga-offline-pages-v1").catch(() => {});
+    }
+  } catch {
+    // Ignorar restricciones de Cache Storage / Service Worker
   }
 }
 

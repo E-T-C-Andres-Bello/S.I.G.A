@@ -87,6 +87,7 @@ interface BarcodeDetectorInstance {
 
 interface BarcodeDetectorConstructor {
   new (options?: { formats?: string[] }): BarcodeDetectorInstance;
+  getSupportedFormats?: () => Promise<string[]>;
 }
 
 export function DocenteAsistenciaView({
@@ -430,7 +431,12 @@ export function DocenteAsistenciaView({
     [qrVerifying, selectedAssignmentId]
   );
 
-  // Ciclo de cámara + BarcodeDetector cuando el modal QR está abierto
+  const processQrTokenRef = React.useRef(processQrToken);
+  React.useEffect(() => {
+    processQrTokenRef.current = processQrToken;
+  }, [processQrToken]);
+
+  // Ciclo de cámara + BarcodeDetector con respaldo automático jsQR (Safari/Firefox)
   React.useEffect(() => {
     if (!qrModalOpen) {
       if (streamRef.current) {
@@ -439,55 +445,132 @@ export function DocenteAsistenciaView({
         }
         streamRef.current = null;
       }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
       return;
     }
 
     let cancelled = false;
     let rafTimer: number | null = null;
+    const videoElAtStart = videoRef.current;
 
     const startCamera = async () => {
-      const DetectorCtor = (
-        window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
-      ).BarcodeDetector;
-
-      if (!navigator.mediaDevices?.getUserMedia || !DetectorCtor) {
+      if (!navigator.mediaDevices?.getUserMedia) {
         if (!cancelled) setQrCameraStatus("unsupported");
         return;
       }
 
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
+          video: { facingMode: { ideal: "environment" } },
         });
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
         streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
+
+        const videoEl = videoRef.current;
+        if (videoEl) {
+          videoEl.srcObject = stream;
+          await videoEl.play();
+        }
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
         }
         setQrCameraStatus("scanning");
 
-        const detector = new DetectorCtor({ formats: ["qr_code"] });
+        let detector: BarcodeDetectorInstance | null = null;
+        const DetectorCtor = (
+          window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
+        ).BarcodeDetector;
+
+        if (DetectorCtor) {
+          try {
+            let supportsQr = true;
+            if (typeof DetectorCtor.getSupportedFormats === "function") {
+              const formats = await DetectorCtor.getSupportedFormats();
+              supportsQr = formats.includes("qr_code");
+            }
+            if (supportsQr) {
+              detector = new DetectorCtor({ formats: ["qr_code"] });
+            }
+          } catch {
+            detector = null;
+          }
+        }
+
+        let jsQrFn:
+          | ((
+              data: Uint8ClampedArray,
+              width: number,
+              height: number,
+              options?: { inversionAttempts?: "dontInvert" | "onlyInvert" | "attemptBoth" | "invertFirst" }
+            ) => { data: string } | null)
+          | null = null;
+        let offscreenCanvas: HTMLCanvasElement | null = null;
+        let offscreenCtx: CanvasRenderingContext2D | null = null;
+
+        if (!detector) {
+          const mod = await import("jsqr");
+          jsQrFn = mod.default;
+          offscreenCanvas = document.createElement("canvas");
+          offscreenCtx = offscreenCanvas.getContext("2d", {
+            willReadFrequently: true,
+          });
+        }
+
         const tick = async () => {
           if (cancelled) return;
-          if (videoRef.current && videoRef.current.readyState >= 2) {
-            try {
-              const codes = await detector.detect(videoRef.current);
-              const raw = codes[0]?.rawValue?.trim();
-              if (raw) {
-                void processQrToken(raw);
+          const activeVideo = videoRef.current;
+          if (
+            activeVideo &&
+            activeVideo.readyState >= 2 &&
+            activeVideo.videoWidth > 0 &&
+            activeVideo.videoHeight > 0
+          ) {
+            let detectedRaw: string | undefined;
+
+            if (detector) {
+              try {
+                const codes = await detector.detect(activeVideo);
+                detectedRaw = codes[0]?.rawValue?.trim();
+              } catch {
+                // Ignorar frame ilegible
               }
-            } catch {
-              // Ignorar frame ilegible
+            } else if (jsQrFn && offscreenCanvas && offscreenCtx) {
+              try {
+                const maxWidth = 640;
+                const scale =
+                  activeVideo.videoWidth > maxWidth
+                    ? maxWidth / activeVideo.videoWidth
+                    : 1;
+                const w = Math.max(1, Math.round(activeVideo.videoWidth * scale));
+                const h = Math.max(1, Math.round(activeVideo.videoHeight * scale));
+                if (offscreenCanvas.width !== w) offscreenCanvas.width = w;
+                if (offscreenCanvas.height !== h) offscreenCanvas.height = h;
+                offscreenCtx.drawImage(activeVideo, 0, 0, w, h);
+                const imgData = offscreenCtx.getImageData(0, 0, w, h);
+                const decoded = jsQrFn(imgData.data, w, h, {
+                  inversionAttempts: "dontInvert",
+                });
+                detectedRaw = decoded?.data?.trim();
+              } catch {
+                // Ignorar frame ilegible
+              }
+            }
+
+            if (detectedRaw) {
+              void processQrTokenRef.current(detectedRaw);
             }
           }
+
           if (!cancelled) {
             rafTimer = window.setTimeout(() => {
               void tick();
-            }, 550);
+            }, 480);
           }
         };
         void tick();
@@ -503,6 +586,9 @@ export function DocenteAsistenciaView({
       if (rafTimer !== null) {
         window.clearTimeout(rafTimer);
       }
+      if (videoElAtStart) {
+        videoElAtStart.srcObject = null;
+      }
       if (streamRef.current) {
         for (const track of streamRef.current.getTracks()) {
           track.stop();
@@ -510,7 +596,7 @@ export function DocenteAsistenciaView({
         streamRef.current = null;
       }
     };
-  }, [processQrToken, qrModalOpen]);
+  }, [qrModalOpen]);
 
   const handleSaveDiary = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1370,25 +1456,27 @@ export function DocenteAsistenciaView({
 
           <div className="space-y-4">
             <div className="relative overflow-hidden rounded-2xl border border-border bg-muted">
-              {qrCameraStatus === "scanning" ? (
-                <video
-                  ref={videoRef}
-                  muted
-                  playsInline
-                  className="aspect-video w-full object-cover"
-                />
-              ) : (
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                className={cn(
+                  "aspect-video w-full object-cover",
+                  qrCameraStatus !== "scanning" && "hidden"
+                )}
+              />
+              {qrCameraStatus !== "scanning" ? (
                 <div className="flex aspect-video flex-col items-center justify-center gap-2 p-5 text-center text-xs text-muted-foreground">
                   <Camera className="size-7 opacity-65" aria-hidden="true" />
                   <p>
                     {qrCameraStatus === "unsupported"
-                      ? "Tu navegador no soporta detección nativa de cámara. Usa un lector USB o pega el código del carnet abajo."
+                      ? "Tu dispositivo no cuenta con acceso a cámara en este navegador. Usa un lector USB o ingresa el código del carnet abajo."
                       : qrCameraStatus === "error"
                         ? "No se pudo activar la cámara. Verifica permisos del navegador o usa el ingreso manual abajo."
                         : "Iniciando cámara..."}
                   </p>
                 </div>
-              )}
+              ) : null}
             </div>
 
             <form

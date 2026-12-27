@@ -57,6 +57,8 @@ export interface SigaCredentialsFieldsProps {
   onErrorMessage: (message: string | null) => void;
   /** Deshabilita envío mientras Google OAuth está en curso. */
   disabled?: boolean;
+  /** Ruta interna solicitada originalmente (`?next=`) para redirigir tras autenticar. */
+  nextPath?: string | null;
 }
 
 /**
@@ -67,6 +69,7 @@ export function SigaCredentialsFields({
   identifierInputRef,
   onErrorMessage,
   disabled = false,
+  nextPath = null,
 }: SigaCredentialsFieldsProps) {
   const router = useRouter();
   const identifierId = React.useId();
@@ -111,7 +114,11 @@ export function SigaCredentialsFields({
         const response = await fetch("/api/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ identifier, password }),
+          body: JSON.stringify({
+            identifier,
+            password,
+            next: nextPath ?? null,
+          }),
         });
 
         const payload = (await response.json()) as {
@@ -158,7 +165,7 @@ export function SigaCredentialsFields({
         submitLockRef.current = false;
       }
     },
-    [disabled, identifier, onErrorMessage, password, router]
+    [disabled, identifier, nextPath, onErrorMessage, password, router]
   );
 
   const isBusy = submitting || disabled;

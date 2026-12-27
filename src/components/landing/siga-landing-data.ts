@@ -181,6 +181,290 @@ export const CORE_HIGHLIGHT_ROWS: CoreHighlightRow[] = [
   },
 ];
 
+export interface MentionShowcaseItem {
+  id: string;
+  label: string;
+  tagline: string;
+  description: string;
+  space: string;
+  badgeColor: string;
+  highlights: string[];
+  gallery: {
+    src: string;
+    alt: string;
+    caption: string;
+  }[];
+}
+
+export interface BentoCapabilityItem {
+  id: string;
+  index: string;
+  eyebrow: string;
+  title: string;
+  description: string;
+  href?: string;
+  actionLabel?: string;
+  external?: boolean;
+  span: "wide" | "normal";
+  visualType: "offline" | "pdf" | "tutor" | "pasantias" | "qr" | "portal";
+  chips: string[];
+}
+
+export interface PillarChapterItem {
+  id: string;
+  word: string;
+  subtitle: string;
+  orbLabel: string;
+  orbColor: string;
+}
+
+export interface ImpactStatItem {
+  id: string;
+  prefix?: string;
+  value: number;
+  suffix?: string;
+  label: string;
+  caption: string;
+  bgColor: string;
+  textColor: string;
+  badgeBg: string;
+  badgeText: string;
+}
+
+export const MENTION_SHOWCASE: MentionShowcaseItem[] = [
+  {
+    id: "telematica",
+    label: "Telemática",
+    tagline: "Tecnología, redes e infraestructura",
+    description:
+      "Formación continua de 1.º a 6.º año en cómputo, redes locales, cableado estructurado y desarrollo web con prácticas en el Laboratorio de Informática.",
+    space: "Laboratorio de Informática · Unare II",
+    badgeColor: "#38bdf8",
+    highlights: [
+      "Prácticas de código y bases de datos en el Aula Virtual",
+      "Herramientas interactivas de redes y cableado estructurado",
+      "Bitácora de soporte y mantenimiento de equipos",
+    ],
+    gallery: [
+      {
+        src: "/images/institucion/lab-informatica.jpeg",
+        alt: "Laboratorio de Informática de la E.T.C. Andrés Bello",
+        caption: "Laboratorio de Informática",
+      },
+      {
+        src: "/images/institucion/aula.jpeg",
+        alt: "Aula de clases técnicas de la E.T.C. Andrés Bello",
+        caption: "Aulas de Formación Técnica",
+      },
+      {
+        src: "/images/institucion/fachada.webp",
+        alt: "Fachada institucional en Av. Guarapiche, Unare II",
+        caption: "Sede Av. Guarapiche",
+      },
+    ],
+  },
+  {
+    id: "aduanas",
+    label: "Aduanas",
+    tagline: "Comercio exterior y logística portuaria",
+    description:
+      "Preparación especializada en contabilidad, legislación mercantil, clasificación arancelaria, valoración comercial y gestión aduanera de Guayana.",
+    space: "Bloque Comercial y Biblioteca Escolar",
+    badgeColor: "#fbbf24",
+    highlights: [
+      "Simulador guiado de clasificación arancelaria",
+      "Cálculo práctico de valoración comercial y tributos",
+      "Taller documental de comercio exterior y logística",
+    ],
+    gallery: [
+      {
+        src: "/images/institucion/biblioteca.jpeg",
+        alt: "Biblioteca escolar y asesoría metodológica",
+        caption: "Biblioteca y Asesoría",
+      },
+      {
+        src: "/images/institucion/vida-sala-lectura.webp",
+        alt: "Sala de lectura y estudio en el plantel",
+        caption: "Sala de Lectura",
+      },
+      {
+        src: "/images/institucion/vida-aulas-planta.webp",
+        alt: "Pasillo de aulas del bloque comercial",
+        caption: "Bloque Comercial",
+      },
+    ],
+  },
+  {
+    id: "turismo",
+    label: "Turismo",
+    tagline: "Hospitalidad, patrimonio y ecoturismo",
+    description:
+      "Dominio de guiatura interpretativa, patrimonio guayanés, recepción hotelera y organización de eventos conectados con las riquezas del estado Bolívar.",
+    space: "Patio Central y Rutas de Campo",
+    badgeColor: "#34d399",
+    highlights: [
+      "Planificador de rutas patrimoniales de Ciudad Guayana",
+      "Gestor de eventos protocolares y ferias escolares",
+      "Simulador bilingüe de atención y recepción hotelera",
+    ],
+    gallery: [
+      {
+        src: "/images/institucion/patio-central.jpeg",
+        alt: "Patio central de la E.T.C. Andrés Bello",
+        caption: "Patio Central y Cultura",
+      },
+      {
+        src: "/images/institucion/vida-jardin-estudiantes.webp",
+        alt: "Áreas verdes y jardines de la institución",
+        caption: "Áreas Verdes del Plantel",
+      },
+      {
+        src: "/images/institucion/vida-cancha.webp",
+        alt: "Espacios deportivos y recreativos",
+        caption: "Vida Estudiantil",
+      },
+    ],
+  },
+];
+
+export const BENTO_CAPABILITIES: BentoCapabilityItem[] = [
+  {
+    id: "boletines-pdf",
+    index: "01",
+    eyebrow: "Documentos en 1 clic",
+    title: "Boletines, constancias y planillas oficiales al instante",
+    description:
+      "Emite constancias de estudio, boletines por momento y formatos oficiales directamente desde el expediente único de cada estudiante sin transcripciones manuales.",
+    actionLabel: "Ingresar a la plataforma",
+    span: "wide",
+    visualType: "pdf",
+    chips: ["Boletines por momento", "Constancias de estudio", "Formatos oficiales"],
+  },
+  {
+    id: "offline-first",
+    index: "02",
+    eyebrow: "Resiliencia en el aula",
+    title: "Funciona incluso sin internet ni electricidad",
+    description:
+      "Instálalo en cualquier teléfono Android o iPhone; si falla la señal en clase, la asistencia y notas se guardan seguras y se sincronizan solas al volver la conexión.",
+    span: "normal",
+    visualType: "offline",
+    chips: ["Sin conexión", "Sincronización segura"],
+  },
+  {
+    id: "tutor-estudio",
+    index: "03",
+    eyebrow: "Acompañamiento 24/7",
+    title: "Tutor de estudio guiado por tus propios docentes",
+    description:
+      "Responde paso a paso basándose únicamente en las guías subidas por el profesor de cada materia, fomentando el razonamiento sin entregar tareas resueltas.",
+    span: "normal",
+    visualType: "tutor",
+    chips: ["Guías del plantel", "Aprendizaje paso a paso"],
+  },
+  {
+    id: "pasantias-guayana",
+    index: "04",
+    eyebrow: "6.º Año · 1.440 horas",
+    title: "Pasantías profesionales conectadas con Ciudad Guayana",
+    description:
+      "Cartas de postulación en un clic, bitácora semanal, revisión normativa del informe y evaluación del tutor empresarial desde el teléfono en dos minutos.",
+    span: "wide",
+    visualType: "pasantias",
+    chips: ["Empresas aliadas", "Bitácora semanal", "Portafolio técnico"],
+  },
+  {
+    id: "verificacion-qr",
+    index: "05",
+    eyebrow: "Autenticidad verificable",
+    title: "Verificación pública instantánea con código QR",
+    description:
+      "Universidades, empresas y familias pueden comprobar en segundos la validez de cada constancia, carnet o documento emitido por el plantel.",
+    href: "/verificar",
+    actionLabel: "Ir al verificador",
+    span: "normal",
+    visualType: "qr",
+    chips: ["Código QR único", "Validación pública"],
+  },
+  {
+    id: "portal-institucional",
+    index: "06",
+    eyebrow: "Identidad bellista",
+    title: "Conectado con el portal oficial de la E.T.C. Andrés Bello",
+    description:
+      "Consulta la historia del plantel desde 1998, el recorrido por sus instalaciones en Unare II y toda la oferta de carreras técnicas.",
+    href: "https://www.etcandresbello.org",
+    actionLabel: "Visitar portal oficial",
+    external: true,
+    span: "normal",
+    visualType: "portal",
+    chips: ["Desde 1998", "Unare II · Puerto Ordaz"],
+  },
+];
+
+export const PILLAR_CHAPTERS: PillarChapterItem[] = [
+  {
+    id: "registra",
+    word: "REGISTRA",
+    subtitle:
+      "Asistencia en segundos y evaluaciones continuas por momento, incluso cuando falla el servicio eléctrico o la señal.",
+    orbLabel: "Asistencia y notas",
+    orbColor: "#38bdf8",
+  },
+  {
+    id: "acompana",
+    word: "ACOMPAÑA",
+    subtitle:
+      "Estudiantes, familias, docentes y orientación escolar conectados en un entorno claro alrededor de cada joven.",
+    orbLabel: "Comunidad escolar",
+    orbColor: "#fbbf24",
+  },
+  {
+    id: "certifica",
+    word: "CERTIFICA",
+    subtitle:
+      "Boletines, constancias, carnets digitales y cartas de pasantías listos en un clic con respaldo verificable.",
+    orbLabel: "Documentos oficiales",
+    orbColor: "#34d399",
+  },
+];
+
+export const IMPACT_STATS: ImpactStatItem[] = [
+  {
+    id: "comunidad",
+    prefix: "+",
+    value: 1000,
+    label: "INTEGRAN LA COMUNIDAD",
+    caption: "Estudiantes, docentes y personal de la E.T.C. Andrés Bello",
+    bgColor: "#f97316",
+    textColor: "#ffffff",
+    badgeBg: "#fff7ed",
+    badgeText: "#9a3412",
+  },
+  {
+    id: "menciones",
+    value: 3,
+    suffix: " MENCIONES",
+    label: "TÉCNICAS DE 1.º A 6.º AÑO",
+    caption: "Telemática, Aduanas y Turismo con título de Técnico Medio",
+    bgColor: "#1c47c4",
+    textColor: "#ffffff",
+    badgeBg: "#eff6ff",
+    badgeText: "#1e3a8a",
+  },
+  {
+    id: "pasantias",
+    value: 1440,
+    suffix: " HORAS",
+    label: "DE PRÁCTICA PROFESIONAL",
+    caption: "Acompañamiento de pasantías en empresas de Ciudad Guayana",
+    bgColor: "#bbf7d0",
+    textColor: "#052e16",
+    badgeBg: "#ecfdf5",
+    badgeText: "#065f46",
+  },
+];
+
 export const SPONSORS: SponsorItem[] = [
   {
     id: "github",

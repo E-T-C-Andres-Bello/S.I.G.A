@@ -8,7 +8,11 @@ import {
   scrubSentryEvent,
 } from "../../analytics/sentry-scrub";
 import { canRoleAccessDashboardPath } from "../../auth/rbac";
-import { sanitizeInternalNextPath } from "../../validators/auth";
+import { resolveSafePostLoginRedirect } from "../../auth/verification";
+import {
+  loginCredentialsSchema,
+  sanitizeInternalNextPath,
+} from "../../validators/auth";
 import {
   isAllowedInstitutionalStorageUrl,
   studentAvatarUrlSchema,
@@ -128,5 +132,91 @@ test("canRoleAccessDashboardPath es fail-closed en rutas desconocidas", () => {
   assert.equal(canRoleAccessDashboardPath("direccion", "/ruta-inexistente"), false);
   assert.equal(canRoleAccessDashboardPath("estudiante", "/notificaciones"), true);
   assert.equal(canRoleAccessDashboardPath("estudiante", "/representante"), false);
-  assert.equal(canRoleAccessDashboardPath("orientacion", "/representante"), true);
+  assert.equal(canRoleAccessDashboardPath("orientacion", "/representante"), false);
+  assert.equal(canRoleAccessDashboardPath("docente", "/proyectos"), true);
+  assert.equal(canRoleAccessDashboardPath("orientacion", "/proyectos"), false);
+});
+
+test("loginCredentialsSchema acepta el parámetro opcional next", () => {
+  const withoutNext = loginCredentialsSchema.safeParse({
+    identifier: "V-12345678",
+    password: "password123",
+  });
+  assert.equal(withoutNext.success, true);
+
+  const withNext = loginCredentialsSchema.safeParse({
+    identifier: "docente@etcandresbello.org",
+    password: "password123",
+    next: "/docente/notas?momento=2",
+  });
+  assert.equal(withNext.success, true);
+  if (withNext.success) {
+    assert.equal(withNext.data.next, "/docente/notas?momento=2");
+  }
+
+  const withNullNext = loginCredentialsSchema.safeParse({
+    identifier: "V12345678",
+    password: "password123",
+    next: null,
+  });
+  assert.equal(withNullNext.success, true);
+});
+
+test("resolveSafePostLoginRedirect bloquea bucles, rutas no autorizadas y restringe provisional_cedula", () => {
+  assert.equal(
+    resolveSafePostLoginRedirect({
+      requestedNextPath: "/docente/notas?momento=2",
+      primaryRole: "docente",
+      accessTier: "verified_workspace",
+    }),
+    "/docente/notas?momento=2"
+  );
+
+  // Evita bucles hacia portada, login o endpoints API
+  for (const loopTarget of ["/", "/login", "/login?next=/docente", "/api/auth/login"]) {
+    assert.equal(
+      resolveSafePostLoginRedirect({
+        requestedNextPath: loopTarget,
+        primaryRole: "docente",
+        accessTier: "verified_workspace",
+      }),
+      "/docente"
+    );
+  }
+
+  // Bloquea rutas fuera del RBAC del rol
+  assert.equal(
+    resolveSafePostLoginRedirect({
+      requestedNextPath: "/control-estudios/gestion",
+      primaryRole: "estudiante",
+      accessTier: "verified_workspace",
+    }),
+    "/estudiante"
+  );
+
+  // Restringe cuentas provisional_cedula
+  assert.equal(
+    resolveSafePostLoginRedirect({
+      requestedNextPath: "/estudiante/perfil",
+      primaryRole: "estudiante",
+      accessTier: "provisional_cedula",
+    }),
+    "/estudiante/perfil"
+  );
+  assert.equal(
+    resolveSafePostLoginRedirect({
+      requestedNextPath: "/estudiante/cartelera?cat=evento",
+      primaryRole: "estudiante",
+      accessTier: "provisional_cedula",
+    }),
+    "/estudiante/cartelera?cat=evento"
+  );
+  assert.equal(
+    resolveSafePostLoginRedirect({
+      requestedNextPath: "/estudiante/tramites",
+      primaryRole: "estudiante",
+      accessTier: "provisional_cedula",
+    }),
+    "/estudiante"
+  );
 });

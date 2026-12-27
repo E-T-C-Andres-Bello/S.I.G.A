@@ -14,7 +14,8 @@
     "db:status": "node scripts/db/neon-migrate.mjs status",
     "db:seed": "node scripts/db/neon-migrate.mjs seed",
     "db:create-user": "node scripts/db/create-user.mjs",
-    "db:reset-data": "node scripts/db/reset-data-keep-users.mjs"
+    "db:reset-data": "node scripts/db/reset-data-keep-users.mjs",
+    "realtime:verify": "node scripts/realtime/verify-live-query.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1176.0",
@@ -22,13 +23,17 @@
     "@aws-sdk/s3-request-presigner": "^3.1176.0",
     "@better-auth/passkey": "^1.7.27",
     "@neon/config": "^1.14.6",
+    "@neon/env": "^2.2.1",
     "@neon/functions": "^0.11.0",
+    "@neon/realtime": "^0.3.1",
+    "@neon/realtime-react": "^0.3.0",
     "@react-pdf/renderer": "^4.9.0",
     "@sentry/nextjs": "^11.14.0",
     "better-auth": "^1.7.27",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "files-sdk": "^3.2.1",
+    "jsqr": "^1.4.0",
     "lenis": "^1.3.27",
     "lucide-react": "^0.511.0",
     "motion": "^14.14.0",

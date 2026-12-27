@@ -13,6 +13,31 @@ import {
 } from "@/lib/db/neon";
 import { devError } from "@/lib/dev-logger";
 import {
+  cancelReservationSchema,
+  calculatePlanTotalWeight,
+  getEvaluationPlanArgsSchema,
+  getGradebookArgsSchema,
+  getSectionAttendanceArgsSchema,
+  isEvaluationPlanWeightValidForPublish,
+  lockMomentSchema,
+  mapSafeScoreErrorMessage,
+  registerScoresBatchSchema,
+  reportTeacherAbsenceSchema,
+  reserveAudiovisualSchema,
+  saveAttendanceSchema,
+  saveClassDiarySchema,
+  saveEvaluationPlanSchema,
+  saveQualitativeObservationsSchema,
+  verifyCarnetQrSchema,
+  type RegisterScoresBatchInput,
+  type ReportTeacherAbsenceInput,
+  type ReserveAudiovisualInput,
+  type SaveAttendanceInput,
+  type SaveClassDiaryInput,
+  type SaveEvaluationPlanInput,
+  type SaveQualitativeObservationsInput,
+} from "./docente-schemas";
+import {
   queryEvaluationPlanOnClient,
   queryGradebookMatrixOnClient,
   querySectionAttendanceContextOnClient,
@@ -27,64 +52,22 @@ import type {
   TeacherAbsenceDto,
 } from "./types";
 
+export type {
+  RegisterScoresBatchInput,
+  ReportTeacherAbsenceInput,
+  ReserveAudiovisualInput,
+  SaveAttendanceInput,
+  SaveClassDiaryInput,
+  SaveEvaluationPlanInput,
+  SaveQualitativeObservationsInput,
+};
+
 const ALLOWED_DOCENTE_ROLES = [
   "docente",
   "coordinador_mencion",
   "subdirector_academico",
   "direccion",
 ] as const;
-
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-const isoDateSchema = z
-  .string()
-  .trim()
-  .regex(ISO_DATE_REGEX, "La fecha debe tener formato AAAA-MM-DD.");
-
-const evaluationItemSchema = z.object({
-  id: z.string().uuid().optional(),
-  title: z
-    .string()
-    .trim()
-    .min(3, "El título de la actividad debe tener al menos 3 caracteres")
-    .max(180, "El título de la actividad no puede superar 180 caracteres"),
-  evaluationType: z.enum([
-    "exam_online",
-    "assignment_lms",
-    "lab_mention",
-    "classroom_activity",
-    "project",
-  ]),
-  weightPercent: z
-    .number()
-    .min(1, "El porcentaje mínimo es 1 %")
-    .max(100, "El porcentaje máximo es 100 %"),
-  maxPoints: z.number().min(1).max(20).default(20),
-  scheduledDate: isoDateSchema.nullable().optional(),
-});
-
-const saveEvaluationPlanSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  momentoId: z.string().uuid(),
-  title: z
-    .string()
-    .trim()
-    .min(3, "El título del plan es requerido")
-    .max(180, "El título del plan no puede superar 180 caracteres"),
-  status: z.enum(["draft", "published"]).default("draft"),
-  planningAiNotes: z.string().trim().max(4000).nullable().optional(),
-  items: z
-    .array(evaluationItemSchema)
-    .min(1, "Debe incluir al menos una actividad evaluativa")
-    .max(25, "No puedes incluir más de 25 actividades en un mismo momento"),
-});
-
-export type SaveEvaluationPlanInput = z.infer<typeof saveEvaluationPlanSchema>;
-
-const getEvaluationPlanArgsSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  momentoId: z.string().uuid(),
-});
 
 function formatIsoToDdMmYyyy(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split("-");
@@ -147,8 +130,11 @@ export async function saveEvaluationPlanAction(
 
     const validated = saveEvaluationPlanSchema.parse(rawInput);
 
-    const totalWeight = validated.items.reduce((acc, item) => acc + item.weightPercent, 0);
-    if (validated.status === "published" && Math.round(totalWeight * 100) !== 10000) {
+    const totalWeight = calculatePlanTotalWeight(validated.items);
+    if (
+      validated.status === "published" &&
+      !isEvaluationPlanWeightValidForPublish(validated.items)
+    ) {
       return {
         success: false,
         message: `Para publicar el plan oficial, la suma de las ponderaciones debe ser exactamente 100 % (Suma actual: ${totalWeight.toFixed(1)} %).`,
@@ -493,26 +479,6 @@ export async function saveEvaluationPlanAction(
   }
 }
 
-const saveAttendanceSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  momentoId: z.string().uuid(),
-  sessionDate: isoDateSchema,
-  blockLabel: z.string().trim().min(1).max(80).default("Bloque Regular"),
-  recordedMode: z.enum(["online", "offline_pwa", "qr_scan"]).default("online"),
-  records: z
-    .array(
-      z.object({
-        enrollmentId: z.string().uuid(),
-        status: z.enum(["present", "absent", "late", "justified"]),
-        note: z.string().trim().max(300).nullable().optional(),
-      })
-    )
-    .min(1, "Incluye al menos un estudiante en el pase de asistencia.")
-    .max(200, "El lote de asistencia supera el límite máximo permitido."),
-});
-
-export type SaveAttendanceInput = z.infer<typeof saveAttendanceSchema>;
-
 export async function saveAttendanceSessionAction(
   rawInput: SaveAttendanceInput
 ): Promise<{ success: boolean; message: string }> {
@@ -580,24 +546,6 @@ export async function saveAttendanceSessionAction(
   }
 }
 
-const saveClassDiarySchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  entryDate: isoDateSchema,
-  topicCovered: z
-    .string()
-    .trim()
-    .min(3, "El tema dictado es obligatorio")
-    .max(500, "El tema dictado no puede superar 500 caracteres"),
-  classroomIncidents: z.string().trim().max(1500).nullable().optional(),
-  deriveToOrientation: z.boolean().default(false),
-});
-
-export type SaveClassDiaryInput = z.infer<typeof saveClassDiarySchema>;
-
-const getSectionAttendanceArgsSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-});
-
 export async function getDocenteSectionAttendanceContextAction(
   teacherAssignmentId: string
 ): Promise<{
@@ -644,11 +592,6 @@ export async function getDocenteSectionAttendanceContextAction(
     return { success: false, students: [], diary: [] };
   }
 }
-
-const verifyCarnetQrSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  token: z.string().trim().min(10, "Código QR inválido o incompleto.").max(1200),
-});
 
 export async function verifyStudentCarnetQrAction(rawInput: {
   teacherAssignmentId: string;
@@ -853,18 +796,6 @@ export async function saveClassDiaryAction(
   }
 }
 
-const reportTeacherAbsenceSchema = z.object({
-  absenceDate: isoDateSchema,
-  reasonCategory: z.enum(["medical", "personal", "institutional"]),
-  observation: z.string().trim().max(1000).nullable().optional(),
-  affectedBlocks: z
-    .array(z.string().trim().min(1).max(60))
-    .min(1, "Indica al menos un bloque horario afectado")
-    .max(12, "Máximo 12 bloques horarios afectados"),
-});
-
-export type ReportTeacherAbsenceInput = z.infer<typeof reportTeacherAbsenceSchema>;
-
 export async function reportTeacherAbsenceAction(
   rawInput: ReportTeacherAbsenceInput
 ): Promise<{ success: boolean; message: string; absence?: TeacherAbsenceDto }> {
@@ -940,27 +871,6 @@ export async function reportTeacherAbsenceAction(
 /* ============================================================================
  * MÓDULO 2.6: RESERVAS DE EQUIPOS AUDIOVISUALES (LOCK TRANSACCIONAL + GIST)
  * ========================================================================== */
-
-const TIME_HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-const reserveAudiovisualSchema = z
-  .object({
-    resourceId: z.string().uuid("Selecciona un equipo audiovisual válido."),
-    reservedDate: isoDateSchema,
-    blockStart: z.string().trim().regex(TIME_HHMM_REGEX, "Hora de inicio inválida."),
-    blockEnd: z.string().trim().regex(TIME_HHMM_REGEX, "Hora de fin inválida."),
-    purpose: z
-      .string()
-      .trim()
-      .min(5, "Describe brevemente la actividad o sección para la reserva.")
-      .max(300, "El propósito no puede superar 300 caracteres."),
-  })
-  .refine((data) => data.blockEnd > data.blockStart, {
-    message: "La hora de finalización debe ser posterior a la hora de inicio.",
-    path: ["blockEnd"],
-  });
-
-export type ReserveAudiovisualInput = z.infer<typeof reserveAudiovisualSchema>;
 
 export async function reserveAudiovisualAction(
   rawInput: ReserveAudiovisualInput
@@ -1058,10 +968,6 @@ export async function reserveAudiovisualAction(
   }
 }
 
-const cancelReservationSchema = z.object({
-  reservationId: z.string().uuid(),
-});
-
 export async function cancelAudiovisualReservationAction(rawInput: {
   reservationId: string;
 }): Promise<{ success: boolean; message: string }> {
@@ -1155,11 +1061,6 @@ export async function cancelAudiovisualReservationAction(rawInput: {
  * MÓDULO 2.3 y 2.5: PLANILLA OFICIAL DE CALIFICACIONES, OBSERVACIONES Y CIERRE
  * ========================================================================== */
 
-const getGradebookArgsSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  momentoId: z.string().uuid(),
-});
-
 export async function getGradebookMatrixAction(
   teacherAssignmentId: string,
   momentoId: string
@@ -1191,52 +1092,6 @@ export async function getGradebookMatrixAction(
     console.warn("Aviso al cargar matriz de calificaciones:", err);
     return null;
   }
-}
-
-const scoreMutationItemSchema = z
-  .object({
-    enrollmentId: z.string().uuid(),
-    evaluationItemId: z.string().uuid(),
-    numericScore: z.number().min(1).max(20).nullable(),
-    literalGrade: z.enum(["A", "B", "C", "D", "E"]).nullable(),
-    reason: z.string().trim().max(240).nullable().optional(),
-  })
-  .refine(
-    (item) => item.numericScore !== null || item.literalGrade !== null,
-    "Cada calificación debe indicar un puntaje numérico (1–20) o literal (A–E)."
-  );
-
-const registerScoresBatchSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  momentoId: z.string().uuid(),
-  scores: z
-    .array(scoreMutationItemSchema)
-    .min(1, "No hay calificaciones modificadas para guardar.")
-    .max(300, "El lote supera el límite permitido por guardado."),
-});
-
-export type RegisterScoresBatchInput = z.infer<typeof registerScoresBatchSchema>;
-
-function mapSafeScoreErrorMessage(err: unknown): string {
-  if (err && typeof err === "object" && "message" in err) {
-    const raw = String((err as { message?: unknown }).message ?? "");
-    if (raw.includes("ventana de carga de notas")) {
-      return "La ventana de carga de notas para este momento pedagógico está cerrada.";
-    }
-    if (raw.includes("Calificación fuera de rango")) {
-      return "Una calificación está fuera de la escala reglamentaria MPPE (1–20).";
-    }
-    if (raw.includes("Literal fuera de rango")) {
-      return "Un literal está fuera de la escala reglamentaria (A–E).";
-    }
-    if (raw.includes("No autorizado")) {
-      return "No cuentas con autorización para calificar esta sección.";
-    }
-    if (raw.includes("matrícula indicada no pertenece")) {
-      return "Uno de los estudiantes no pertenece a la sección seleccionada.";
-    }
-  }
-  return "No se pudieron guardar las calificaciones. Verifica que el lapso esté abierto e intenta nuevamente.";
 }
 
 export async function registerScoresBatchAction(
@@ -1385,25 +1240,6 @@ export async function registerScoresBatchAction(
     };
   }
 }
-
-const observationItemSchema = z.object({
-  enrollmentId: z.string().uuid(),
-  qualitativeObservation: z
-    .string()
-    .trim()
-    .min(5, "Cada observación debe tener al menos 5 caracteres.")
-    .max(1200, "La observación no puede superar 1.200 caracteres."),
-});
-
-const saveQualitativeObservationsSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  momentoId: z.string().uuid(),
-  observations: z.array(observationItemSchema).min(1).max(120),
-});
-
-export type SaveQualitativeObservationsInput = z.infer<
-  typeof saveQualitativeObservationsSchema
->;
 
 export async function saveQualitativeObservationsAction(
   rawInput: SaveQualitativeObservationsInput
@@ -1619,11 +1455,6 @@ export async function saveQualitativeObservationsAction(
     };
   }
 }
-
-const lockMomentSchema = z.object({
-  teacherAssignmentId: z.string().uuid(),
-  momentoId: z.string().uuid(),
-});
 
 export async function lockAssignmentMomentGradesAction(
   rawInput: z.infer<typeof lockMomentSchema>

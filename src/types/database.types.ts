@@ -2379,6 +2379,24 @@ export type Database = {
           },
         ]
       }
+      realtime_demo_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       role_permissions: {
         Row: {
           created_at: string

@@ -43,6 +43,7 @@ Adaptación directa de los estándares de ingeniería y seguridad de **VitaLink 
    - En logs de diagnóstico/telemetría nunca guardar cédulas o teléfonos completos en texto plano: usar sufijos (`cedula_last4` / `phone_last4`) o hashes.
 9. **Migraciones aplicadas son inmutables y puramente DDL:** Si una migración ya se aplicó en remoto, jamás se edita: se crea una nueva con numeración secuencial (`00001_<nombre>.sql`, `00002_<nombre>.sql`, ...) **sin datos, catálogos ni credenciales (`INSERT`)** y se mantiene actualizado `src/types/database.types.ts`.
 10. **Confidencialidad reforzada en Orientación y Bienestar (K12):** Los expedientes de Orientación, actas de compromiso, vulnerabilidades socioeconómicas y seguimiento psicopedagógico tienen RLS estricto exclusivo para Orientación/Dirección (nunca visibles para otros docentes, alumnos ni representantes) y **nunca** entran en Supabase Realtime ni en cachés públicos.
+11. **Registro obligatorio en la Bitácora de Finalización (`docs/finalizacion/BITACORA-FINALIZACION.md`):** A partir de ahora, **cada cambio, corrección o módulo completado** en S.I.G.A. debe quedar documentado cronológicamente en `docs/finalizacion/BITACORA-FINALIZACION.md` usando la plantilla oficial (fecha, bloque/módulo, objetivo, cambios realizados, archivos afectados, resultados de verificación `typecheck`/`eslint`/pruebas y actualización de porcentaje). Además, marcar como completados (`- [x]`) los checkboxes resueltos en el documento correspondiente de `docs/finalizacion/` (`01`–`05`) y actualizar el resumen en `docs/finalizacion/README.md` cuando cambie el estado o porcentaje de una fase.
 
 ---
 
@@ -176,3 +177,4 @@ Verificar SIEMPRE estos puntos antes de dar por cerrada una feature:
 - [ ] Cero datos o respuestas de IA simuladas; citas/grounding real en RAG.
 - [ ] Mutaciones *offline-first* idempotentes y con bloqueo anti-doble submit (`useRef`).
 - [ ] Verificación técnica aprobada: `typecheck`, `lint`, `build`, tests y auditoría de dependencias/secretos.
+- [ ] Cambio registrado en `docs/finalizacion/BITACORA-FINALIZACION.md` y estado/checkboxes actualizados en `docs/finalizacion/`.

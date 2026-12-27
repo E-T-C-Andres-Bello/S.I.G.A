@@ -2,9 +2,14 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { AlertCircle, ChevronDown, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, ChevronDown, Fingerprint, Loader2 } from "lucide-react";
 import { cn } from "cn";
 import { startGoogleWorkspaceOAuth } from "@/lib/auth/client";
+import {
+  isBrowserPasskeySupported,
+  signInWithInstitutionalPasskey,
+} from "@/lib/auth/passkeys";
 import { INSTITUTIONAL_EMAIL_DOMAIN } from "@/lib/validators/auth";
 import {
   GoogleWorkspaceGlyph,
@@ -17,6 +22,8 @@ export interface SigaLoginFormProps {
   callbackReturnPath?: string;
   /** Código de error recibido por redirección OAuth. */
   initialAuthErrorCode?: string | null;
+  /** Ruta interna solicitada originalmente (`?next=`) para redirigir tras autenticar. */
+  nextPath?: string | null;
   /** Acción opcional alineada a la derecha de la cabecera. */
   headerAction?: React.ReactNode;
   /** Referencia al primer foco accesible dentro del formulario. */
@@ -29,18 +36,35 @@ export interface SigaLoginFormProps {
 export function SigaLoginForm({
   callbackReturnPath = "/",
   initialAuthErrorCode = null,
+  nextPath = null,
   headerAction,
   initialFocusRef,
 }: SigaLoginFormProps) {
+  const router = useRouter();
   const credentialsPanelId = React.useId();
   const googleLockRef = React.useRef(false);
+  const passkeyLockRef = React.useRef(false);
   const identifierInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [credentialsOpen, setCredentialsOpen] = React.useState(false);
   const [googlePending, setGooglePending] = React.useState(false);
+  const [passkeySupported, setPasskeySupported] = React.useState(false);
+  const [passkeyPending, setPasskeyPending] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(() =>
     resolveAuthErrorMessage(initialAuthErrorCode)
   );
+
+  React.useEffect(() => {
+    let mounted = true;
+    void isBrowserPasskeySupported().then((supported) => {
+      if (mounted) {
+        setPasskeySupported(supported);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     const resolved = resolveAuthErrorMessage(initialAuthErrorCode);
@@ -62,18 +86,38 @@ export function SigaLoginForm({
   }, []);
 
   const handleGoogleLogin = React.useCallback(async () => {
-    if (googleLockRef.current) return;
+    if (googleLockRef.current || passkeyPending) return;
     googleLockRef.current = true;
     setErrorMessage(null);
     setGooglePending(true);
 
-    const result = await startGoogleWorkspaceOAuth(callbackReturnPath);
+    const result = await startGoogleWorkspaceOAuth(callbackReturnPath, nextPath);
     if (!result.ok) {
       setErrorMessage(result.message);
       setGooglePending(false);
       googleLockRef.current = false;
     }
-  }, [callbackReturnPath]);
+  }, [callbackReturnPath, nextPath, passkeyPending]);
+
+  const handlePasskeyLogin = React.useCallback(async () => {
+    if (passkeyLockRef.current || googlePending) return;
+    passkeyLockRef.current = true;
+    setErrorMessage(null);
+    setPasskeyPending(true);
+
+    const result = await signInWithInstitutionalPasskey(nextPath);
+    if (!result.ok) {
+      setErrorMessage(result.message);
+      setPasskeyPending(false);
+      passkeyLockRef.current = false;
+      return;
+    }
+
+    router.push(result.redirectTo);
+    router.refresh();
+  }, [googlePending, nextPath, router]);
+
+  const isAuthActionBusy = googlePending || passkeyPending;
 
   return (
     <div className="flex flex-col text-white">
@@ -111,7 +155,7 @@ export function SigaLoginForm({
         ref={initialFocusRef}
         type="button"
         onClick={handleGoogleLogin}
-        disabled={googlePending}
+        disabled={isAuthActionBusy}
         className="mt-5 flex h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-white/95 px-4 text-sm font-semibold text-[#090d16] shadow-sm transition-all duration-200 hover:bg-white focus-visible:ring-2 focus-visible:ring-[#7dd3fc] focus-visible:ring-offset-2 focus-visible:ring-offset-[#020617] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
       >
         {googlePending ? (
@@ -125,12 +169,29 @@ export function SigaLoginForm({
         </span>
       </button>
 
+      {passkeySupported ? (
+        <button
+          type="button"
+          onClick={handlePasskeyLogin}
+          disabled={isAuthActionBusy}
+          className="mt-2.5 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/8 px-4 text-xs font-medium text-slate-100 transition-all duration-200 hover:border-white/35 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-[#7dd3fc] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+        >
+          {passkeyPending ? (
+            <Loader2 className="size-3.5 animate-spin text-[#7dd3fc]" aria-hidden="true" />
+          ) : (
+            <Fingerprint className="size-3.5 text-[#7dd3fc]" aria-hidden="true" />
+          )}
+          <span>Ingresar con llave biométrica</span>
+        </button>
+      ) : null}
+
       <button
         type="button"
         onClick={toggleCredentials}
+        disabled={isAuthActionBusy}
         aria-expanded={credentialsOpen}
         aria-controls={credentialsPanelId}
-        className="mt-3.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-[#7dd3fc] focus-visible:outline-none"
+        className="mt-3.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-[#7dd3fc] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
       >
         <span>Usar correo y contraseña</span>
         <ChevronDown
@@ -154,7 +215,8 @@ export function SigaLoginForm({
             <SigaCredentialsFields
               identifierInputRef={identifierInputRef}
               onErrorMessage={setErrorMessage}
-              disabled={googlePending}
+              disabled={isAuthActionBusy}
+              nextPath={nextPath}
             />
           </div>
         </div>

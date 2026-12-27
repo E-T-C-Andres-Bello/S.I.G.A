@@ -10,6 +10,7 @@ import {
   type AuthErrorCode,
 } from "@/lib/validators/auth";
 
+import { canRoleAccessDashboardPath } from "./rbac";
 import {
   INSTITUTIONAL_ROLE_CODES,
   ROLE_HOME_ROUTES,
@@ -62,6 +63,51 @@ function isMissingTableError(error: unknown): boolean {
     pgErr.code === "42P01" ||
     Boolean(pgErr.message?.includes("does not exist"))
   );
+}
+
+const PROVISIONAL_ALLOWED_EXACT = new Set(["/estudiante"]);
+const PROVISIONAL_ALLOWED_PREFIXES = [
+  "/estudiante/perfil",
+  "/estudiante/cartelera",
+];
+
+/**
+ * Resuelve de forma segura el destino post-login validando saneamiento, ausencia
+ * de bucles (`/`, `/login`, `/api/*`), restricciones `provisional_cedula` y RBAC.
+ */
+export function resolveSafePostLoginRedirect(params: {
+  requestedNextPath?: string | null;
+  primaryRole: InstitutionalRoleCode;
+  accessTier: "provisional_cedula" | "verified_workspace" | "suspended";
+}): string {
+  const fallback = ROLE_HOME_ROUTES[params.primaryRole];
+  const safeNext = sanitizeInternalNextPath(params.requestedNextPath);
+  if (!safeNext) return fallback;
+
+  const pathname = new URL(safeNext, "https://internal.invalid").pathname;
+  if (
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname.startsWith("/login/") ||
+    pathname.startsWith("/api/")
+  ) {
+    return fallback;
+  }
+
+  if (params.accessTier === "provisional_cedula") {
+    const allowedProvisional =
+      PROVISIONAL_ALLOWED_EXACT.has(pathname) ||
+      PROVISIONAL_ALLOWED_PREFIXES.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+      );
+    return allowedProvisional ? safeNext : fallback;
+  }
+
+  if (!canRoleAccessDashboardPath(params.primaryRole, pathname)) {
+    return fallback;
+  }
+
+  return safeNext;
 }
 
 /**
@@ -330,8 +376,11 @@ export async function verifyPreEnrolledAccess(params: {
         });
       }
 
-      const safeNext = sanitizeInternalNextPath(params.requestedNextPath);
-      const redirectTo = safeNext ?? ROLE_HOME_ROUTES[primaryRole.code];
+      const redirectTo = resolveSafePostLoginRedirect({
+        requestedNextPath: params.requestedNextPath,
+        primaryRole: primaryRole.code,
+        accessTier: matchedUser.access_tier,
+      });
 
       return {
         ok: true,

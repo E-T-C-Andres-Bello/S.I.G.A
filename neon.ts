@@ -176,6 +176,9 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    realtime: { allowedOrigins: ["http://localhost:3000","http://127.0.0.1:3000"] },
+  },
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {

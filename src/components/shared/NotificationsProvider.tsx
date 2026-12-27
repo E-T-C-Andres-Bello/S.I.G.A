@@ -155,12 +155,17 @@ export function NotificationsProvider({
         void fetchNotifications();
       }
     };
+    const handleOnline = () => {
+      void fetchNotifications();
+    };
     document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("online", handleOnline);
 
     return () => {
       window.clearTimeout(initialTimer);
       window.clearInterval(pollTimer);
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("online", handleOnline);
     };
   }, [internalUserId, fetchNotifications]);
 

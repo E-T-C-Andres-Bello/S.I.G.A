@@ -979,78 +979,55 @@ body {
   }
 }
 
-/* ==================== 10. PANTALLA DE CARGA GLOBAL S.I.G.A. (ORB LOADER) ==================== */
-@keyframes loaderCircle {
+/* ==================== 10. PANTALLA DE CARGA GLOBAL S.I.G.A. (LUMA SPIN) ==================== */
+@keyframes sigaLumaSpin {
   0% {
-    transform: rotate(90deg);
-    box-shadow:
-      0 6px 12px 0 #38bdf8 inset,
-      0 12px 18px 0 #005dff inset,
-      0 36px 36px 0 #1e40af inset,
-      0 0 3px 1.2px rgba(56, 189, 248, 0.35),
-      0 0 6px 1.8px rgba(0, 93, 255, 0.25);
+    inset: 0 35px 35px 0;
   }
-
+  12.5% {
+    inset: 0 35px 0 0;
+  }
+  25% {
+    inset: 35px 35px 0 0;
+  }
+  37.5% {
+    inset: 35px 0 0 0;
+  }
   50% {
-    transform: rotate(270deg);
-    box-shadow:
-      0 6px 12px 0 #60a5fa inset,
-      0 12px 6px 0 #0284c7 inset,
-      0 24px 36px 0 #005dff inset,
-      0 0 3px 1.2px rgba(56, 189, 248, 0.35),
-      0 0 6px 1.8px rgba(0, 93, 255, 0.25);
+    inset: 35px 0 0 35px;
   }
-
+  62.5% {
+    inset: 0 0 0 35px;
+  }
+  75% {
+    inset: 0 0 35px 35px;
+  }
+  87.5% {
+    inset: 0 0 35px 0;
+  }
   100% {
-    transform: rotate(450deg);
-    box-shadow:
-      0 6px 12px 0 #4dc8fd inset,
-      0 12px 18px 0 #005dff inset,
-      0 36px 36px 0 #1e40af inset,
-      0 0 3px 1.2px rgba(56, 189, 248, 0.35),
-      0 0 6px 1.8px rgba(0, 93, 255, 0.25);
+    inset: 0 35px 35px 0;
   }
 }
 
-@keyframes loaderLetter {
+.animate-siga-luma {
+  animation: sigaLumaSpin 2.5s infinite;
+}
 
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: translateY(0);
-  }
-
-  20% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-
-  40% {
-    opacity: 0.7;
-    transform: translateY(0);
-  }
+.animate-siga-luma-delay {
+  animation-delay: -1.25s;
 }
 
 @keyframes sigaLoaderExit {
-
   0%,
   72% {
     opacity: 1;
     visibility: visible;
   }
-
   100% {
     opacity: 0;
     visibility: hidden;
   }
-}
-
-.animate-loaderCircle {
-  animation: loaderCircle 5s linear infinite;
-}
-
-.animate-loaderLetter {
-  animation: loaderLetter 3s infinite;
 }
 
 .animate-siga-loader-autohide {
@@ -1058,10 +1035,213 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .siga-prism-float,
-  .animate-loaderCircle,
-  .animate-loaderLetter {
+  .animate-siga-luma,
+  .siga-glass-crest-float,
+  .siga-hero-clip-in,
+  .siga-hero-fade-in,
+  .siga-header-brand-await,
+  .siga-header-brand-dock,
+  .siga-stage-center-form,
+  .siga-stage-pill-cascade {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    filter: none !important;
   }
+
+  .air-3d-card {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .siga-rm-static {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .animate-siga-luma {
+    inset: 0 35px 35px 0;
+  }
+
+  .animate-siga-luma-delay {
+    inset: 35px 0 0 35px;
+  }
+}
+
+/* ==================== 11. LANDING ATMOSFÉRICO S.I.G.A. (CIELO VIVO & GUAYANA) ==================== */
+@keyframes siga-hero-clip-in {
+  from {
+    opacity: 0.001;
+    transform: translate3d(0, 48%, 0);
+    filter: blur(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes siga-hero-fade-in {
+  from {
+    opacity: 0.001;
+    transform: translate3d(0, 18px, 0);
+    filter: blur(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes siga-header-brand-dock {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes siga-logo-ring-sweep {
+  0% {
+    stroke-dashoffset: 76;
+    filter: drop-shadow(0 0 8px rgba(125, 211, 252, 0.95));
+  }
+
+  100% {
+    stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 0px rgba(125, 211, 252, 0));
+  }
+}
+
+/* Formación central del escenario 3D desde la espina media hacia afuera (fotogramas 00:04.50 -> 00:05.00) */
+@keyframes siga-stage-center-form {
+  0% {
+    opacity: 0.001;
+    transform: translate3d(0, 26px, 0) scale(0.94);
+    clip-path: inset(8% 38% 8% 38% round 28px);
+    filter: blur(10px);
+  }
+
+  45% {
+    opacity: 0.92;
+    clip-path: inset(3% 14% 3% 14% round 26px);
+    filter: blur(2px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    clip-path: inset(0% 0% 0% 0% round 26px);
+    filter: blur(0px);
+  }
+}
+
+@keyframes siga-stage-pill-cascade {
+  from {
+    opacity: 0.001;
+    transform: translate3d(0, 12px, 0) scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Entrada CSS determinista (animation-fill-mode: both garantiza visibilidad final sin bloqueos JS) */
+.siga-hero-clip-in {
+  animation: siga-hero-clip-in 760ms var(--ease-air-out) both;
+}
+
+.siga-hero-fade-in {
+  animation: siga-hero-fade-in 700ms var(--ease-air-out) both;
+}
+
+.siga-header-brand-await {
+  opacity: 0.001;
+  pointer-events: none;
+}
+
+.siga-header-brand-dock {
+  animation: siga-header-brand-dock 140ms ease-out both;
+}
+
+.siga-stage-center-form {
+  animation: siga-stage-center-form 820ms var(--ease-air-out) both;
+}
+
+.siga-stage-pill-cascade {
+  animation: siga-stage-pill-cascade 540ms var(--ease-air-out) both;
+}
+
+.siga-sky-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 22, 54, 0.36) 0%,
+    rgba(10, 22, 54, 0.24) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 24px 60px -24px rgba(2, 6, 23, 0.42);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.dark .siga-sky-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 27, 58, 0.56) 0%,
+    rgba(6, 14, 34, 0.44) 100%
+  );
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 26px 64px -22px rgba(2, 6, 23, 0.72);
+}
+
+/* Wordmark escultórico traslúcido estilo vidrio sobre Ciudad Guayana */
+.siga-glass-wordmark {
+  color: rgba(255, 255, 255, 0.18);
+  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.86);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(255, 255, 255, 0.12) 48%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  text-shadow:
+    0 12px 42px rgba(2, 6, 23, 0.28),
+    0 0 26px rgba(255, 255, 255, 0.24);
+}
+
+@media (max-width: 640px) {
+  .siga-glass-wordmark {
+    -webkit-text-stroke: 1.4px rgba(255, 255, 255, 0.86);
+  }
+}
+
+@keyframes siga-crest-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.siga-glass-crest-float {
+  animation: siga-crest-float 6.5s ease-in-out infinite;
 }

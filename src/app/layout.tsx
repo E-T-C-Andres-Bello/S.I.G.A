@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Caveat, Inter, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+import { PwaServiceWorkerRegister } from "@/components/pwa/PwaServiceWorkerRegister";
 import "./globals.css";
 
 const inter = Inter({
@@ -67,6 +68,7 @@ export default function RootLayout({
         suppressHydrationWarning
         className="min-h-screen bg-background text-foreground transition-colors duration-300 selection:bg-primary/15 selection:text-primary"
       >
+        <PwaServiceWorkerRegister />
         {children}
       </body>
     </html>

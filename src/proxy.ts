@@ -13,7 +13,7 @@ const PROTECTED_DASHBOARD_PREFIXES = [
   "/pasantias",
   "/aula-virtual",
   "/cartelera",
-  "/representante",
+  "/proyectos",
   "/notificaciones",
 ];
 
@@ -84,7 +84,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         });
       }
       const redirectUrl = new URL("/", request.url);
-      redirectUrl.searchParams.set("next", pathname);
+      const nextTarget = request.nextUrl.search
+        ? `${pathname}${request.nextUrl.search}`
+        : pathname;
+      redirectUrl.searchParams.set("next", nextTarget);
       return applySecurityHeaders(NextResponse.redirect(redirectUrl), isHttps);
     }
   }

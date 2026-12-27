@@ -1,15 +1,33 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { LoginForm, SmokeyBackground } from "@/components/ui/login-form";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { resolveDashboardUserContextOrNull } from "@/lib/auth/dashboard-session";
+import { resolveSafePostLoginRedirect } from "@/lib/auth/verification";
+import { sanitizeInternalNextPath } from "@/lib/validators/auth";
 
 interface LoginPageProps {
-  searchParams: Promise<{ auth_error?: string }>;
+  searchParams: Promise<{ auth_error?: string; next?: string }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const authErrorCode = params.auth_error ?? null;
+  const safeNext = sanitizeInternalNextPath(params.next);
+
+  if (!authErrorCode) {
+    const resolved = await resolveDashboardUserContextOrNull();
+    if (resolved.ok && resolved.profile.accessTier !== "suspended") {
+      redirect(
+        resolveSafePostLoginRedirect({
+          requestedNextPath: safeNext,
+          primaryRole: resolved.profile.primaryRole,
+          accessTier: resolved.profile.accessTier,
+        })
+      );
+    }
+  }
 
   return (
     <main className="relative isolate flex min-h-screen w-full flex-col items-center justify-center overflow-hidden bg-[#020617] px-5 py-14">
@@ -30,6 +48,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <LoginForm
           callbackReturnPath="/login"
           initialAuthErrorCode={authErrorCode}
+          nextPath={safeNext}
         />
       </div>
     </main>

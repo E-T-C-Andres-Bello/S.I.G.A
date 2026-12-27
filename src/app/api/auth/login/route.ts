@@ -85,7 +85,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const { identifier, password } = parsed.data;
+  const { identifier, password, next } = parsed.data;
   const maskedIdentifier =
     identifier.kind === "cedula"
       ? maskCedulaForDevLog(identifier.value)
@@ -161,6 +161,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     authUserId: signedUser.id,
     email: signedUser.email ?? authEmail,
     loginMethod: "credentials",
+    requestedNextPath: next ?? null,
   });
 
   if (!verification.ok) {
