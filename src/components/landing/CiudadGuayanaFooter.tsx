@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, useInView, useReducedMotion } from "motion/react";
-import { ArrowUp, ArrowUpRight, MapPin } from "lucide-react";
+import { ArrowUp, ArrowUpRight } from "lucide-react";
 import { SigaWrittenLogo } from "./SigaWrittenLogo";
 import {
   FOOTER_IMAGE_SCALE,
@@ -487,7 +487,7 @@ export function CiudadGuayanaFooter({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       aria-label='Pie de página institucional S.I.G.A. — Ciudad Guayana'
-      className="relative isolate flex min-h-[600px] w-full flex-col justify-between overflow-hidden pt-20 sm:min-h-[690px] sm:pt-28"
+      className="relative isolate flex min-h-[520px] w-full flex-col justify-between overflow-hidden pt-14 sm:min-h-[580px] sm:pt-20"
     >
       {/* Capa 1: Ilustración panorámica dibujada de Ciudad Guayana fundida suavemente con el cielo vivo */}
       <div
@@ -539,7 +539,7 @@ export function CiudadGuayanaFooter({
       />
 
       {/* Capa 3: Mismo logo escrito SIGA / E.T.C. Andrés Bello con revelación en perspectiva sobre Guayana */}
-      <div className="relative z-20 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-5 pb-12 text-center">
+      <div className="relative z-20 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-5 pb-8 text-center">
         <div
           ref={wordmarkRef}
           className="select-none will-change-transform"
@@ -566,15 +566,10 @@ export function CiudadGuayanaFooter({
             <span className="sr-only">S.I.G.A. — E.T.C. Andrés Bello</span>
           </motion.div>
         </div>
-
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#061124]/42 px-4 py-1.5 text-xs font-medium tracking-[0.06em] text-white/95 shadow-sm backdrop-blur-md">
-          <MapPin className="size-3.5 text-[#fde047]" aria-hidden="true" />
-          <span>Unare II · Ciudad Guayana, Estado Bolívar</span>
-        </p>
       </div>
 
       {/* Capa 4: Navegación institucional limpia y accesible sobre la ribera */}
-      <div className="relative z-20 mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8 xl:pb-10">
+      <div className="relative z-20 mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8 xl:pb-8">
         <div className="flex flex-col gap-6 border-t border-white/18 pt-6 md:flex-row md:items-end md:justify-between">
           {/* Identidad institucional */}
           <div className="flex flex-col gap-2">

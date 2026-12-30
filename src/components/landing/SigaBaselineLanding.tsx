@@ -13,6 +13,7 @@ import {
   useReducedMotion,
   useScroll,
   useTransform,
+  type MotionValue,
 } from "motion/react";
 import {
   AlertCircle,
@@ -142,7 +143,7 @@ function MonumentalSkyStatement() {
     <section
       ref={sectionRef}
       aria-label="Manifiesto académico de S.I.G.A."
-      className="relative mx-auto flex min-h-[72svh] w-full max-w-7xl flex-col items-center justify-center px-5 py-24 text-center sm:px-8 sm:py-32"
+      className="relative mx-auto flex min-h-[46svh] w-full max-w-7xl flex-col items-center justify-center px-5 py-12 text-center sm:px-8 sm:py-16"
     >
       <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-4 py-1.5 text-[11px] font-medium tracking-[0.18em] text-white/95 uppercase backdrop-blur-md">
         <span className="size-1.5 rounded-full bg-[#fde047]" aria-hidden="true" />
@@ -183,59 +184,129 @@ function MonumentalSkyStatement() {
   );
 }
 
-/* ---------- Capítulo gigante con enfoque por scroll (REGISTRA / ACOMPAÑA / CERTIFICA) ---------- */
-function PillarChapterBlock({ chapter }: { chapter: PillarChapterItem }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = useReducedMotion();
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start 0.86", "end 0.16"],
-  });
+/* ---------- Pista horizontal fijada de derecha a izquierda (REGISTRA → ACOMPAÑA → CERTIFICA) ---------- */
+function HorizontalPillarSlide({
+  chapter,
+  index,
+  total,
+  progress,
+}: {
+  chapter: PillarChapterItem;
+  index: number;
+  total: number;
+  progress: MotionValue<number>;
+}) {
+  const center = total > 1 ? index / (total - 1) : 0.5;
+  const isFirst = index === 0;
+  const isLast = index === total - 1;
+  // WAAPI ScrollTimeline exige offsets dentro de [0, 1] y estrictamente crecientes
+  const inputRange = isFirst
+    ? [0, 0.48, 1]
+    : isLast
+      ? [0, 0.52, 1]
+      : [Math.max(0, center - 0.48), center, Math.min(1, center + 0.48)];
+  const opacityRange = isFirst
+    ? [1, 0.24, 0.24]
+    : isLast
+      ? [0.24, 0.24, 1]
+      : [0.24, 1, 0.24];
+  const scaleRange = isFirst
+    ? [1, 0.9, 0.9]
+    : isLast
+      ? [0.9, 0.9, 1]
+      : [0.9, 1, 0.9];
 
-  const opacity = useTransform(scrollYProgress, [0, 0.34, 0.66, 1], [0.22, 1, 1, 0.25]);
-  const scale = useTransform(scrollYProgress, [0, 0.45, 1], [0.93, 1, 0.96]);
-  const y = useTransform(scrollYProgress, [0, 0.45, 1], [28, 0, -24]);
+  const opacity = useTransform(progress, inputRange, opacityRange);
+  const scale = useTransform(progress, inputRange, scaleRange);
 
-  const content = (
-    <>
-      <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#071128]/30 px-3.5 py-1 text-xs font-medium text-white/95 backdrop-blur-md">
-        <span
-          className="size-2 rounded-full shadow-[0_0_12px_currentColor]"
-          style={{ backgroundColor: chapter.orbColor, color: chapter.orbColor }}
-          aria-hidden="true"
-        />
-        {chapter.orbLabel}
-      </span>
-
-      <h3 className="font-compressed text-[17vw] leading-[0.88] tracking-[0.03em] text-white drop-shadow-[0_12px_32px_rgba(2,6,23,0.25)] sm:text-[7rem] md:text-[8.5rem]">
+  return (
+    <motion.div
+      style={{ opacity, scale }}
+      className="siga-rm-static flex w-1/3 shrink-0 flex-col items-center justify-center px-6 text-center sm:px-10"
+    >
+      <h3 className="font-compressed text-[16vw] leading-[0.88] tracking-[0.03em] text-white drop-shadow-[0_12px_32px_rgba(2,6,23,0.25)] sm:text-[7rem] md:text-[8.5rem]">
         {chapter.word}
       </h3>
 
       <p className="mt-4 max-w-md text-sm leading-relaxed font-medium text-white/92 drop-shadow-[0_2px_10px_rgba(2,6,23,0.28)] sm:text-base">
         {chapter.subtitle}
       </p>
-    </>
+    </motion.div>
   );
+}
+
+function HorizontalPillarTrack({
+  chapters,
+}: {
+  chapters: PillarChapterItem[];
+}) {
+  const trackRef = useRef<HTMLElement>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: trackRef,
+    offset: ["start start", "end end"],
+  });
+
+  const x = useTransform(scrollYProgress, [0, 1], ["0%", "-66.6667%"]);
+  const barScaleX = useTransform(scrollYProgress, [0, 1], [0.33, 1]);
 
   if (prefersReducedMotion) {
     return (
-      <div
-        ref={ref}
-        className="flex min-h-[48svh] flex-col items-center justify-center px-5 py-16 text-center sm:min-h-[54svh] sm:py-20"
+      <section
+        ref={trackRef}
+        aria-label="Flujo académico en tres pasos"
+        className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8"
       >
-        {content}
-      </div>
+        <div className="grid gap-8 text-center md:grid-cols-3">
+          {chapters.map((chapter) => (
+            <div key={chapter.id} className="flex flex-col items-center">
+              <h3 className="font-compressed text-6xl leading-[0.9] tracking-[0.03em] text-white drop-shadow-[0_12px_32px_rgba(2,6,23,0.25)]">
+                {chapter.word}
+              </h3>
+              <p className="mt-3 max-w-xs text-sm leading-relaxed font-medium text-white/92">
+                {chapter.subtitle}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
     );
   }
 
   return (
-    <motion.div
-      ref={ref}
-      style={{ opacity, scale, y }}
-      className="siga-rm-static flex min-h-[48svh] flex-col items-center justify-center px-5 py-16 text-center sm:min-h-[54svh] sm:py-20"
+    <section
+      ref={trackRef}
+      aria-label="Flujo académico en tres pasos"
+      className="relative h-[215svh] w-full"
     >
-      {content}
-    </motion.div>
+      <div className="sticky top-0 flex h-[100svh] w-full flex-col items-center justify-center overflow-hidden">
+        <motion.div
+          style={{ x }}
+          data-testid="horizontal-pillar-rail"
+          className="flex w-[300%] items-center self-start will-change-transform"
+        >
+          {chapters.map((chapter, idx) => (
+            <HorizontalPillarSlide
+              key={chapter.id}
+              chapter={chapter}
+              index={idx}
+              total={chapters.length}
+              progress={scrollYProgress}
+            />
+          ))}
+        </motion.div>
+
+        <div
+          aria-hidden="true"
+          className="mt-8 h-[2px] w-28 overflow-hidden rounded-full bg-white/20"
+        >
+          <motion.div
+            style={{ scaleX: barScaleX }}
+            className="h-full origin-left rounded-full bg-white"
+          />
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -886,7 +957,7 @@ export function SigaBaselineLanding({
           {/* ==================== SECCIÓN 1: HERO ATMOSFÉRICO + ACCESO DIRECTO + ESCENARIO 3D ==================== */}
           <section
             aria-labelledby="hero-title"
-            className="relative mx-auto flex min-h-[100svh] w-full max-w-6xl flex-col items-center px-4 pt-24 pb-16 sm:px-8 sm:pt-28 sm:pb-24"
+            className="relative mx-auto flex min-h-[100svh] w-full max-w-6xl flex-col items-center px-4 pt-20 pb-10 sm:px-8 sm:pt-24 sm:pb-14"
           >
             {/* Titular principal sincronizado con la llegada del logo escrito al header */}
             <h1
@@ -1011,7 +1082,7 @@ export function SigaBaselineLanding({
               id="funciones"
               onMouseEnter={() => setIsAutoPlayPaused(true)}
               onMouseLeave={() => setIsAutoPlayPaused(false)}
-              className="mt-12 w-full max-w-5xl sm:mt-14"
+              className="mt-8 w-full max-w-5xl sm:mt-10"
             >
               <div
                 onMouseMove={handleStageMouseMove}
@@ -1293,7 +1364,7 @@ export function SigaBaselineLanding({
           <section
             id="menciones"
             aria-labelledby="menciones-title"
-            className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 sm:py-28"
+            className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16"
           >
             <div className="flex flex-col items-center text-center">
               {/* Selector segmentado flotante de las 3 menciones reales */}
@@ -1354,7 +1425,7 @@ export function SigaBaselineLanding({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -14 }}
                 transition={{ duration: 0.42, ease: EASE_AIR }}
-                className="siga-sky-glass mt-10 rounded-[28px] p-5 sm:p-8"
+                className="siga-sky-glass mt-7 rounded-[28px] p-4 sm:p-6"
               >
                 <div className="mb-6 flex flex-col justify-between gap-4 border-b border-white/18 pb-6 md:flex-row md:items-end">
                   <div className="max-w-2xl text-left">
@@ -1427,9 +1498,9 @@ export function SigaBaselineLanding({
           <section
             id="pilares"
             aria-labelledby="bento-title"
-            className="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 sm:py-28"
+            className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16"
           >
-            <div className="mx-auto mb-12 max-w-2xl text-center">
+            <div className="mx-auto mb-8 max-w-2xl text-center">
               <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3.5 py-1 text-[11px] font-medium tracking-[0.16em] text-white/95 uppercase backdrop-blur-md">
                 Diseñado para la realidad venezolana
               </span>
@@ -1447,7 +1518,7 @@ export function SigaBaselineLanding({
               </p>
             </div>
 
-            <div className="grid gap-5 md:grid-cols-12">
+            <div className="grid gap-4 md:grid-cols-12">
               {BENTO_CAPABILITIES.map((card, idx) => {
                 const spanClass =
                   idx === 0
@@ -1519,14 +1590,14 @@ export function SigaBaselineLanding({
                           href={card.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="siga-sky-glass group block h-full rounded-[24px] p-6 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:p-7"
+                          className="siga-sky-glass group block h-full rounded-[24px] p-5 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:p-6"
                         >
                           {cardInner}
                         </a>
                       ) : (
                         <Link
                           href={card.href}
-                          className="siga-sky-glass group block h-full rounded-[24px] p-6 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:p-7"
+                          className="siga-sky-glass group block h-full rounded-[24px] p-5 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:p-6"
                         >
                           {cardInner}
                         </Link>
@@ -1535,12 +1606,12 @@ export function SigaBaselineLanding({
                       <button
                         type="button"
                         onClick={handleDirectGoogleLogin}
-                        className="siga-sky-glass group block h-full w-full cursor-pointer rounded-[24px] p-6 text-left transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:p-7"
+                        className="siga-sky-glass group block h-full w-full cursor-pointer rounded-[24px] p-5 text-left transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:p-6"
                       >
                         {cardInner}
                       </button>
                     ) : (
-                      <div className="siga-sky-glass group h-full rounded-[24px] p-6 sm:p-7">
+                      <div className="siga-sky-glass group h-full rounded-[24px] p-5 sm:p-6">
                         {cardInner}
                       </div>
                     )}
@@ -1550,20 +1621,13 @@ export function SigaBaselineLanding({
             </div>
           </section>
 
-          {/* ==================== SECCIÓN 5: 3 CAPÍTULOS GIGANTES EN EL CIELO ==================== */}
-          <section
-            aria-label="Flujo académico en tres pasos"
-            className="mx-auto w-full max-w-6xl py-10 sm:py-16"
-          >
-            {PILLAR_CHAPTERS.map((chapter) => (
-              <PillarChapterBlock key={chapter.id} chapter={chapter} />
-            ))}
-          </section>
+          {/* ==================== SECCIÓN 5: PISTA HORIZONTAL (REGISTRA → ACOMPAÑA → CERTIFICA) ==================== */}
+          <HorizontalPillarTrack chapters={PILLAR_CHAPTERS} />
 
           {/* ==================== SECCIÓN 6: MÉTRICAS INSTITUCIONALES CINÉTICAS ==================== */}
           <section
             aria-label="Alcance institucional real"
-            className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 sm:py-24"
+            className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14"
           >
             <div className="grid gap-6 md:grid-cols-3">
               {IMPACT_STATS.map((stat, idx) => (
@@ -1576,9 +1640,9 @@ export function SigaBaselineLanding({
           <section
             id="aliados"
             aria-labelledby="aliados-title"
-            className="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 sm:py-24"
+            className="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16"
           >
-            <div className="mb-10 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+            <div className="mb-7 flex flex-col justify-between gap-5 md:flex-row md:items-end">
               <div className="max-w-xl">
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3.5 py-1 text-[11px] font-medium tracking-[0.16em] text-white/95 uppercase backdrop-blur-md">
                   Impulsado por
@@ -1601,7 +1665,7 @@ export function SigaBaselineLanding({
             <div
               ref={carouselSlotRef}
               className="overflow-hidden rounded-[30px] border border-white/25 shadow-[0_34px_84px_-24px_rgba(2,6,23,0.62)] transition-colors duration-700"
-              style={{ backgroundColor: todConfig.carouselBg, minHeight: 490 }}
+              style={{ backgroundColor: todConfig.carouselBg, minHeight: 430 }}
             >
               {carouselMounted ? (
                 <SponsorWarpCarousel
@@ -1611,12 +1675,12 @@ export function SigaBaselineLanding({
                   background={todConfig.carouselBg}
                   isDark={true}
                   className="w-full"
-                  style={{ height: 490 }}
+                  style={{ height: 430 }}
                 />
               ) : (
                 <div
                   aria-hidden="true"
-                  className="flex h-[490px] w-full items-center justify-center text-xs tracking-[0.14em] text-white/60 uppercase"
+                  className="flex h-[430px] w-full items-center justify-center text-xs tracking-[0.14em] text-white/60 uppercase"
                 >
                   Cargando plataformas aliadas...
                 </div>
@@ -1672,7 +1736,7 @@ export function SigaBaselineLanding({
           <section
             id="siga-cta-acceso"
             aria-labelledby="cta-acceso-title"
-            className="mx-auto w-full max-w-4xl px-5 pt-14 pb-16 text-center sm:px-8 sm:pt-20 sm:pb-24"
+            className="mx-auto w-full max-w-4xl px-5 pt-10 pb-12 text-center sm:px-8 sm:pt-14 sm:pb-16"
           >
             <motion.div
               initial={{ opacity: 0, y: 24 }}
@@ -1693,7 +1757,7 @@ export function SigaBaselineLanding({
                 instante desde el teléfono o la computadora.
               </p>
 
-              <div className="mx-auto mt-8 max-w-2xl rounded-[28px] border border-white/45 bg-white/95 p-6 text-[#091229] shadow-[0_32px_80px_-24px_rgba(2,6,23,0.52)] backdrop-blur-xl sm:p-9 dark:border-white/18 dark:bg-[#0b1326]/92 dark:text-white">
+              <div className="mx-auto mt-6 max-w-2xl rounded-[28px] border border-white/45 bg-white/95 p-5 text-[#091229] shadow-[0_32px_80px_-24px_rgba(2,6,23,0.52)] backdrop-blur-xl sm:p-7 dark:border-white/18 dark:bg-[#0b1326]/92 dark:text-white">
                 <div className="flex flex-col items-center gap-4">
                   <div className="flex items-center gap-2.5">
                     <Image

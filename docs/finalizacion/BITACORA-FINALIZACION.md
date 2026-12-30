@@ -287,3 +287,22 @@ Copiar y completar este bloque al final de la sección **Registro Cronológico**
   - `npm run build`: OK (80/80 rutas generadas).
   - Capturas en Chrome headless (puerto temporal `3124`, cerrado al finalizar): `desktopHeader` y `mobileHeader` centrados al píxel (`headerCenterDiff: 0`, `opacity: "1"`), 0 errores de consola o página, apertura escrita verificada y formación central del escenario 3D confirmada.
 - **Avance actualizado:** `Portada, Rutas Públicas y Autenticación`: `100 %` · **Global:** **~94 %**
+
+### [2026-12-27] · Portada `/` — Limpieza del footer, pista horizontal `REGISTRA → ACOMPAÑA → CERTIFICA` y compactación vertical
+
+- **Objetivo:** Retirar la etiqueta de ubicación del footer, eliminar los tres globitos superiores en la sección de pilares, convertir `REGISTRA / ACOMPAÑA / CERTIFICA` en un recorrido horizontal fijado de derecha a izquierda al hacer scroll y acortar la altura total de la portada.
+- **Cambios realizados:**
+  - `src/components/landing/CiudadGuayanaFooter.tsx`: eliminada la píldora `Unare II · Ciudad Guayana, Estado Bolívar` y el import no usado de `MapPin`; compactada la altura del footer (`min-h-[520px] sm:min-h-[580px]`, paddings más ajustados).
+  - `src/components/landing/SigaBaselineLanding.tsx`: sustituido `PillarChapterBlock` por `HorizontalPillarTrack` + `HorizontalPillarSlide` (sección `sticky` de `215svh` que desliza `REGISTRA → ACOMPAÑA → CERTIFICA` de derecha a izquierda con `translateX(0% -> -66.6667%)` y una línea de progreso mínima, sin globitos ni puntos de color, con fallback estático de 3 columnas bajo `prefers-reduced-motion`). Corregidos los rangos de entrada de `useTransform` para mantenerse estrictamente crecientes en `[0, 1]` y evitar errores de WAAPI ScrollTimeline (`Offsets must be monotonically non-decreasing`).
+  - Compactados los paddings verticales del Hero, manifiesto monumental, menciones, bento, métricas, aliados (carrusel `430px`), tarjeta de acceso final y footer.
+- **Archivos afectados:**
+  - `src/components/landing/CiudadGuayanaFooter.tsx`
+  - `src/components/landing/SigaBaselineLanding.tsx`
+  - `docs/finalizacion/BITACORA-FINALIZACION.md`
+- **Verificación ejecutada:**
+  - `npm run typecheck`: OK (0 errores).
+  - `npx eslint "src/components/landing" "src/app/(landing)"`: OK (0 errores; 0 warnings en archivos modificados; 1 warning preexistente en `SponsorWarpCarousel.tsx`).
+  - `npx tsx --test src/components/landing/__tests__/landing-config.test.ts`: OK (**5 pass / 0 fail**).
+  - `npm run build`: OK (80/80 rutas generadas).
+  - Playwright + capturas en Chrome headless (puerto temporal `3124`, cerrado al terminar): altura total reducida de `8716px` a `8170px`; `0` globitos/píldoras presentes en DOM; `stickyTop: 0`; desplazamiento horizontal verificado (`0%` → `-33.24%` → `-66.54%`); `0` errores de consola/página; capturas revisadas visualmente.
+- **Avance actualizado:** `Portada, Rutas Públicas y Autenticación`: `100 %` · **Global:** **~94 %**
